@@ -338,14 +338,33 @@ app.get('/api/hashtag', requireAuth, async (req, res) => {
 });
 
 // ════════════════════════════════════════
-// 画像アップロード API（0x0.st経由で公開URL取得）
+// 画像アップロード API（imgbb経由で公開URL取得）
 // ════════════════════════════════════════
 app.post('/api/upload', requireAuth, upload.single('image'), async (req, res) => {
   if (!req.file) return res.status(400).json({ error: '画像ファイルが必要です' });
   try {
-    const baseUrl = process.env.BASE_URL || 'https://willgram2.com';
-    const publicUrl = `${baseUrl}/uploads/${req.file.filename}`;
+    const imgbbKey = process.env.IMGBB_API_KEY;
+    if (!imgbbKey) throw new Error('IMGBB_API_KEY が設定されていません');
+
+    const imageBase64 = fs.readFileSync(req.file.path, { encoding: 'base64' });
+    const form = new FormData();
+    form.append('key', imgbbKey);
+    form.append('image', imageBase64);
+
+    const response = await fetch('https://api.imgbb.com/1/upload', {
+      method: 'POST',
+      body: form,
+      headers: form.getHeaders()
+    });
+    const data = await response.json();
+    if (!data.success) throw new Error('imgbb アップロード失敗: ' + JSON.stringify(data));
+
+    const publicUrl = data.data.url;
     console.log(`📸 [UPLOAD] → ${publicUrl}`);
+
+    // ローカルの一時ファイルを削除
+    fs.unlink(req.file.path, () => {});
+
     res.json({ ok: true, url: publicUrl });
   } catch (e) {
     console.error('❌ [UPLOAD ERROR]', e.message);

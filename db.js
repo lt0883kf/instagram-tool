@@ -1,0 +1,62 @@
+const Database = require('better-sqlite3');
+const path = require('path');
+
+const db = new Database(path.join(__dirname, 'data.sqlite'));
+
+// WALモード（高速・並列読み取り対応）
+db.pragma('journal_mode = WAL');
+
+// ── テーブル作成 ──
+
+// ユーザーテーブル
+db.exec(`
+  CREATE TABLE IF NOT EXISTS users (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    email      TEXT    NOT NULL UNIQUE,
+    password   TEXT    NOT NULL,
+    created_at TEXT    NOT NULL DEFAULT (datetime('now'))
+  )
+`);
+
+// Instagramアカウント連携テーブル（将来の複数アカウント対応済み構造）
+db.exec(`
+  CREATE TABLE IF NOT EXISTS instagram_accounts (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id         INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    ig_user_id      TEXT    NOT NULL,
+    ig_username     TEXT    NOT NULL,
+    access_token    TEXT    NOT NULL,
+    token_expires_at TEXT,
+    connected_at    TEXT    NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(user_id, ig_user_id)
+  )
+`);
+
+// 保存済みキャプション
+db.exec(`
+  CREATE TABLE IF NOT EXISTS saved_captions (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title      TEXT    NOT NULL DEFAULT '',
+    caption    TEXT    NOT NULL,
+    hashtags   TEXT    NOT NULL DEFAULT '',
+    created_at TEXT    NOT NULL DEFAULT (datetime('now'))
+  )
+`);
+
+// スケジュール投稿
+db.exec(`
+  CREATE TABLE IF NOT EXISTS scheduled_posts (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    ig_user_id   TEXT,
+    title        TEXT    NOT NULL DEFAULT '',
+    caption      TEXT    NOT NULL,
+    hashtags     TEXT    NOT NULL DEFAULT '',
+    scheduled_at TEXT,
+    status       TEXT    NOT NULL DEFAULT 'draft',
+    created_at   TEXT    NOT NULL DEFAULT (datetime('now'))
+  )
+`);
+
+module.exports = db;

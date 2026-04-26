@@ -1,0 +1,459 @@
+require('dotenv').config();
+const express = require('express');
+const fetch = require('node-fetch');
+const path = require('path');
+const fs = require('fs');
+const bcrypt = require('bcrypt');
+const jwt = require('jsonwebtoken');
+const multer = require('multer');
+const FormData = require('form-data');
+const db = require('./db');
+
+// アップロード設定
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => cb(null, path.join(__dirname, 'public/uploads')),
+  filename: (req, file, cb) => {
+    const ext = path.extname(file.originalname) || '.jpg';
+    cb(null, `${Date.now()}-${Math.random().toString(36).slice(2)}${ext}`);
+  }
+});
+const upload = multer({ storage, limits: { fileSize: 8 * 1024 * 1024 } });
+
+const app = express();
+const PORT = process.env.PORT || 3000;
+const JWT_SECRET = process.env.JWT_SECRET || 'fallback-secret';
+const SALT_ROUNDS = 10;
+
+app.use(express.json());
+
+// ── Cookie パーサー（軽量・ライブラリ不要）──
+function parseCookies(req) {
+  const raw = req.headers.cookie || '';
+  return Object.fromEntries(raw.split(';').map(c => {
+    const [k, ...v] = c.trim().split('=');
+    return [k, decodeURIComponent(v.join('='))];
+  }).filter(([k]) => k));
+}
+
+// ── JWT 認証ミドルウェア ──
+function requireAuth(req, res, next) {
+  const cookies = parseCookies(req);
+  const token = cookies.token;
+  if (!token) return res.status(401).json({ error: 'ログインが必要です' });
+  try {
+    req.user = jwt.verify(token, JWT_SECRET);
+    next();
+  } catch {
+    return res.status(401).json({ error: 'セッションが無効です。再ログインしてください' });
+  }
+}
+
+// ── 静的ファイル ──
+// uploadsはngrokのブラウザ警告を無効化してInstagram APIがアクセスできるようにする
+app.use('/uploads', (req, res, next) => {
+  res.setHeader('ngrok-skip-browser-warning', 'true');
+  next();
+}, express.static(path.join(__dirname, 'public/uploads')));
+app.use(express.static(path.join(__dirname, 'public')));
+
+// ════════════════════════════════════════
+// 認証 API
+// ════════════════════════════════════════
+
+// 会員登録
+app.post('/auth/register', async (req, res) => {
+  const { email, password } = req.body;
+  if (!email || !password) return res.status(400).json({ error: 'メールアドレスとパスワードは必須です' });
+  if (password.length < 8) return res.status(400).json({ error: 'パスワードは8文字以上にしてください' });
+
+  try {
+    const hash = await bcrypt.hash(password, SALT_ROUNDS);
+    const result = db.prepare('INSERT INTO users (email, password) VALUES (?, ?)').run(email, hash);
+    const token = jwt.sign({ id: result.lastInsertRowid, email }, JWT_SECRET, { expiresIn: '30d' });
+    res.setHeader('Set-Cookie', `token=${token}; HttpOnly; Path=/; Max-Age=${60*60*24*30}; SameSite=Strict`);
+    res.json({ ok: true, email });
+  } catch (e) {
+    if (e.message?.includes('UNIQUE')) return res.status(409).json({ error: 'このメールアドレスは既に登録されています' });
+    console.error('[REGISTER ERROR]', e.message);
+    res.status(500).json({ error: '登録に失敗しました' });
+  }
+});
+
+// ログイン
+app.post('/auth/login', async (req, res) => {
+  const { email, password } = req.body;
+  if (!email || !password) return res.status(400).json({ error: 'メールアドレスとパスワードは必須です' });
+
+  const user = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
+  if (!user) return res.status(401).json({ error: 'メールアドレスまたはパスワードが違います' });
+
+  const ok = await bcrypt.compare(password, user.password);
+  if (!ok) return res.status(401).json({ error: 'メールアドレスまたはパスワードが違います' });
+
+  const token = jwt.sign({ id: user.id, email: user.email }, JWT_SECRET, { expiresIn: '30d' });
+  res.setHeader('Set-Cookie', `token=${token}; HttpOnly; Path=/; Max-Age=${60*60*24*30}; SameSite=Strict`);
+  res.json({ ok: true, email: user.email });
+});
+
+// ログアウト
+app.post('/auth/logout', (req, res) => {
+  res.setHeader('Set-Cookie', 'token=; HttpOnly; Path=/; Max-Age=0; SameSite=Strict');
+  res.json({ ok: true });
+});
+
+// ログイン状態確認（ページ読み込み時に呼ぶ）
+app.get('/auth/me', requireAuth, (req, res) => {
+  const igAccounts = db.prepare(
+    'SELECT ig_user_id, ig_username, connected_at FROM instagram_accounts WHERE user_id = ?'
+  ).all(req.user.id);
+  res.json({ email: req.user.email, igAccounts });
+});
+
+// ════════════════════════════════════════
+// Instagram OAuth（Meta App設定後に有効化）
+// ════════════════════════════════════════
+
+// Instagram Business Login OAuth画面へリダイレクト
+app.get('/auth/instagram', requireAuth, (req, res) => {
+  const appId = process.env.INSTAGRAM_APP_ID;
+  const redirectUri = process.env.INSTAGRAM_REDIRECT_URI;
+  if (!appId) return res.status(503).send('Meta App IDが設定されていません。.envを確認してください。');
+
+  const state = jwt.sign({ userId: req.user.id }, JWT_SECRET, { expiresIn: '10m' });
+  const scope = 'instagram_business_basic,instagram_business_manage_messages,instagram_business_manage_comments,instagram_business_content_publish,instagram_business_manage_insights';
+  const url = `https://www.instagram.com/oauth/authorize?force_reauth=true&client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${scope}&state=${encodeURIComponent(state)}&response_type=code`;
+  res.redirect(url);
+});
+
+// OAuthコールバック
+app.get('/auth/instagram/callback', async (req, res) => {
+  const { code, state, error } = req.query;
+  if (error) return res.redirect('/index.html?ig_error=' + encodeURIComponent(error));
+  if (!code || !state) return res.redirect('/index.html?ig_error=invalid_callback');
+
+  try {
+    const { userId } = jwt.verify(state, JWT_SECRET);
+
+    // コード → 短期アクセストークン
+    const tokenParams = new URLSearchParams({
+      client_id: process.env.INSTAGRAM_APP_ID,
+      client_secret: process.env.INSTAGRAM_APP_SECRET,
+      grant_type: 'authorization_code',
+      redirect_uri: process.env.INSTAGRAM_REDIRECT_URI,
+      code
+    });
+    const tokenRes = await fetch('https://api.instagram.com/oauth/access_token', {
+      method: 'POST',
+      body: tokenParams
+    });
+    const tokenData = await tokenRes.json();
+    if (!tokenData.access_token) throw new Error('トークン取得失敗: ' + JSON.stringify(tokenData));
+
+    // 短期トークン → 長期トークン（60日有効）
+    const longRes = await fetch(`https://graph.instagram.com/access_token?grant_type=ig_exchange_token&client_id=${process.env.INSTAGRAM_APP_ID}&client_secret=${process.env.INSTAGRAM_APP_SECRET}&access_token=${tokenData.access_token}`);
+    const longData = await longRes.json();
+    const accessToken = longData.access_token || tokenData.access_token;
+
+    // ユーザー情報取得（IDはprofile.idを正として使う）
+    const profileRes = await fetch(`https://graph.instagram.com/v21.0/me?fields=id,username&access_token=${accessToken}`);
+    const profile = await profileRes.json();
+    console.log(`[PROFILE]`, JSON.stringify(profile));
+    const igUserId = profile.id?.toString() || tokenData.user_id?.toString();
+    const igUsername = profile.username || igUserId;
+
+    // DBに保存（既存は上書き）
+    db.prepare(`
+      INSERT INTO instagram_accounts (user_id, ig_user_id, ig_username, access_token)
+      VALUES (?, ?, ?, ?)
+      ON CONFLICT(user_id, ig_user_id) DO UPDATE SET
+        ig_username  = excluded.ig_username,
+        access_token = excluded.access_token,
+        connected_at = datetime('now')
+    `).run(userId, igUserId, igUsername, accessToken);
+
+    console.log(`✅ [INSTAGRAM] @${igUsername} 連携完了 (user_id=${userId})`);
+    res.redirect('/index.html?ig_connected=1');
+  } catch (e) {
+    console.error('❌ [INSTAGRAM OAUTH ERROR]', e.message);
+    res.redirect('/index.html?ig_error=' + encodeURIComponent(e.message));
+  }
+});
+
+// Instagram連携解除
+app.delete('/auth/instagram/:igUserId', requireAuth, (req, res) => {
+  db.prepare('DELETE FROM instagram_accounts WHERE user_id = ? AND ig_user_id = ?')
+    .run(req.user.id, req.params.igUserId);
+  res.json({ ok: true });
+});
+
+// ════════════════════════════════════════
+// Gemini API プロキシ（認証必須）
+// ════════════════════════════════════════
+app.post('/api/claude', requireAuth, async (req, res) => {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) return res.status(500).json({ error: '.envにGEMINI_API_KEYが設定されていません' });
+
+  const { model, max_tokens, system, messages } = req.body;
+  const geminiModel = model || 'gemini-2.5-flash';
+  console.log(`📨 [REQUEST] user=${req.user.email} model=${geminiModel}`);
+
+  let systemInstruction = null;
+  if (system) {
+    const systemText = Array.isArray(system) ? system.map(s => s.text || s).join('\n') : system;
+    systemInstruction = { parts: [{ text: systemText }] };
+  }
+
+  const geminiContents = [];
+  if (messages?.length > 0) {
+    for (const msg of messages) {
+      const role = msg.role === 'assistant' ? 'model' : 'user';
+      const text = typeof msg.content === 'string' ? msg.content : msg.content.map(c => c.text || '').join('');
+      geminiContents.push({ role, parts: [{ text }] });
+    }
+  }
+
+  const geminiBody = {
+    contents: geminiContents,
+    generationConfig: { maxOutputTokens: max_tokens || 2048, temperature: 0.7, thinkingConfig: { thinkingBudget: 0 } }
+  };
+  if (systemInstruction) geminiBody.system_instruction = systemInstruction;
+
+  try {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${apiKey}`;
+    const response = await fetch(url, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(geminiBody)
+    });
+    const geminiData = await response.json();
+    if (geminiData.error) {
+      console.error(`❌ [API ERROR] ${geminiData.error.code}: ${geminiData.error.message}`);
+      return res.status(500).json({ error: geminiData.error.message });
+    }
+    const text = geminiData.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    const usage = geminiData.usageMetadata || {};
+    console.log(`✅ [SUCCESS] input=${usage.promptTokenCount}t output=${usage.candidatesTokenCount}t`);
+    res.json({
+      content: [{ type: 'text', text }],
+      usage: { input_tokens: usage.promptTokenCount || 0, output_tokens: usage.candidatesTokenCount || 0 }
+    });
+  } catch (err) {
+    console.error('❌ [NETWORK ERROR]', err.message);
+    res.status(500).json({ error: 'APIリクエストに失敗しました' });
+  }
+});
+
+// ════════════════════════════════════════
+// キャプション保存 API
+// ════════════════════════════════════════
+
+// 一覧取得
+app.get('/api/captions', requireAuth, (req, res) => {
+  const rows = db.prepare(
+    'SELECT id, title, caption, hashtags, created_at FROM saved_captions WHERE user_id = ? ORDER BY created_at DESC'
+  ).all(req.user.id);
+  res.json(rows);
+});
+
+// 保存
+app.post('/api/captions', requireAuth, (req, res) => {
+  const { title, caption, hashtags } = req.body;
+  if (!caption) return res.status(400).json({ error: 'captionは必須です' });
+  const result = db.prepare(
+    'INSERT INTO saved_captions (user_id, title, caption, hashtags) VALUES (?, ?, ?, ?)'
+  ).run(req.user.id, title || '', caption, hashtags || '');
+  res.json({ ok: true, id: result.lastInsertRowid });
+});
+
+// 削除
+app.delete('/api/captions/:id', requireAuth, (req, res) => {
+  db.prepare('DELETE FROM saved_captions WHERE id = ? AND user_id = ?')
+    .run(req.params.id, req.user.id);
+  res.json({ ok: true });
+});
+
+// ════════════════════════════════════════
+// スケジュール投稿 API
+// ════════════════════════════════════════
+
+// 一覧取得
+app.get('/api/posts', requireAuth, (req, res) => {
+  const rows = db.prepare(
+    'SELECT id, title, caption, hashtags, scheduled_at, status, created_at FROM scheduled_posts WHERE user_id = ? ORDER BY COALESCE(scheduled_at, created_at) ASC'
+  ).all(req.user.id);
+  res.json(rows);
+});
+
+// 作成
+app.post('/api/posts', requireAuth, (req, res) => {
+  const { title, caption, hashtags, scheduled_at } = req.body;
+  if (!caption) return res.status(400).json({ error: 'captionは必須です' });
+  const result = db.prepare(
+    'INSERT INTO scheduled_posts (user_id, title, caption, hashtags, scheduled_at, status) VALUES (?, ?, ?, ?, ?, ?)'
+  ).run(req.user.id, title || '', caption, hashtags || '', scheduled_at || null, scheduled_at ? 'scheduled' : 'draft');
+  res.json({ ok: true, id: result.lastInsertRowid });
+});
+
+// 更新
+app.put('/api/posts/:id', requireAuth, (req, res) => {
+  const { title, caption, hashtags, scheduled_at, status } = req.body;
+  db.prepare(
+    'UPDATE scheduled_posts SET title=?, caption=?, hashtags=?, scheduled_at=?, status=? WHERE id=? AND user_id=?'
+  ).run(title || '', caption || '', hashtags || '', scheduled_at || null, status || 'draft', req.params.id, req.user.id);
+  res.json({ ok: true });
+});
+
+// 削除
+app.delete('/api/posts/:id', requireAuth, (req, res) => {
+  db.prepare('DELETE FROM scheduled_posts WHERE id = ? AND user_id = ?')
+    .run(req.params.id, req.user.id);
+  res.json({ ok: true });
+});
+
+// ════════════════════════════════════════
+// ハッシュタグ分析 API（RapidAPI プロキシ）
+// ════════════════════════════════════════
+app.get('/api/hashtag', requireAuth, async (req, res) => {
+  const apiKey = process.env.RAPIDAPI_KEY;
+  if (!apiKey) return res.status(500).json({ error: '.envにRAPIDAPI_KEYが設定されていません' });
+
+  const tag = (req.query.tag || '').replace(/^#/, '');
+  if (!tag) return res.status(400).json({ error: 'tagパラメータが必要です' });
+
+  const count = Math.min(parseInt(req.query.count) || 20, 50);
+
+  try {
+    const url = `https://instagram-scraper-20251.p.rapidapi.com/hashtagposts/?keyword=${encodeURIComponent(tag)}&count=${count}`;
+    const response = await fetch(url, {
+      headers: {
+        'x-rapidapi-host': 'instagram-scraper-20251.p.rapidapi.com',
+        'x-rapidapi-key': apiKey
+      }
+    });
+    const data = await response.json();
+    console.log(`🔍 [HASHTAG] #${tag} count=${count} status=${response.status}`);
+    res.json(data);
+  } catch (err) {
+    console.error('❌ [HASHTAG ERROR]', err.message);
+    res.status(500).json({ error: 'ハッシュタグ取得に失敗しました' });
+  }
+});
+
+// ════════════════════════════════════════
+// 画像アップロード API（0x0.st経由で公開URL取得）
+// ════════════════════════════════════════
+app.post('/api/upload', requireAuth, upload.single('image'), async (req, res) => {
+  if (!req.file) return res.status(400).json({ error: '画像ファイルが必要です' });
+  try {
+    const form = new FormData();
+    form.append('reqtype', 'fileupload');
+    form.append('fileToUpload', fs.createReadStream(req.file.path), {
+      filename: req.file.originalname,
+      contentType: req.file.mimetype
+    });
+    const response = await fetch('https://catbox.moe/user/api.php', {
+      method: 'POST',
+      body: form,
+      headers: form.getHeaders()
+    });
+    if (!response.ok) throw new Error('外部アップロード失敗: ' + response.status);
+    const publicUrl = (await response.text()).trim();
+    console.log(`📸 [UPLOAD] → ${publicUrl}`);
+    res.json({ ok: true, url: publicUrl });
+  } catch (e) {
+    console.error('❌ [UPLOAD ERROR]', e.message);
+    res.status(500).json({ error: '画像のアップロードに失敗しました: ' + e.message });
+  }
+});
+
+// ════════════════════════════════════════
+// Instagram 直接投稿 API（キャプションタブから）
+// ════════════════════════════════════════
+app.post('/api/publish-direct', requireAuth, async (req, res) => {
+  const igAccount = db.prepare('SELECT * FROM instagram_accounts WHERE user_id = ? LIMIT 1').get(req.user.id);
+  if (!igAccount) return res.status(400).json({ error: 'Instagramが連携されていません' });
+
+  const { image_url, caption } = req.body;
+  if (!image_url) return res.status(400).json({ error: '画像URLが必要です' });
+  if (!caption) return res.status(400).json({ error: 'キャプションが必要です' });
+
+  try {
+    const containerRes = await fetch(`https://graph.instagram.com/v21.0/${igAccount.ig_user_id}/media`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ image_url, caption, access_token: igAccount.access_token })
+    });
+    const containerData = await containerRes.json();
+    console.log(`📦 [DIRECT CONTAINER]`, JSON.stringify(containerData));
+    if (!containerData.id) throw new Error('コンテナ作成失敗: ' + (containerData.error?.message || JSON.stringify(containerData)));
+
+    await new Promise(r => setTimeout(r, 3000));
+
+    const publishRes = await fetch(`https://graph.instagram.com/v21.0/${igAccount.ig_user_id}/media_publish`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ creation_id: containerData.id, access_token: igAccount.access_token })
+    });
+    const publishData = await publishRes.json();
+    console.log(`🚀 [DIRECT PUBLISH]`, JSON.stringify(publishData));
+    if (!publishData.id) throw new Error('投稿失敗: ' + (publishData.error?.message || JSON.stringify(publishData)));
+
+    console.log(`✅ [DIRECT POSTED] ig_post_id=${publishData.id}`);
+    res.json({ ok: true, ig_post_id: publishData.id });
+  } catch (e) {
+    console.error('❌ [DIRECT PUBLISH ERROR]', e.message);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// ════════════════════════════════════════
+// Instagram 投稿 API
+// ════════════════════════════════════════
+app.post('/api/posts/:id/publish', requireAuth, async (req, res) => {
+  const post = db.prepare('SELECT * FROM scheduled_posts WHERE id = ? AND user_id = ?').get(req.params.id, req.user.id);
+  if (!post) return res.status(404).json({ error: '投稿が見つかりません' });
+
+  const igAccount = db.prepare('SELECT * FROM instagram_accounts WHERE user_id = ? LIMIT 1').get(req.user.id);
+  if (!igAccount) return res.status(400).json({ error: 'Instagramが連携されていません' });
+
+  const { image_url } = req.body;
+  if (!image_url) return res.status(400).json({ error: '画像URLが必要です' });
+
+  const caption = [post.caption, post.hashtags].filter(Boolean).join('\n\n');
+
+  try {
+    // ① メディアコンテナ作成
+    const containerRes = await fetch(`https://graph.instagram.com/v21.0/${igAccount.ig_user_id}/media`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ image_url, caption, access_token: igAccount.access_token })
+    });
+    const containerData = await containerRes.json();
+    console.log(`📦 [CONTAINER]`, JSON.stringify(containerData));
+    if (!containerData.id) throw new Error('コンテナ作成失敗: ' + (containerData.error?.message || JSON.stringify(containerData)));
+
+    // ② 少し待機（Instagram推奨）
+    await new Promise(r => setTimeout(r, 3000));
+
+    // ③ 投稿公開
+    const publishRes = await fetch(`https://graph.instagram.com/v21.0/${igAccount.ig_user_id}/media_publish`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ creation_id: containerData.id, access_token: igAccount.access_token })
+    });
+    const publishData = await publishRes.json();
+    console.log(`🚀 [PUBLISH]`, JSON.stringify(publishData));
+    if (!publishData.id) throw new Error('投稿失敗: ' + (publishData.error?.message || JSON.stringify(publishData)));
+
+    // ④ ステータス更新
+    db.prepare('UPDATE scheduled_posts SET status = ? WHERE id = ?').run('posted', post.id);
+    console.log(`✅ [POSTED] post_id=${post.id} ig_post_id=${publishData.id}`);
+    res.json({ ok: true, ig_post_id: publishData.id });
+  } catch (e) {
+    console.error('❌ [PUBLISH ERROR]', e.message);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.listen(PORT, () => {
+  console.log(`\n✅ サーバー起動: http://localhost:${PORT}`);
+  console.log('   ブラウザで上記URLを開いてください\n');
+});

@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Instagram 自動投稿ツール</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #ffffff; --bg-2: #f7f7f5; --bg-3: #f0f0ec;
+  --text: #1a1a1a; --text-2: #555; --text-3: #999;
+  --border: rgba(0,0,0,0.09); --border-2: rgba(0,0,0,0.16);
+  --info: #185fa5; --info-bg: #e6f1fb;
+  --danger: #a32d2d; --danger-bg: #fcebeb;
+  --r-md: 8px; --r-lg: 12px;
+  --font: 'Helvetica Neue', 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1c1c1e; --bg-2: #2c2c2e; --bg-3: #3a3a3c;
+    --text: #f2f2f7; --text-2: #aeaeb2; --text-3: #636366;
+    --border: rgba(255,255,255,0.09); --border-2: rgba(255,255,255,0.16);
+    --info: #7ab8f5; --info-bg: #0c2d4a;
+    --danger: #f09090; --danger-bg: #2d0f0f;
+  }
+}
+html, body { height: 100%; }
+body { font-family: var(--font); background: var(--bg-3); color: var(--text); font-size: 14px; display: flex; align-items: center; justify-content: center; }
+
+.card {
+  background: var(--bg); border-radius: var(--r-lg); border: 0.5px solid var(--border);
+  padding: 2rem; width: 100%; max-width: 380px; box-shadow: 0 4px 32px rgba(0,0,0,0.08);
+}
+.logo { display: flex; align-items: center; gap: 10px; margin-bottom: 1.75rem; }
+.logo-icon { width: 36px; height: 36px; border-radius: 10px; background: linear-gradient(135deg,#f09433,#e6683c,#dc2743,#bc1888); display: flex; align-items: center; justify-content: center; font-size: 18px; }
+.logo-text h1 { font-size: 15px; font-weight: 700; }
+.logo-text p { font-size: 11px; color: var(--text-3); margin-top: 1px; }
+
+.tabs { display: flex; border: 0.5px solid var(--border-2); border-radius: var(--r-md); overflow: hidden; margin-bottom: 1.5rem; }
+.tab { flex: 1; padding: 8px; font-size: 12px; font-weight: 500; color: var(--text-3); border: none; background: none; cursor: pointer; font-family: var(--font); transition: all 0.15s; }
+.tab.active { color: var(--text); background: var(--bg-3); font-weight: 600; }
+
+.field { margin-bottom: 1rem; }
+.field label { font-size: 12px; color: var(--text-2); display: block; margin-bottom: 5px; font-weight: 500; }
+.field input { width: 100%; padding: 9px 11px; font-size: 13px; background: var(--bg-2); border: 0.5px solid var(--border-2); border-radius: var(--r-md); color: var(--text); font-family: var(--font); outline: none; transition: border-color 0.15s; }
+.field input:focus { border-color: var(--info); background: var(--bg); }
+
+.btn { width: 100%; padding: 11px; font-size: 13px; font-weight: 600; border: none; border-radius: var(--r-md); cursor: pointer; font-family: var(--font); transition: opacity 0.15s; margin-top: 0.25rem; }
+.btn:hover { opacity: 0.82; }
+.btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.btn-primary { background: var(--text); color: var(--bg); }
+
+.error { background: var(--danger-bg); color: var(--danger); padding: 9px 12px; border-radius: var(--r-md); font-size: 12px; margin-bottom: 1rem; display: none; }
+.error.show { display: block; }
+
+.hint { font-size: 11px; color: var(--text-3); text-align: center; margin-top: 1rem; line-height: 1.6; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="logo">
+    <div class="logo-icon">📱</div>
+    <div class="logo-text">
+      <h1>Instagram 自動投稿ツール</h1>
+      <p>AIマーケティングアシスタント</p>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="showTab('login',this)">ログイン</button>
+    <button class="tab" onclick="showTab('register',this)">新規登録</button>
+  </div>
+
+  <div id="errorMsg" class="error"></div>
+
+  <!-- ログインフォーム -->
+  <div id="loginForm">
+    <div class="field">
+      <label>メールアドレス</label>
+      <input type="email" id="loginEmail" placeholder="example@email.com" autocomplete="email">
+    </div>
+    <div class="field">
+      <label>パスワード</label>
+      <input type="password" id="loginPassword" placeholder="パスワードを入力" autocomplete="current-password"
+        onkeydown="if(event.key==='Enter') login()">
+    </div>
+    <button class="btn btn-primary" id="loginBtn" onclick="login()">ログイン</button>
+  </div>
+
+  <!-- 新規登録フォーム -->
+  <div id="registerForm" style="display:none">
+    <div class="field">
+      <label>メールアドレス</label>
+      <input type="email" id="regEmail" placeholder="example@email.com" autocomplete="email">
+    </div>
+    <div class="field">
+      <label>パスワード（8文字以上）</label>
+      <input type="password" id="regPassword" placeholder="パスワードを設定" autocomplete="new-password">
+    </div>
+    <div class="field">
+      <label>パスワード（確認）</label>
+      <input type="password" id="regPassword2" placeholder="もう一度入力" autocomplete="new-password"
+        onkeydown="if(event.key==='Enter') register()">
+    </div>
+    <button class="btn btn-primary" id="registerBtn" onclick="register()">アカウントを作成</button>
+  </div>
+
+  <p class="hint">ログイン情報は暗号化して安全に保存されます</p>
+</div>
+
+<script>
+function showTab(tab, el) {
+  document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('loginForm').style.display = tab === 'login' ? '' : 'none';
+  document.getElementById('registerForm').style.display = tab === 'register' ? '' : 'none';
+  showError('');
+}
+
+function showError(msg) {
+  const el = document.getElementById('errorMsg');
+  el.textContent = msg;
+  el.classList.toggle('show', !!msg);
+}
+
+async function login() {
+  const email = document.getElementById('loginEmail').value.trim();
+  const password = document.getElementById('loginPassword').value;
+  if (!email || !password) return showError('メールアドレスとパスワードを入力してください');
+
+  const btn = document.getElementById('loginBtn');
+  btn.disabled = true; btn.textContent = 'ログイン中...';
+
+  try {
+    const res = await fetch('/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password })
+    });
+    const data = await res.json();
+    if (!res.ok) { showError(data.error); btn.disabled = false; btn.textContent = 'ログイン'; return; }
+    location.href = '/index.html';
+  } catch {
+    showError('通信エラーが発生しました');
+    btn.disabled = false; btn.textContent = 'ログイン';
+  }
+}
+
+async function register() {
+  const email = document.getElementById('regEmail').value.trim();
+  const password = document.getElementById('regPassword').value;
+  const password2 = document.getElementById('regPassword2').value;
+
+  if (!email || !password) return showError('すべての項目を入力してください');
+  if (password !== password2) return showError('パスワードが一致しません');
+  if (password.length < 8) return showError('パスワードは8文字以上にしてください');
+
+  const btn = document.getElementById('registerBtn');
+  btn.disabled = true; btn.textContent = '作成中...';
+
+  try {
+    const res = await fetch('/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password })
+    });
+    const data = await res.json();
+    if (!res.ok) { showError(data.error); btn.disabled = false; btn.textContent = 'アカウントを作成'; return; }
+    location.href = '/index.html';
+  } catch {
+    showError('通信エラーが発生しました');
+    btn.disabled = false; btn.textContent = 'アカウントを作成';
+  }
+}
+</script>
+</body>
+</html>

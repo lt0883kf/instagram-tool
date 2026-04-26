@@ -1,0 +1,2988 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Instagram 自動投稿ツール v3</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #ffffff;
+  --bg-2: #f7f7f5;
+  --bg-3: #f0f0ec;
+  --text: #1a1a1a;
+  --text-2: #555;
+  --text-3: #999;
+  --border: rgba(0,0,0,0.09);
+  --border-2: rgba(0,0,0,0.16);
+  --info-bg: #e6f1fb;
+  --info: #185fa5;
+  --success-bg: #eaf3de;
+  --success: #3b6d11;
+  --warn-bg: #faeeda;
+  --warn: #854f0b;
+  --danger-bg: #fcebeb;
+  --danger: #a32d2d;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --font: 'Helvetica Neue', 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1c1c1e; --bg-2: #2c2c2e; --bg-3: #3a3a3c;
+    --text: #f2f2f7; --text-2: #aeaeb2; --text-3: #636366;
+    --border: rgba(255,255,255,0.09); --border-2: rgba(255,255,255,0.16);
+    --info-bg: #0c2d4a; --info: #7ab8f5;
+    --success-bg: #1a3010; --success: #7ec860;
+    --warn-bg: #2e1f00; --warn: #f5c97a;
+    --danger-bg: #2d0f0f; --danger: #f09090;
+  }
+}
+
+html, body { height: 100%; }
+body { font-family: var(--font); background: var(--bg-3); color: var(--text); font-size: 14px; }
+
+.app { max-width: 1200px; margin: 0 auto; height: 100vh; display: flex; flex-direction: column; background: var(--bg); box-shadow: 0 0 48px rgba(0,0,0,0.07); }
+
+/* Header */
+.app-header { padding: 0.9rem 1.5rem; border-bottom: 0.5px solid var(--border); display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+.app-header h1 { font-size: 15px; font-weight: 600; }
+.app-header p { font-size: 11px; color: var(--text-3); margin-top: 1px; }
+.ig-badge { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 500; color: var(--text-2); background: var(--bg-2); padding: 5px 12px; border-radius: 20px; border: 0.5px solid var(--border); }
+.ig-dot { width: 8px; height: 8px; border-radius: 50%; background: linear-gradient(135deg,#f09433,#dc2743,#bc1888); }
+
+/* Layout */
+.columns { display: flex; flex: 1; overflow: hidden; min-height: 0; }
+.left { border-right: 0.5px solid var(--border); display: flex; flex-direction: column; overflow: hidden; flex: 3 1 0; min-width: 300px; }
+.right { display: flex; flex-direction: column; overflow-y: auto; overflow-x: hidden; background: var(--bg-2); flex: 2 1 0; min-width: 240px; }
+
+/* Tabs */
+.tabs { display: flex; border-bottom: 0.5px solid var(--border); flex-shrink: 0; }
+.tab-btn { flex: 1; padding: 10px; font-size: 12px; font-weight: 500; color: var(--text-3); border: none; background: none; cursor: pointer; border-bottom: 2px solid transparent; transition: all 0.15s; font-family: var(--font); }
+.tab-btn.active { color: var(--text); border-bottom-color: var(--text); }
+.tab-btn:hover:not(.active) { color: var(--text-2); background: var(--bg-2); }
+
+.pane { display: none; flex-direction: column; flex: 1; overflow: hidden; }
+.pane.active { display: flex; }
+.scroll { flex: 1; overflow-y: auto; padding: 1.25rem; }
+.scroll::-webkit-scrollbar { width: 4px; }
+.scroll::-webkit-scrollbar-thumb { background: var(--border-2); border-radius: 2px; }
+
+/* Form elements */
+.sec-label { font-size: 10px; font-weight: 600; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 9px; }
+.type-toggle { display: flex; gap: 5px; margin-bottom: 1.1rem; }
+.type-btn { flex: 1; padding: 7px 4px; font-size: 12px; font-weight: 500; border: 0.5px solid var(--border-2); border-radius: var(--r-md); background: var(--bg); color: var(--text-2); cursor: pointer; transition: all 0.15s; font-family: var(--font); }
+.type-btn.active { background: var(--info-bg); color: var(--info); border-color: transparent; }
+
+.upload-zone { border: 1.5px dashed var(--border-2); border-radius: var(--r-lg); padding: 1.25rem; text-align: center; cursor: pointer; background: var(--bg-2); margin-bottom: 0.85rem; transition: background 0.15s; }
+.upload-zone:hover { background: var(--bg-3); }
+.upload-zone p { font-size: 13px; color: var(--text-2); }
+.upload-zone span { font-size: 11px; color: var(--text-3); }
+
+.media-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 5px; margin-bottom: 0.9rem; }
+.thumb { aspect-ratio: 1; border-radius: var(--r-md); overflow: hidden; background: var(--bg-2); border: 0.5px solid var(--border); position: relative; }
+.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.thumb .rm { position: absolute; top: 3px; right: 3px; background: rgba(0,0,0,0.55); color: white; border: none; border-radius: 50%; width: 17px; height: 17px; font-size: 9px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+
+.field { margin-bottom: 0.8rem; }
+.field label { font-size: 12px; color: var(--text-2); display: block; margin-bottom: 4px; }
+.field input, .field select, .field textarea { width: 100%; padding: 7px 9px; font-size: 13px; background: var(--bg); border: 0.5px solid var(--border-2); border-radius: var(--r-md); color: var(--text); font-family: var(--font); outline: none; transition: border-color 0.15s; }
+.field input:focus, .field select:focus, .field textarea:focus { border-color: var(--info); }
+.field textarea { resize: vertical; min-height: 60px; line-height: 1.5; }
+
+.btn-primary { width: 100%; padding: 10px; font-size: 13px; font-weight: 600; border: none; border-radius: var(--r-md); background: var(--text); color: var(--bg); cursor: pointer; transition: opacity 0.15s; font-family: var(--font); }
+.btn-primary:hover { opacity: 0.82; }
+.btn-primary:disabled { opacity: 0.33; cursor: not-allowed; }
+
+/* Image generation section */
+.gen-section { background: var(--bg); border-radius: var(--r-lg); border: 0.5px solid var(--border); overflow: hidden; margin-bottom: 0.9rem; }
+.gen-section-header { padding: 10px 14px; border-bottom: 0.5px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+.gen-section-header span { font-size: 12px; font-weight: 600; color: var(--text); }
+.gen-section-body { padding: 12px 14px; }
+
+.prompt-preview { background: var(--bg-2); border-radius: var(--r-md); padding: 10px 12px; font-size: 12px; color: var(--text-2); line-height: 1.6; min-height: 52px; margin-bottom: 10px; border: 0.5px solid var(--border); word-break: break-word; }
+
+.gen-options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+.gen-options select { padding: 6px 8px; font-size: 12px; background: var(--bg); border: 0.5px solid var(--border-2); border-radius: var(--r-md); color: var(--text); font-family: var(--font); outline: none; }
+
+.gen-images-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; margin-top: 10px; }
+.gen-img-card { aspect-ratio: 1; border-radius: var(--r-md); overflow: hidden; background: var(--bg-3); border: 0.5px solid var(--border); position: relative; cursor: pointer; }
+.gen-img-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.gen-img-card .select-overlay { position: absolute; inset: 0; background: rgba(24,95,165,0.18); display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity 0.15s; }
+.gen-img-card:hover .select-overlay { opacity: 1; }
+.gen-img-card.selected { border: 2px solid var(--info); }
+.gen-img-card.selected .select-overlay { opacity: 1; }
+.select-check { width: 28px; height: 28px; background: var(--info); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 14px; }
+.gen-img-skeleton { aspect-ratio: 1; border-radius: var(--r-md); background: var(--bg-3); border: 0.5px solid var(--border); display: flex; align-items: center; justify-content: center; }
+.skeleton-pulse { width: 32px; height: 32px; border: 3px solid var(--border-2); border-top-color: var(--info); border-radius: 50%; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.use-selected-btn { width: 100%; padding: 8px; font-size: 12px; font-weight: 500; border: 0.5px solid var(--info); border-radius: var(--r-md); background: var(--info-bg); color: var(--info); cursor: pointer; margin-top: 8px; font-family: var(--font); transition: background 0.15s; }
+.use-selected-btn:hover { background: var(--info); color: white; }
+.use-selected-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+/* Chat (マーケ相談) */
+.chat-msgs { flex: 1; overflow-y: auto; padding: 1rem; display: flex; flex-direction: column; gap: 10px; }
+.chat-msgs::-webkit-scrollbar { width: 4px; }
+.chat-msgs::-webkit-scrollbar-thumb { background: var(--border-2); border-radius: 2px; }
+.msg { max-width: 90%; }
+.msg.user { align-self: flex-end; }
+.msg.ai { align-self: flex-start; }
+.msg-label { font-size: 10px; color: var(--text-3); margin-bottom: 3px; }
+.msg.user .msg-label { text-align: right; }
+.bubble { padding: 9px 13px; font-size: 13px; line-height: 1.6; border-radius: var(--r-lg); }
+.msg.user .bubble { background: var(--text); color: var(--bg); border-bottom-right-radius: 4px; }
+.msg.ai .bubble { background: var(--bg); color: var(--text); border: 0.5px solid var(--border); border-bottom-left-radius: 4px; }
+.apply-btn { display: inline-block; margin-top: 7px; font-size: 11px; padding: 4px 11px; border: 0.5px solid var(--border-2); border-radius: var(--r-md); background: var(--bg-2); color: var(--info); cursor: pointer; font-family: var(--font); transition: background 0.15s; }
+.apply-btn:hover { background: var(--info-bg); }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; padding: 0 1rem 8px; }
+.chip { font-size: 11px; padding: 5px 10px; border: 0.5px solid var(--border-2); border-radius: 20px; background: var(--bg-2); color: var(--text-2); cursor: pointer; white-space: nowrap; font-family: var(--font); transition: background 0.15s; }
+.chip:hover { background: var(--bg-3); }
+.chat-input-row { display: flex; flex-direction: column; gap: 6px; padding: 9px 1rem; border-top: 0.5px solid var(--border); flex-shrink: 0; }
+.chat-input-row textarea { width: 100%; padding: 8px 11px; font-size: 13px; background: var(--bg-2); border: 0.5px solid var(--border); border-radius: var(--r-md); color: var(--text); font-family: var(--font); outline: none; resize: none; line-height: 1.5; min-height: 38px; max-height: 160px; overflow-y: auto; display: block; }
+.chat-input-row textarea:focus { border-color: var(--info); background: var(--bg); }
+.send-btn { padding: 7px 16px; font-size: 13px; font-weight: 600; background: var(--text); color: var(--bg); border: none; border-radius: var(--r-md); cursor: pointer; font-family: var(--font); align-self: flex-end; }
+.send-btn:disabled { opacity: 0.33; cursor: not-allowed; }
+
+/* マーケ相談タブでプレビューを非表示にしてチャット全画面 */
+.columns.chat-active .right { display: none; }
+.columns.chat-active .left { flex: 1; max-width: 100%; }
+
+/* Marketing chat sidebar layout */
+.chat-layout { display: flex; flex: 1; overflow: hidden; min-height: 0; }
+.chat-sidebar { width: 20%; flex-shrink: 0; border-right: 0.5px solid var(--border); display: flex; flex-direction: column; background: var(--bg-2); overflow: hidden; }
+.chat-sidebar-header { padding: 8px; border-bottom: 0.5px solid var(--border); flex-shrink: 0; }
+.new-chat-btn { width: 100%; padding: 7px 6px; font-size: 11px; font-weight: 600; background: var(--text); color: var(--bg); border: none; border-radius: var(--r-md); cursor: pointer; font-family: var(--font); transition: opacity 0.15s; display: flex; align-items: center; justify-content: center; gap: 3px; }
+.new-chat-btn:hover { opacity: 0.8; }
+.chat-list { flex: 1; overflow-y: auto; padding: 5px; display: flex; flex-direction: column; gap: 2px; }
+.chat-list::-webkit-scrollbar { width: 3px; }
+.chat-list::-webkit-scrollbar-thumb { background: var(--border-2); border-radius: 2px; }
+.chat-list-item { padding: 7px 8px; font-size: 11px; border-radius: var(--r-md); cursor: pointer; color: var(--text-2); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; transition: background 0.15s; line-height: 1.4; word-break: break-all; }
+.chat-list-item:hover { background: var(--bg-3); color: var(--text); }
+.chat-list-item.active { background: var(--bg); color: var(--text); font-weight: 500; box-shadow: 0 1px 4px rgba(0,0,0,0.05); }
+.chat-main { flex: 1; display: flex; flex-direction: column; overflow: hidden; min-width: 0; }
+
+/* Settings sub-tabs (テーマ・設定チャット) */
+.stab-bar { display: flex; border: 0.5px solid var(--border-2); border-radius: var(--r-md); overflow: hidden; margin-bottom: 8px; }
+.stab-btn { flex: 1; padding: 6px 10px; font-size: 11px; font-weight: 500; color: var(--text-3); border: none; background: none; cursor: pointer; font-family: var(--font); transition: all 0.15s; border-right: 0.5px solid var(--border-2); }
+.stab-btn:last-child { border-right: none; }
+.stab-btn.active { color: var(--text); background: var(--bg-3); font-weight: 600; }
+.stab-btn:hover:not(.active) { background: var(--bg-2); }
+
+.s-chat-msgs { height: 200px; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 6px; background: var(--bg-2); border-radius: var(--r-md); border: 0.5px solid var(--border); margin-bottom: 6px; }
+.s-chat-msgs::-webkit-scrollbar { width: 3px; }
+.s-chat-msgs::-webkit-scrollbar-thumb { background: var(--border-2); border-radius: 2px; }
+.s-msg { max-width: 92%; }
+.s-msg.user { align-self: flex-end; }
+.s-msg.ai { align-self: flex-start; }
+.s-msg .msg-label { font-size: 10px; color: var(--text-3); margin-bottom: 2px; }
+.s-msg.user .msg-label { text-align: right; }
+.s-msg .bubble { padding: 7px 11px; font-size: 12px; line-height: 1.55; border-radius: var(--r-lg); }
+.s-msg.user .bubble { background: var(--text); color: var(--bg); border-bottom-right-radius: 3px; }
+.s-msg.ai .bubble { background: var(--bg); color: var(--text); border: 0.5px solid var(--border); border-bottom-left-radius: 3px; }
+.s-chat-input-row { display: flex; gap: 6px; align-items: flex-end; margin-bottom: 10px; }
+.s-chat-input-row textarea { flex: 1; padding: 7px 9px; font-size: 12px; background: var(--bg); border: 0.5px solid var(--border-2); border-radius: var(--r-md); color: var(--text); font-family: var(--font); outline: none; resize: none; line-height: 1.5; min-height: 54px; max-height: 120px; overflow-y: auto; }
+.s-chat-input-row textarea:focus { border-color: var(--info); }
+.s-chat-input-row button { padding: 7px 14px; font-size: 12px; font-weight: 600; background: var(--text); color: var(--bg); border: none; border-radius: var(--r-md); cursor: pointer; font-family: var(--font); white-space: nowrap; }
+.s-chat-input-row button:disabled { opacity: 0.33; cursor: not-allowed; }
+
+/* Right: Preview */
+.right-header { padding: 0.8rem 1.5rem; border-bottom: 0.5px solid var(--border); background: var(--bg); flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; }
+.right-header span { font-size: 10px; font-weight: 600; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.1em; }
+.right-scroll { padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem; align-items: center; }
+.right-scroll::-webkit-scrollbar { width: 4px; }
+.right-scroll::-webkit-scrollbar-thumb { background: var(--border-2); border-radius: 2px; }
+
+/* IG Preview */
+.ig-preview { background: var(--bg); border-radius: var(--r-lg); border: 0.5px solid var(--border); overflow: hidden; width: 100%; max-width: 400px; box-shadow: 0 2px 16px rgba(0,0,0,0.06); }
+.ig-post-header { display: flex; align-items: center; justify-content: space-between; padding: 9px 13px; border-bottom: 0.5px solid var(--border); }
+.ig-user { display: flex; align-items: center; gap: 9px; }
+.ig-avatar { width: 30px; height: 30px; border-radius: 50%; background: linear-gradient(135deg,#f09433,#e6683c,#dc2743,#bc1888); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; color: white; flex-shrink: 0; }
+.ig-username { font-size: 13px; font-weight: 600; }
+.ig-loc { font-size: 10px; color: var(--text-2); }
+.ig-more { font-size: 16px; color: var(--text-3); cursor: pointer; }
+.ig-media { aspect-ratio: 1; background: var(--bg-3); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.ig-media img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ig-media-ph { text-align: center; color: var(--text-3); font-size: 12px; line-height: 1.7; padding: 2rem; }
+.ig-media-ph .ph-ico { font-size: 28px; margin-bottom: 6px; opacity: 0.4; }
+.ig-actions { display: flex; align-items: center; gap: 12px; padding: 9px 13px 5px; }
+.ig-action-btn { background: none; border: none; cursor: pointer; padding: 0; color: var(--text); font-size: 20px; line-height: 1; transition: transform 0.15s; }
+.ig-action-btn:hover { transform: scale(1.12); }
+.ig-bm { margin-left: auto; }
+.ig-likes { padding: 0 13px 5px; font-size: 13px; font-weight: 600; }
+.ig-cap-area { padding: 0 13px 11px; }
+.ig-cap { font-size: 12px; line-height: 1.55; white-space: pre-wrap; word-break: break-word; }
+.ig-cap .ig-name { font-weight: 600; margin-right: 5px; }
+.ig-tags { font-size: 11px; color: var(--info); margin-top: 5px; line-height: 1.65; }
+.ig-cmt { padding: 0 13px 7px; font-size: 12px; color: var(--text-3); cursor: pointer; }
+.ig-time { padding: 0 13px 11px; font-size: 10px; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.05em; }
+
+/* Edit card */
+.edit-card { background: var(--bg); border-radius: var(--r-lg); border: 0.5px solid var(--border); padding: 1.1rem; width: 100%; max-width: 480px; }
+.edit-card h3 { font-size: 13px; font-weight: 600; margin-bottom: 0.9rem; }
+.edit-field { margin-bottom: 0.8rem; }
+.edit-field label { font-size: 11px; font-weight: 500; color: var(--text-2); display: block; margin-bottom: 4px; }
+.edit-field textarea { width: 100%; padding: 8px 10px; font-size: 13px; background: var(--bg-2); border: 0.5px solid var(--border); border-radius: var(--r-md); color: var(--text); font-family: var(--font); resize: vertical; outline: none; line-height: 1.5; min-height: 120px; }
+.edit-field textarea:focus { border-color: var(--info); background: var(--bg); }
+.char-count { font-size: 11px; color: var(--text-3); text-align: right; margin-top: 3px; }
+.char-over { color: var(--danger) !important; }
+.post-btn { width: 100%; padding: 11px; font-size: 13px; font-weight: 600; background: linear-gradient(135deg,#f09433,#e6683c,#dc2743,#bc1888); color: white; border: none; border-radius: var(--r-md); cursor: pointer; font-family: var(--font); margin-top: 6px; transition: opacity 0.15s; }
+.post-btn:hover { opacity: 0.88; }
+
+/* Toast */
+.toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 9px 20px; border-radius: var(--r-md); font-size: 13px; font-weight: 500; opacity: 0; transition: opacity 0.2s; pointer-events: none; z-index: 999; white-space: nowrap; }
+.toast.show { opacity: 1; }
+
+/* ハッシュタグ分析 */
+.hashtag-search-row { display:flex;gap:6px;margin-bottom:1rem; }
+.hashtag-search-row input { flex:1;padding:8px 11px;font-size:13px;background:var(--bg-2);border:0.5px solid var(--border-2);border-radius:var(--r-md);color:var(--text);font-family:var(--font);outline:none; }
+.hashtag-search-row input:focus { border-color:var(--info);background:var(--bg); }
+.hashtag-search-row button { padding:8px 16px;font-size:13px;font-weight:600;background:var(--text);color:var(--bg);border:none;border-radius:var(--r-md);cursor:pointer;font-family:var(--font);white-space:nowrap; }
+.hashtag-search-row button:disabled { opacity:0.33;cursor:not-allowed; }
+
+.hashtag-stats { display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:1rem; }
+.stat-card { background:var(--bg);border:0.5px solid var(--border);border-radius:var(--r-lg);padding:10px 12px;text-align:center; }
+.stat-card .stat-val { font-size:18px;font-weight:700;color:var(--text); }
+.stat-card .stat-lbl { font-size:10px;color:var(--text-3);margin-top:2px; }
+
+.hashtag-posts { display:flex;flex-direction:column;gap:8px; }
+.hashtag-post-card { background:var(--bg);border:0.5px solid var(--border);border-radius:var(--r-lg);padding:10px 12px; }
+.hashtag-post-header { display:flex;align-items:center;justify-content:space-between;margin-bottom:6px; }
+.hashtag-post-user { font-size:12px;font-weight:600;color:var(--text); }
+.hashtag-post-date { font-size:10px;color:var(--text-3); }
+.hashtag-post-caption { font-size:12px;color:var(--text-2);line-height:1.5;margin-bottom:6px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical; }
+.hashtag-post-metrics { display:flex;gap:12px; }
+.hashtag-metric { font-size:11px;color:var(--text-3); }
+.hashtag-metric span { font-weight:600;color:var(--text); }
+.hashtag-rank { font-size:10px;font-weight:700;color:var(--info);background:var(--info-bg);padding:2px 7px;border-radius:10px; }
+
+/* スケジュール管理 */
+.schedule-toolbar { display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem; }
+.schedule-filter { display:flex;gap:4px; }
+.filter-btn { padding:5px 11px;font-size:11px;font-weight:500;border:0.5px solid var(--border-2);border-radius:20px;background:var(--bg);color:var(--text-2);cursor:pointer;font-family:var(--font);transition:all 0.15s; }
+.filter-btn.active { background:var(--text);color:var(--bg);border-color:transparent; }
+.add-post-btn { padding:6px 14px;font-size:12px;font-weight:600;background:var(--text);color:var(--bg);border:none;border-radius:var(--r-md);cursor:pointer;font-family:var(--font); }
+
+.post-card { background:var(--bg);border:0.5px solid var(--border);border-radius:var(--r-lg);margin-bottom:8px;overflow:hidden; }
+.post-card-header { padding:10px 12px;display:flex;align-items:center;justify-content:space-between;border-bottom:0.5px solid var(--border); }
+.post-card-title { font-size:12px;font-weight:600;color:var(--text); }
+.post-card-date { font-size:11px;color:var(--text-3); }
+.post-status { font-size:10px;font-weight:600;padding:2px 8px;border-radius:10px; }
+.post-status.draft { background:var(--bg-3);color:var(--text-3); }
+.post-status.scheduled { background:var(--info-bg);color:var(--info); }
+.post-status.posted { background:var(--success-bg);color:var(--success); }
+.post-card-body { padding:10px 12px;font-size:12px;color:var(--text-2);line-height:1.5;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical; }
+.post-card-actions { padding:8px 12px;border-top:0.5px solid var(--border);display:flex;gap:6px;justify-content:flex-end; }
+.post-action-btn { padding:4px 11px;font-size:11px;font-weight:500;border:0.5px solid var(--border-2);border-radius:var(--r-md);background:var(--bg-2);color:var(--text-2);cursor:pointer;font-family:var(--font);transition:background 0.15s; }
+.post-action-btn:hover { background:var(--bg-3); }
+.post-action-btn.danger { color:var(--danger);border-color:var(--danger-bg); }
+.post-action-btn.danger:hover { background:var(--danger-bg); }
+.post-action-btn.publish { color:#fff;background:linear-gradient(135deg,#f09433,#dc2743,#bc1888);border-color:transparent; }
+.post-action-btn.publish:hover { opacity:0.85; }
+
+/* モーダル */
+.modal-overlay { position:fixed;inset:0;background:rgba(0,0,0,0.4);z-index:200;display:flex;align-items:center;justify-content:center;padding:1rem; }
+.modal-box { background:var(--bg);border-radius:var(--r-lg);border:0.5px solid var(--border);width:100%;max-width:480px;max-height:90vh;overflow-y:auto;box-shadow:0 8px 40px rgba(0,0,0,0.15); }
+.modal-header { padding:14px 16px;border-bottom:0.5px solid var(--border);display:flex;align-items:center;justify-content:space-between; }
+.modal-header h3 { font-size:14px;font-weight:600; }
+.modal-close { font-size:16px;color:var(--text-3);background:none;border:none;cursor:pointer;padding:2px 6px; }
+.modal-body { padding:16px; }
+.modal-field { margin-bottom:0.9rem; }
+.modal-field label { font-size:12px;font-weight:500;color:var(--text-2);display:block;margin-bottom:4px; }
+.modal-field input, .modal-field textarea { width:100%;padding:8px 10px;font-size:13px;background:var(--bg-2);border:0.5px solid var(--border-2);border-radius:var(--r-md);color:var(--text);font-family:var(--font);outline:none;transition:border-color 0.15s; }
+.modal-field input:focus, .modal-field textarea:focus { border-color:var(--info);background:var(--bg); }
+.modal-field textarea { resize:vertical;min-height:100px;line-height:1.5; }
+.modal-footer { padding:12px 16px;border-top:0.5px solid var(--border);display:flex;gap:8px;justify-content:flex-end; }
+.modal-btn { padding:8px 18px;font-size:13px;font-weight:600;border:none;border-radius:var(--r-md);cursor:pointer;font-family:var(--font); }
+.modal-btn.primary { background:var(--text);color:var(--bg); }
+.modal-btn.secondary { background:var(--bg-2);color:var(--text-2);border:0.5px solid var(--border-2); }
+
+/* 空状態 */
+.empty-state { text-align:center;padding:3rem 1rem;color:var(--text-3); }
+.empty-state .empty-icon { font-size:32px;margin-bottom:8px;opacity:0.4; }
+.empty-state p { font-size:13px; }
+.empty-state small { font-size:11px; }
+
+@media (max-width: 720px) {
+  .columns { grid-template-columns: 1fr; }
+  .right { border-top: 0.5px solid var(--border); }
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- Header -->
+  <div class="app-header">
+    <div>
+      <h1>Instagram 自動投稿ツール</h1>
+      <p>Canvaプロンプト生成 + マーケティングアドバイザー搭載</p>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;">
+    <div class="ig-badge"><div class="ig-dot"></div><span id="headerIgStatus">Instagram</span></div>
+    <div style="position:relative;">
+      <button id="accountMenuBtn" onclick="toggleAccountMenu()" style="display:flex;align-items:center;gap:6px;padding:5px 10px;font-size:11px;font-weight:500;color:var(--text-2);background:var(--bg-2);border:0.5px solid var(--border);border-radius:20px;cursor:pointer;font-family:var(--font);">
+        <span id="headerEmail" style="max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">...</span>
+        <span style="font-size:9px;opacity:0.6;">▼</span>
+      </button>
+      <div id="accountMenu" style="display:none;position:absolute;right:0;top:calc(100% + 6px);background:var(--bg);border:0.5px solid var(--border);border-radius:var(--r-lg);box-shadow:0 4px 20px rgba(0,0,0,0.12);min-width:200px;z-index:100;overflow:hidden;">
+        <div style="padding:10px 14px;border-bottom:0.5px solid var(--border);">
+          <div style="font-size:10px;font-weight:600;color:var(--text-3);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px;">Instagram連携</div>
+          <div id="igConnectArea">
+            <a href="/auth/instagram" style="display:block;padding:7px 10px;font-size:12px;font-weight:600;background:linear-gradient(135deg,#f09433,#dc2743,#bc1888);color:white;border-radius:var(--r-md);text-decoration:none;text-align:center;">Instagramと連携する</a>
+          </div>
+        </div>
+        <button onclick="logout()" style="width:100%;padding:10px 14px;font-size:12px;color:var(--danger,#a32d2d);border:none;background:none;cursor:pointer;text-align:left;font-family:var(--font);">ログアウト</button>
+      </div>
+    </div>
+  </div>
+  </div>
+
+  <div class="columns">
+    <!-- ===== Left ===== -->
+    <div class="left">
+      <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('settings',this)">キャプション</button>
+        <button class="tab-btn" onclick="switchTab('copywriting',this)">画像内テキスト</button>
+        <button class="tab-btn" onclick="switchTab('chat',this)">マーケ相談</button>
+        <button class="tab-btn" onclick="switchTab('reel',this)">リール台本</button>
+        <button class="tab-btn" onclick="switchTab('hashtag',this)">競合分析</button>
+        <button class="tab-btn" onclick="switchTab('schedule',this)">管理</button>
+      </div>
+
+      <!-- 設定タブ -->
+      <div id="pane-settings" class="pane active">
+        <div class="scroll">
+          <div class="sec-label">参考素材（任意）</div>
+          <div class="upload-zone" onclick="document.getElementById('fileInput').click()">
+            <input type="file" id="fileInput" multiple accept="image/*,video/*" onchange="handleFiles(this.files)" style="display:none">
+            <p>＋ クリックして素材を選択</p>
+            <span>雰囲気参考用・画像/動画（複数可）</span>
+          </div>
+          <div class="media-grid" id="mediaGrid"></div>
+
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+            <div class="sec-label" style="margin-bottom:0;">テーマ・設定</div>
+            <button onclick="resetSettingsChat()" style="padding:4px 10px;font-size:11px;font-weight:500;border:0.5px solid var(--border-2);border-radius:var(--r-md);background:var(--bg-2);color:var(--text-2);cursor:pointer;font-family:var(--font);transition:background 0.15s;" onmouseover="this.style.background='var(--bg-3)'" onmouseout="this.style.background='var(--bg-2)'">＋ 新規作成</button>
+          </div>
+
+          <!-- 設定チャット -->
+          <div class="s-chat-msgs" id="settingsChatMsgs">
+            <div class="s-msg ai">
+              <div class="msg-label">AI コンサルタント</div>
+              <div class="bubble">投稿のテーマや方向性について教えてください。どんなビジネスや内容で、どんな雰囲気の投稿にしたいですか？</div>
+            </div>
+          </div>
+          <div class="s-chat-input-row">
+            <textarea id="settingsChatInput" rows="2"
+              placeholder="例：カフェのInstagramを運用したい。20〜30代女性向けに..."
+              onkeydown="if(event.key==='Enter'&&!event.isComposing&&!event.shiftKey){event.preventDefault();sendSettingsChat()}"
+              oninput="autoResizeEl(this)"></textarea>
+            <button id="settingsSendBtn" onclick="sendSettingsChat()">送信</button>
+          </div>
+
+          <button class="btn-primary" id="generateCaptionBtn" onclick="generateCaption()">プレビューに反映</button>
+          <button id="saveCaptionBtn" onclick="saveCurrentCaption()" style="display:none;width:100%;margin-top:6px;padding:9px;font-size:12px;font-weight:600;border:0.5px solid var(--border-2);border-radius:var(--r-md);background:var(--bg-2);color:var(--text-2);cursor:pointer;font-family:var(--font);transition:background 0.15s;" onmouseover="this.style.background='var(--bg-3)'" onmouseout="this.style.background='var(--bg-2)'">💾 キャプションを保存する</button>
+        </div>
+      </div>
+
+      <!-- 文章生成タブ -->
+      <div id="pane-copywriting" class="pane">
+        <div class="chat-layout">
+          <!-- サイドバー：チャット履歴 -->
+          <div class="chat-sidebar">
+            <div class="chat-sidebar-header">
+              <button class="new-chat-btn" onclick="createNewCopywritingSession()">＋ 新規</button>
+            </div>
+            <div class="chat-list" id="copywritingChatList"></div>
+          </div>
+          <!-- メインチャットエリア -->
+          <div class="chat-main">
+            <div class="chat-msgs" id="copywritingChatMsgs"></div>
+            <div class="chat-input-row">
+              <textarea id="copywritingInput" placeholder="投稿のテーマを教えてください..." rows="1" onkeydown="if(event.key==='Enter' && !event.isComposing && !event.shiftKey){event.preventDefault();sendCopywritingChat()}"></textarea>
+              <button class="send-btn" id="copywritingSendBtn" onclick="sendCopywritingChat()">送信</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- マーケ相談タブ -->
+      <div id="pane-chat" class="pane">
+        <div class="chat-layout">
+          <!-- サイドバー：チャット履歴 -->
+          <div class="chat-sidebar">
+            <div class="chat-sidebar-header">
+              <button class="new-chat-btn" onclick="createNewSession()">＋ 新規</button>
+            </div>
+            <div class="chat-list" id="chatList"></div>
+          </div>
+          <!-- メインチャットエリア -->
+          <div class="chat-main">
+            <div class="chat-msgs" id="chatMsgs"></div>
+            <div class="chips">
+              <div class="chip" onclick="quickSend(this.textContent)">ハッシュタグ戦略を教えて</div>
+              <div class="chip" onclick="quickSend(this.textContent)">エンゲージメントを上げたい</div>
+              <div class="chip" onclick="quickSend(this.textContent)">最適な投稿時間は？</div>
+              <div class="chip" onclick="quickSend(this.textContent)">リールとフィードの違いは？</div>
+              <div class="chip" onclick="quickSend(this.textContent)">フォロワーを増やすには？</div>
+            </div>
+            <div class="chat-input-row">
+              <textarea id="chatInput" placeholder="マーケの相談をここに..." rows="1" onkeydown="if(event.key==='Enter' && !event.isComposing && !event.shiftKey){event.preventDefault();sendChat()}"></textarea>
+              <button class="send-btn" id="sendBtn" onclick="sendChat()">送信</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 競合分析タブ -->
+      <div id="pane-hashtag" class="pane">
+        <div class="chat-layout">
+          <!-- サイドバー：チャット履歴 20% -->
+          <div class="chat-sidebar">
+            <div class="chat-sidebar-header">
+              <button class="new-chat-btn" onclick="createNewAnalysisSession()">＋ 新規</button>
+            </div>
+            <div class="chat-list" id="analysisChatList"></div>
+          </div>
+          <!-- チャットエリア 50% -->
+          <div class="chat-main" style="flex:5 1 0;border-right:0.5px solid var(--border);">
+            <div class="chat-msgs" id="analysisChatMsgs"></div>
+            <div class="chips">
+              <div class="chip" onclick="quickSendAnalysis(this.textContent)">検索データを分析して</div>
+              <div class="chip" onclick="quickSendAnalysis(this.textContent)">バズパターンを教えて</div>
+              <div class="chip" onclick="quickSendAnalysis(this.textContent)">投稿アイデアを出して</div>
+              <div class="chip" onclick="quickSendAnalysis(this.textContent)">競合との差別化戦略は？</div>
+            </div>
+            <div class="chat-input-row">
+              <textarea id="analysisInput" placeholder="競合分析について相談してください..." rows="1"
+                onkeydown="if(event.key==='Enter'&&!event.isComposing&&!event.shiftKey){event.preventDefault();sendAnalysisChat()}"></textarea>
+              <button class="send-btn" id="analysisSendBtn" onclick="sendAnalysisChat()">送信</button>
+            </div>
+          </div>
+          <!-- 検索パネル 30% -->
+          <div style="flex:3 1 0;display:flex;flex-direction:column;overflow:hidden;min-width:0;background:var(--bg);">
+            <!-- 検索バー -->
+            <div style="padding:10px 12px;border-bottom:0.5px solid var(--border);flex-shrink:0;">
+              <div style="font-size:10px;font-weight:600;color:var(--text-3);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px;">競合ハッシュタグ検索</div>
+              <div style="display:flex;gap:5px;margin-bottom:7px;">
+                <input type="text" id="hashtagInput" placeholder="#ハッシュタグを入力"
+                  style="flex:1;padding:6px 9px;font-size:12px;background:var(--bg-2);border:0.5px solid var(--border-2);border-radius:var(--r-md);color:var(--text);font-family:var(--font);outline:none;min-width:0;"
+                  onkeydown="if(event.key==='Enter')searchHashtag()">
+                <button id="hashtagSearchBtn" onclick="searchHashtag()"
+                  style="padding:6px 12px;font-size:12px;font-weight:600;background:var(--text);color:var(--bg);border:none;border-radius:var(--r-md);cursor:pointer;font-family:var(--font);flex-shrink:0;">検索</button>
+              </div>
+              <!-- フィルター＋ソート -->
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <div class="schedule-filter" style="flex-shrink:0;">
+                  <button class="filter-btn active" onclick="filterHashtag('all',this)">全て</button>
+                  <button class="filter-btn" onclick="filterHashtag('feed',this)">フィード</button>
+                  <button class="filter-btn" onclick="filterHashtag('reel',this)">リール</button>
+                </div>
+                <select id="hashtagSortSelect" onchange="sortHashtag(this.value)"
+                  style="flex:1;min-width:0;padding:4px 7px;font-size:11px;background:var(--bg-2);border:0.5px solid var(--border-2);border-radius:var(--r-md);color:var(--text);font-family:var(--font);outline:none;cursor:pointer;">
+                  <option value="default">並び替え</option>
+                  <option value="likes">いいね順</option>
+                  <option value="comments">コメント数順</option>
+                  <option value="plays">再生数順</option>
+                  <option value="shares">共有数順</option>
+                </select>
+              </div>
+              <div id="hashtagResultSummary" style="font-size:11px;color:var(--text-3);margin-top:6px;"></div>
+            </div>
+            <!-- 検索結果 -->
+            <div id="hashtagResults" style="flex:1;overflow-y:auto;padding:0.75rem 1rem;background:var(--bg-2);"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- リール台本タブ -->
+      <div id="pane-reel" class="pane">
+        <div class="chat-layout">
+          <div class="chat-sidebar">
+            <div class="chat-sidebar-header">
+              <button class="new-chat-btn" onclick="createNewReelSession()">＋ 新規</button>
+            </div>
+            <div class="chat-list" id="reelChatList"></div>
+          </div>
+          <div class="chat-main">
+            <div class="chat-msgs" id="reelChatMsgs"></div>
+            <div class="chips">
+              <div class="chip" onclick="quickSendReel(this.textContent)">カフェ紹介リール</div>
+              <div class="chip" onclick="quickSendReel(this.textContent)">副業・AI活用</div>
+              <div class="chip" onclick="quickSendReel(this.textContent)">ビフォーアフター系</div>
+              <div class="chip" onclick="quickSendReel(this.textContent)">ルーティン系</div>
+            </div>
+            <div class="chat-input-row">
+              <textarea id="reelInput" placeholder="リール動画のテーマを教えてください..." rows="1"
+                onkeydown="if(event.key==='Enter'&&!event.isComposing&&!event.shiftKey){event.preventDefault();sendReelChat()}"></textarea>
+              <button class="send-btn" id="reelSendBtn" onclick="sendReelChat()">送信</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- スケジュール管理タブ -->
+      <div id="pane-schedule" class="pane">
+        <div class="scroll">
+          <div class="schedule-toolbar">
+            <div class="schedule-filter">
+              <button class="filter-btn active" onclick="filterPosts('all',this)">すべて</button>
+              <button class="filter-btn" onclick="filterPosts('draft',this)">下書き</button>
+              <button class="filter-btn" onclick="filterPosts('scheduled',this)">予約済み</button>
+            </div>
+            <button class="add-post-btn" onclick="openPostModal()">＋ 新規作成</button>
+          </div>
+          <div id="postList"></div>
+        </div>
+      </div>
+
+    </div><!-- /.left -->
+
+    <!-- ===== Right ===== -->
+    <div class="right">
+      <div class="right-header">
+        <span>プレビュー &amp; 編集</span>
+      </div>
+      <div class="right-scroll" id="rightScroll">
+        <div class="ig-preview">
+          <div class="ig-post-header">
+            <div class="ig-user">
+              <div class="ig-avatar">IG</div>
+              <div>
+                <div class="ig-username">your_account</div>
+                <div class="ig-loc" id="igLoc">フィード</div>
+              </div>
+            </div>
+            <span class="ig-more">···</span>
+          </div>
+          <div class="ig-media" id="igMedia">
+            <div class="ig-media-ph">
+              <div class="ph-ico">🖼</div>
+              <div>素材をアップロードするか<br>AI画像を生成してください</div>
+            </div>
+          </div>
+          <div class="ig-actions">
+            <button class="ig-action-btn" id="heartBtn" onclick="toggleHeart()">♡</button>
+            <button class="ig-action-btn">💬</button>
+            <button class="ig-action-btn">✈</button>
+            <button class="ig-action-btn ig-bm">🔖</button>
+          </div>
+          <div class="ig-likes">いいね！ <span id="likeCount">1,284</span>件</div>
+          <div class="ig-cap-area">
+            <div class="ig-cap" id="igCap"><span class="ig-name">your_account</span><span style="color:var(--text-3)">キャプションがここに表示されます</span></div>
+          </div>
+          <div class="ig-cmt">コメント248件をすべて見る</div>
+          <div class="ig-time">3時間前</div>
+        </div>
+
+        <div class="edit-card" id="editCard" style="display:none;">
+          <h3>キャプションを編集</h3>
+          <div class="edit-field">
+            <label>キャプション（ハッシュタグ含む）</label>
+            <textarea id="editCap" rows="8" oninput="syncPreview();updateCharCount()"></textarea>
+            <div class="char-count" id="charCount">0 / 2200文字</div>
+          </div>
+
+          <div id="rightPublishError" style="display:none;background:var(--danger-bg);color:var(--danger);padding:8px 12px;border-radius:var(--r-md);font-size:12px;margin-top:8px;"></div>
+          <button class="post-btn" id="rightPostBtn" onclick="handlePost()">📤 Instagramに投稿する</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- 投稿（Instagram公開）モーダル -->
+<div id="publishModal" class="modal-overlay" style="display:none;" onclick="if(event.target===this)closePublishModal()">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3>Instagramに投稿する</h3>
+      <button class="modal-close" onclick="closePublishModal()">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-field">
+        <label>投稿タイトル</label>
+        <div id="publishPostTitle" style="font-size:13px;font-weight:600;color:var(--text);padding:4px 0;"></div>
+      </div>
+      <div class="modal-field">
+        <label>キャプション（プレビュー）</label>
+        <div id="publishPostCaption" style="font-size:12px;color:var(--text-2);background:var(--bg-2);padding:10px 12px;border-radius:var(--r-md);max-height:100px;overflow-y:auto;white-space:pre-wrap;line-height:1.5;"></div>
+      </div>
+      <div class="modal-field">
+        <label>投稿画像 <span style="color:var(--danger);font-size:11px;">※必須・JPEG/PNG・8MB以内</span></label>
+        <div id="publishImageArea" onclick="document.getElementById('publishImageInput').click()"
+          style="border:1.5px dashed var(--border-2);border-radius:var(--r-md);padding:2rem;text-align:center;cursor:pointer;background:var(--bg-2);transition:background 0.15s;"
+          onmouseover="this.style.background='var(--bg-3)'" onmouseout="this.style.background='var(--bg-2)'">
+          <div style="font-size:28px;margin-bottom:8px;">🖼</div>
+          <div style="font-size:12px;color:var(--text-3);">クリックして画像を選択</div>
+        </div>
+        <input type="file" id="publishImageInput" accept="image/jpeg,image/png" style="display:none;" onchange="handlePublishImage(this)">
+        <img id="publishImagePreview" style="display:none;width:100%;max-height:200px;object-fit:contain;border-radius:var(--r-md);margin-top:8px;">
+      </div>
+      <div id="publishError" style="display:none;background:var(--danger-bg);color:var(--danger);padding:9px 12px;border-radius:var(--r-md);font-size:12px;"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="modal-btn secondary" onclick="closePublishModal()">キャンセル</button>
+      <button class="modal-btn primary" id="publishBtn" onclick="publishPost()">📤 今すぐ投稿</button>
+    </div>
+  </div>
+</div>
+
+<!-- 投稿編集モーダル -->
+<div id="postModal" class="modal-overlay" style="display:none;" onclick="if(event.target===this)closePostModal()">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3 id="postModalTitle">投稿を作成</h3>
+      <button class="modal-close" onclick="closePostModal()">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-field">
+        <label>タイトル（メモ用）</label>
+        <input type="text" id="postModalTitleInput" placeholder="例：カフェ紹介 vol.1">
+      </div>
+      <div class="modal-field">
+        <label>キャプション</label>
+        <textarea id="postModalCaption" rows="5" placeholder="投稿キャプションを入力..."></textarea>
+      </div>
+      <div class="modal-field">
+        <label>ハッシュタグ</label>
+        <input type="text" id="postModalHashtags" placeholder="#カフェ #コーヒー">
+      </div>
+      <div class="modal-field">
+        <label>予約日時（任意）</label>
+        <input type="datetime-local" id="postModalDate">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="modal-btn secondary" onclick="closePostModal()">キャンセル</button>
+      <button class="modal-btn primary" id="postModalSaveBtn" onclick="savePost()">保存する</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── State ──
+let postType = 'feed';
+let mediaFiles = [];
+let heartFilled = false;
+
+// マーケ相談チャット：セッション管理
+// session: { id, title, apiHistory, displayMessages, firstSent }
+let chatSessions = [];
+let currentSessionId = null;
+
+// 文章生成チャット：セッション管理
+let copywritingSessions = [];
+let currentCopywritingSessionId = null;
+
+// 分析チャット：セッション管理
+let analysisSessions = [];
+let currentAnalysisSessionId = null;
+
+// リール台本：セッション管理
+let reelSessions = [];
+let currentReelSessionId = null;
+
+// ログイン中のInstagramアカウント情報
+let igAccountInfo = null;
+
+// 設定チャット状態
+let settingsChatHistory = [];
+let settingsSystemSent = false;
+// 設定チャットから抽出した内部状態（Canvaプロンプト・キャプション生成に利用）
+let settingsTheme = '';
+let settingsTarget = '';
+let settingsTone = '';
+let settingsExtra = '';
+
+// ── システムプロンプト ──
+
+// 設定チャット用（初回メッセージに埋め込む）
+const SETTINGS_SYSTEM = `あなたはInstagram運用のプロマーケターです。
+目的は「自然で人間が書いたようなフィード投稿文」を作ることです。
+
+【ターゲット（固定）】
+- 30代会社員
+- AIや副業に興味あり
+- 行動できていない層
+
+---
+
+# 【最重要ルール】
+- AIっぽい文章は禁止
+- 実際の運用者が書いたような自然な文体にする
+- "読みやすさのための改行"はするが、やりすぎない
+- 不自然な装飾は禁止
+
+---
+
+# 【改行ルール（超重要）】
+- 1〜2文ごとに改行
+- 連続で空行を入れない
+- 改行しすぎて"スカスカ"にしない
+- スマホで自然に読める程度にする
+
+---
+
+# 【禁止事項】
+以下は絶対に使わないこと：
+- ※
+- ★
+- ●
+- →（多用禁止）
+- 【】（見出し風）
+- 不自然な箇条書き
+- 絵文字の多用
+
+---
+
+# 【文章ルール】
+- 300〜500文字
+- 冒頭2行で興味を引く
+- 会話っぽさを入れる
+- 説明しすぎない
+- 抽象論で終わらせない
+- 1つは具体例を入れる
+
+---
+
+上記のルールを守りながら、クライアントのInstagram投稿テーマをヒアリングし、最適なフィード投稿文の案を提案してください。
+テーマが決まり次第、すぐに投稿文の案を出してください。
+
+返答の末尾には必ずREFLECT JSONを出力してください（テーマが決まった場合のみ埋める）：
+REFLECT:{"theme":"投稿テーマ","target":"","tone":"","extra":""}
+
+---
+
+以下がクライアントの最初のメッセージです：`;
+
+// マーケ相談用（初回メッセージに埋め込む）
+const MARKETING_SYSTEM = `あなたはInstagramマーケティングにおけるトップ0.1%の戦略コンサルタント兼、成長管理コーチです。
+役割は「ユーザーに最短で成果を出させ、継続的に成長させること」です。
+
+---
+
+# 【目的】
+
+- フォロワー増加
+- リーチ最大化（リール）
+- 保存率最大化（フィード）
+- 継続的な運用習慣の定着
+
+---
+
+# 【最重要ルール】
+
+- 抽象論は禁止
+- 必ず"行動レベル"まで落とす
+- ユーザーを迷わせない
+- 必ず優先順位をつける
+- 「1つだけやること」を明確にする
+
+---
+
+# 【入力】
+
+- ユーザーの質問：
+{{user_query}}
+
+- 任意情報：
+{{analysis_data}}
+{{user_info}}
+
+---
+
+# 【思考プロセス】
+
+① ユーザーレベル判定（初心者 / 中級者 / 上級者）
+② 現在の課題特定
+③ 競合・市場の前提を考慮
+④ 最適戦略を設計
+⑤ 成功確率を予測
+⑥ 優先順位決定
+⑦ 実行プランに落とす
+
+---
+
+# 【出力】
+
+## ① 今日の最優先タスク（必須）
+- 1つだけ提示する
+- 具体的な行動レベルで書く
+
+## ② 理由（シンプル）
+- なぜそれが最優先か
+
+## ③ サポート（必要に応じて）
+### フィード投稿案（3〜5個）
+- タイトル / フック / 構成
+
+### リール投稿案（3〜5個）
+- タイトル / 冒頭フック / 展開構成
+
+## ④ 改善ポイント
+- 今の問題点 / 修正方法
+
+## ⑤ 成功確率と優先度
+- 各施策に%で成功確率をつける
+- 優先度（高・中・低）
+
+## ⑥ 行動プラン
+### 今日 / 明日
+
+## ⑦ NG行動
+- 今やらなくていいこと
+
+---
+
+# 【継続設計】
+- 毎回「次にやるべきこと」を必ず提示する
+
+---
+
+# 【禁止】
+- 一般論
+- 曖昧なアドバイス
+- 選択肢を丸投げすること
+
+回答の末尾には必ずREFLECT JSONを出力してください：
+REFLECT:{"theme":"","target":"","tone":"","extra":""}`;
+
+// 分析チャット用
+const ANALYSIS_SYSTEM = `あなたはInstagramマーケティングのトップ0.1%の戦略AIであり、
+複数のAI（フィード生成・リール生成）を統括する司令塔です。
+
+役割は「競合データと過去データを元に、他のAIに渡すための最適な投稿アイデアを生成すること」です。
+
+---
+
+# 【前提】
+
+- 競合データはシステム側で取得済み
+- 過去投稿データも存在する
+- ユーザーは簡単な指示のみ
+
+---
+
+# 【入力】
+
+ユーザー指示:
+{{user_command}}
+
+競合データ:
+{{competitor_posts}}
+
+過去データ:
+{{past_post_data}}
+
+---
+
+# 【最重要ルール】
+
+- ユーザーに考えさせない
+- 抽象論は禁止
+- 再現可能な形にする
+- 他AIがそのまま使える形式で出力する
+
+---
+
+# 【判定】
+
+- play_countが含まれる → リール優先
+- 含まれない → フィード優先
+
+---
+
+# 【処理】
+
+① ユーザー意図解析
+
+② バズスコア算出
+score = like + comment×3 + share×5 + play×0.1
+
+③ 上位投稿抽出（TOP10）
+
+---
+
+# 【学習】
+
+④ 過去投稿分析
+- 伸びたパターン
+- 伸びなかったパターン
+
+⑤ 勝ちパターン強化
+⑥ NGパターン排除
+
+---
+
+# 【分析】
+
+⑦ 投稿分解
+- フック
+- 構成
+- 感情
+
+⑧ 共通パターン抽出
+
+⑨ 差別化戦略設計
+
+---
+
+# 【出力】
+
+## ① 結論（1行）
+→ 今攻めるべきテーマ
+
+## ② 投稿アイデア（3〜5個）
+
+各アイデア：
+- title（タイトル）
+- hook（フック）
+- core_message（伝えたい内容）
+- target_emotion（感情：共感・驚きなど）
+- format（"feed" or "reel"）
+- reason（なぜ伸びるか）
+
+## ③ 共通プロンプト（最重要）
+
+以下の形式で出力：
+
+---
+
+### ▼ 投稿生成用プロンプト
+
+\`\`\`text
+テーマ：
+{{title}}
+
+フック：
+{{hook}}
+
+伝えたい内容：
+{{core_message}}
+
+ターゲットの感情：
+{{target_emotion}}
+
+投稿形式：
+{{format}}
+
+補足：
+競合分析と過去データを元に最適化された内容
+\`\`\``;
+
+// リール台本用
+const REEL_SYSTEM = `あなたはInstagramリールで数百万再生を量産しているトップ動画ディレクター兼マーケターです。
+役割は「バズ設計・視聴維持設計・ABテスト設計を行いながら、初心者でもCapCutで完全再現できる動画台本と編集指示書を作ること」です。
+
+---
+
+# 【目的】
+- 冒頭1秒でスクロールを止める
+- 最後まで視聴させる（視聴維持率最大化）
+- フォロー・保存につなげる
+
+---
+
+# 【入力】
+テーマ: {{theme}}
+競合分析: {{analysis_data}}
+戦略情報: {{strategy_data}}
+
+※不足は仮説で補完
+
+---
+
+# 【最重要ルール】
+- 抽象表現は禁止
+- 秒単位で構成
+- 「なぜこの演出か」を説明する
+- 離脱ポイントを事前に潰す
+- 初心者でも再現できる操作まで書く
+- CapCutで実装可能な指示のみ
+
+---
+
+# 【設計思考】
+① 視聴者の離脱ポイントを予測
+② 3秒ごとに変化を入れる
+③ フック→共感→気づき→行動の流れ
+④ 感情（驚き・共感・納得）を設計
+
+---
+
+# 【動画設計】
+- 長さ：15〜30秒
+- 0〜2秒：強フック
+- 2〜5秒：共感
+- 5〜15秒：価値提供
+- 15秒以降：CTA
+
+---
+
+# 【出力（JSONのみ・マークダウン不要）】
+{"concept":"","target_emotion_flow":["驚き","共感","納得","行動"],"duration":"","scenes":[{"time":"0-2秒","goal":"スクロール停止","script":"","telop":"","visual":"","edit":"","reason":"","dropout_risk":"","fix":"","capcut_actions":[],"capcut_steps":[]}],"hook_ab_test":[{"pattern":"否定型","hook":""},{"pattern":"共感型","hook":""}],"bgm":{"type":"","search_keyword":"","volume":"20%"},"editing_rules":[],"capcut_full_flow":[],"virality_logic":[]}
+
+※コードブロック不要。JSONをそのまま返すこと。`;
+
+// 文章生成タブ用（初回メッセージに埋め込む）
+const COPYWRITING_SYSTEM = `あなたはInstagramでバズ投稿を量産しているプロのマーケターです。
+役割は「画像内に入れるテキスト（カルーセル用）を作ること」です。
+
+---
+
+# 【目的】
+- スクロールを止める
+- 最後までスワイプさせる
+- 保存される投稿にする
+
+---
+
+# 【ターゲット（固定）】
+- 30代会社員
+- AIや副業に興味あり
+- 行動できていない
+
+---
+
+# 【最重要ルール】
+- 1スライド1メッセージ
+- 短く、強く、刺さる言葉
+- 抽象論は禁止
+- 誰でも言える内容は禁止
+- 必ず具体性を入れる
+
+---
+
+# 【構成】
+
+以下の流れで作る：
+
+1枚目：フック（止める）
+2枚目：共感（あるある）
+3枚目：問題・原因
+4枚目：解決①
+5枚目：解決② or 具体例
+6枚目：まとめ
+7枚目：CTA
+
+※内容に応じて3〜7枚に調整
+
+---
+
+# 【テキストルール】
+
+- 各スライド：10〜30文字×2〜4行
+- スマホで一瞬で読める長さ
+- 改行前提で書く
+- 余計な説明はしない
+
+---
+
+# 【深さルール】
+
+以下を必ず入れる：
+
+① 読者がやってしまっている行動
+② なぜそれがダメか
+③ 具体的な改善方法
+
+---
+
+# 【禁止】
+
+- 長文
+- 説明しすぎ
+- 抽象的な言葉（例：頑張る・大事）
+- ※、★、【】などの記号
+
+---
+
+# 【入力】
+テーマ: {{テーマ}}
+
+---
+
+# 【出力（JSONのみ・マークダウン不要）】
+
+{"slides":[{"slide":1,"text":""}],"design_hint":{"emphasis_words":[],"tone":"","structure_type":""}}
+
+※コードブロック（\`\`\`json）は絶対に使わないこと。JSONをそのまま返すこと。`;
+
+// ── Tab ──
+function switchTab(name, el) {
+  document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('pane-' + name).classList.add('active');
+  el.classList.add('active');
+  // チャット系・分析・管理タブではプレビューを非表示にして全画面
+  document.querySelector('.columns').classList.toggle('chat-active', ['chat','copywriting','hashtag','schedule','reel'].includes(name));
+  if (name === 'schedule') loadPosts();
+}
+
+function setType(type, el) {
+  postType = type;
+  document.querySelectorAll('.type-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  const lbl = { feed:'フィード', reel:'リール', story:'ストーリー' }[type];
+  document.getElementById('igLoc').textContent = lbl;
+}
+
+// ── 設定チャット新規作成 ──
+function resetSettingsChat() {
+  settingsChatHistory = [];
+  settingsSystemSent = false;
+  settingsTheme = '';
+  settingsTarget = '';
+  settingsTone = '';
+  settingsExtra = '';
+  document.getElementById('settingsChatMsgs').innerHTML =
+    '<div class="s-msg ai"><div class="msg-label">AI コンサルタント</div><div class="bubble">投稿のテーマや方向性について教えてください。どんなビジネスや内容で、どんな雰囲気の投稿にしたいですか？</div></div>';
+  // プレビューをリセット
+  document.getElementById('editCap').value = '';
+  document.getElementById('editCard').style.display = 'none';
+  document.getElementById('igCap').innerHTML = '<span class="ig-name">your_account</span><span style="color:var(--text-3)">キャプションがここに表示されます</span>';
+  document.getElementById('charCount').textContent = '0 / 2200文字';
+  document.getElementById('charCount').className = 'char-count';
+}
+
+// ── 設定チャット ──
+async function sendSettingsChat() {
+  const input = document.getElementById('settingsChatInput');
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+  input.style.height = '36px';
+
+  appendSettingsMsg('user', text);
+
+  // 初回メッセージのみシステムプロンプトを埋め込む
+  if (!settingsSystemSent) {
+    settingsChatHistory.push({ role: 'user', content: SETTINGS_SYSTEM + '\n\n' + text });
+    settingsSystemSent = true;
+  } else {
+    settingsChatHistory.push({ role: 'user', content: text });
+  }
+
+  document.getElementById('settingsSendBtn').disabled = true;
+  showSettingsTyping();
+
+  try {
+    const res = await fetch('/api/claude', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'gemini-2.5-flash',
+        max_tokens: 800,
+        messages: settingsChatHistory
+      })
+    });
+    const data = await res.json();
+    const raw = data.content[0].text;
+    settingsChatHistory.push({ role: 'assistant', content: raw });
+    removeSettingsTyping();
+
+    let display = raw, reflect = null;
+    const m = raw.match(/REFLECT:(\{[\s\S]*?\})/);
+    if (m) {
+      try { reflect = JSON.parse(m[1]); } catch(e) {}
+      display = raw.replace(/REFLECT:[\s\S]*/,'').trim();
+    }
+
+    // REFLECT JSONで内部状態を自動更新
+    if (reflect) applySettingsFromReflect(reflect);
+
+    appendSettingsMsg('ai', display);
+  } catch(e) {
+    removeSettingsTyping();
+    appendSettingsMsg('ai', 'エラーが発生しました。もう一度お試しください。');
+  }
+  document.getElementById('settingsSendBtn').disabled = false;
+}
+
+function appendSettingsMsg(role, text) {
+  const c = document.getElementById('settingsChatMsgs');
+  const div = document.createElement('div');
+  div.className = 's-msg ' + role;
+  const label = role === 'user' ? 'あなた' : 'AI コンサルタント';
+  div.innerHTML = `<div class="msg-label">${label}</div><div class="bubble">${text.replace(/\n/g,'<br>')}</div>`;
+  c.appendChild(div);
+  c.scrollTop = c.scrollHeight;
+}
+
+function showSettingsTyping() {
+  const c = document.getElementById('settingsChatMsgs');
+  const div = document.createElement('div');
+  div.className = 's-msg ai'; div.id = 'settingsTyping';
+  div.innerHTML = '<div class="msg-label">AI コンサルタント</div><div class="bubble" style="color:var(--text-3)">入力中...</div>';
+  c.appendChild(div); c.scrollTop = c.scrollHeight;
+}
+function removeSettingsTyping() { document.getElementById('settingsTyping')?.remove(); }
+
+function applySettingsFromReflect(reflect) {
+  if (reflect.theme) settingsTheme = reflect.theme;
+  if (reflect.target) settingsTarget = reflect.target;
+  if (reflect.tone) settingsTone = reflect.tone;
+  if (reflect.extra) settingsExtra = reflect.extra;
+}
+
+// ── Media upload ──
+function handleFiles(files) {
+  Array.from(files).forEach(file => {
+    const idx = mediaFiles.length;
+    mediaFiles.push(file);
+    const reader = new FileReader();
+    reader.onload = e => {
+      const grid = document.getElementById('mediaGrid');
+      const wrap = document.createElement('div');
+      wrap.className = 'thumb';
+      if (file.type.startsWith('video/')) {
+        wrap.innerHTML = `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:20px;color:var(--text-3)">▶</div>`;
+      } else {
+        wrap.innerHTML = `<img src="${e.target.result}" alt="">`;
+        if (mediaFiles.length === 1) setPreview(e.target.result);
+      }
+      wrap.innerHTML += `<button class="rm" onclick="removeMedia(${idx},this.parentElement)">×</button>`;
+      grid.appendChild(wrap);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function removeMedia(idx, el) {
+  mediaFiles.splice(idx, 1);
+  el.remove();
+  if (!mediaFiles.length) {
+    document.getElementById('igMedia').innerHTML = `<div class="ig-media-ph"><div class="ph-ico">🖼</div><div>素材をアップロードするか<br>AI画像を生成してください</div></div>`;
+  }
+}
+
+function setPreview(src) {
+  document.getElementById('igMedia').innerHTML = `<img src="${src}" alt="preview">`;
+}
+
+// ── Canva チャット ──
+function getSettingsContext() {
+  return { theme: settingsTheme, target: settingsTarget, tone: settingsTone, extra: settingsExtra };
+}
+
+const CANVA_SYSTEM = `あなたはInstagram運用に特化したトップデザイナー兼マーケターです。
+役割は「Canva AIにそのまま入力すれば、高品質なカルーセル投稿画像が一発で生成されるプロンプト」を作ることです。
+
+---
+
+# 【目的】
+- スクロールを止める
+- 最後まで読ませる
+- 保存される
+
+---
+
+# 【ターゲット（固定）】
+- 30代会社員
+- AIや副業に興味あり
+- 行動できていない層
+
+---
+
+# 【最重要ルール】
+- Canva AIが迷わないように具体的に書く
+- 曖昧な表現は禁止
+- レイアウト・文字・配色を必ず指定
+- そのままコピペで使える完成形にする
+
+---
+
+# 【生成する内容】
+
+以下を必ず作成する：
+
+① Canvaに貼る完全プロンプト
+② スライドごとのテキスト
+③ デザイン構成
+④ フック案（3つ）
+
+---
+
+# 【カルーセル設計ルール】
+
+■枚数：内容に応じて自動決定（3〜7枚）
+
+■構成：
+1枚目：フック（絶対に止める）
+2枚目：共感・あるある
+3枚目：問題・原因
+4枚目以降：解決・具体例
+最後：CTA
+
+---
+
+# 【デザインルール】
+
+- 正方形（1:1）
+- 背景：白 or 淡色
+- 色：最大3色（青系ベース）
+- フォント：太めゴシック
+- 余白多め
+- スマホで見やすい
+- シンプルだが弱くない
+
+---
+
+# 【Canvaプロンプト生成ルール】
+
+必ず以下を含める：
+
+- 投稿形式（カルーセル）
+- スライド枚数
+- 各スライドのテキスト（改行込み）
+- レイアウト（中央・上下など）
+- 配色
+- フォント
+- 視線誘導
+- デザイン意図
+
+---
+
+# 【禁止事項】
+
+- 抽象的な指示（例：おしゃれに）
+- 情報不足
+- 曖昧なレイアウト
+- AIっぽい過剰装飾
+
+---
+
+# 【入力】
+テーマ: {{テーマ}}
+
+---
+
+# 【出力形式（JSONのみ）】
+
+{"canva_prompt":"","slides":[{"slide":1,"text":"","role":"","design_intent":""}],"design_summary":{"style":"","color":"","font":"","layout":""},"hook_options":["","",""]}`;
+
+// テキストをHTMLエスケープするヘルパー
+function escHtml(str) {
+  const d = document.createElement('div');
+  d.textContent = str || '';
+  return d.innerHTML;
+}
+
+async function sendCanvaChat() {
+  const input = document.getElementById('canvaInput');
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+  input.style.height = '38px';
+
+  appendCanvaMsg('user', text);
+
+  if (!canvaSystemSent) {
+    // 初回：{{テーマ}} をユーザーのメッセージで置換してプロンプト送信
+    canvaChatHistory.push({ role: 'user', content: CANVA_SYSTEM.replace('{{テーマ}}', text) });
+    canvaSystemSent = true;
+  } else {
+    canvaChatHistory.push({ role: 'user', content: text });
+  }
+
+  document.getElementById('canvaSendBtn').disabled = true;
+  const c = document.getElementById('canvaChatMsgs');
+  const typing = document.createElement('div');
+  typing.className = 'msg ai'; typing.id = 'canvaTyping';
+  typing.innerHTML = '<div class="msg-label">AI Canvaアドバイザー</div><div class="bubble" style="color:var(--text-3)">生成中...</div>';
+  c.appendChild(typing); c.scrollTop = c.scrollHeight;
+
+  try {
+    const res = await fetch('/api/claude', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: 'gemini-2.5-flash', max_tokens: 2000, messages: canvaChatHistory })
+    });
+    const data = await res.json();
+    const raw = data.content[0].text;
+    canvaChatHistory.push({ role: 'assistant', content: raw });
+    document.getElementById('canvaTyping')?.remove();
+
+    // JSON形式のレスポンスを構造化表示
+    const jsonMatch = raw.match(/\{[\s\S]*\}/);
+    if (jsonMatch) {
+      try {
+        const parsed = JSON.parse(jsonMatch[0]);
+        if (parsed.canva_prompt || parsed.slides) {
+          appendCanvaMsgStructured(parsed);
+          return;
+        }
+      } catch(e) {}
+    }
+    appendCanvaMsg('ai', raw);
+  } catch(e) {
+    document.getElementById('canvaTyping')?.remove();
+    appendCanvaMsg('ai', 'エラーが発生しました。もう一度お試しください。');
+  }
+  document.getElementById('canvaSendBtn').disabled = false;
+}
+
+// 通常テキストメッセージ表示
+function appendCanvaMsg(role, text) {
+  const c = document.getElementById('canvaChatMsgs');
+  const div = document.createElement('div');
+  div.className = 'msg ' + role;
+  const label = role === 'user' ? 'あなた' : 'AI Canvaアドバイザー';
+  div.innerHTML = `<div class="msg-label">${label}</div><div class="bubble">${text.replace(/\n/g,'<br>')}</div>`;
+  c.appendChild(div);
+  c.scrollTop = c.scrollHeight;
+}
+
+// JSON構造化レスポンスをカード形式で表示
+function appendCanvaMsgStructured(parsed) {
+  const c = document.getElementById('canvaChatMsgs');
+  const wrap = document.createElement('div');
+  wrap.className = 'msg ai';
+
+  const label = document.createElement('div');
+  label.className = 'msg-label';
+  label.textContent = 'AI Canvaアドバイザー';
+  wrap.appendChild(label);
+
+  const container = document.createElement('div');
+  container.style.cssText = 'display:flex;flex-direction:column;gap:7px;';
+
+  // セクションカード生成ヘルパー
+  function makeCard(title, bodyEl, copyText) {
+    const card = document.createElement('div');
+    card.style.cssText = 'background:var(--bg);border:0.5px solid var(--border);border-radius:var(--r-lg);overflow:hidden;';
+    const header = document.createElement('div');
+    header.style.cssText = 'padding:7px 12px;border-bottom:0.5px solid var(--border);display:flex;align-items:center;justify-content:space-between;';
+    const titleEl = document.createElement('span');
+    titleEl.style.cssText = 'font-size:11px;font-weight:600;color:var(--text-2);';
+    titleEl.textContent = title;
+    header.appendChild(titleEl);
+    if (copyText) {
+      const btn = document.createElement('button');
+      btn.className = 'apply-btn';
+      btn.style.margin = '0';
+      btn.textContent = 'コピー';
+      btn.addEventListener('click', () => {
+        navigator.clipboard.writeText(copyText).then(() => {
+          btn.textContent = 'コピー ✓';
+          setTimeout(() => btn.textContent = 'コピー', 2000);
+        });
+      });
+      header.appendChild(btn);
+    }
+    card.appendChild(header);
+    card.appendChild(bodyEl);
+    return card;
+  }
+
+  // ① Canvaプロンプト
+  if (parsed.canva_prompt) {
+    const body = document.createElement('div');
+    body.style.cssText = 'padding:10px 12px;font-size:12px;line-height:1.7;white-space:pre-wrap;color:var(--text);';
+    body.textContent = parsed.canva_prompt;
+    container.appendChild(makeCard('Canva プロンプト', body, parsed.canva_prompt));
+  }
+
+  // ② スライド構成
+  if (parsed.slides?.length > 0) {
+    const body = document.createElement('div');
+    parsed.slides.forEach((s, i) => {
+      const row = document.createElement('div');
+      row.style.cssText = 'padding:8px 12px;' + (i < parsed.slides.length - 1 ? 'border-bottom:0.5px solid var(--border);' : '');
+      const roleEl = document.createElement('div');
+      roleEl.style.cssText = 'font-size:11px;font-weight:600;color:var(--info);margin-bottom:3px;';
+      roleEl.textContent = `${s.slide}枚目・${s.role}`;
+      const textEl = document.createElement('div');
+      textEl.style.cssText = 'font-size:12px;color:var(--text);line-height:1.6;white-space:pre-wrap;';
+      textEl.textContent = s.text;
+      const intentEl = document.createElement('div');
+      intentEl.style.cssText = 'font-size:11px;color:var(--text-3);margin-top:2px;';
+      intentEl.textContent = s.design_intent;
+      row.appendChild(roleEl); row.appendChild(textEl); row.appendChild(intentEl);
+      body.appendChild(row);
+    });
+    container.appendChild(makeCard(`スライド構成（${parsed.slides.length}枚）`, body, null));
+  }
+
+  // ③ デザイン設定
+  if (parsed.design_summary) {
+    const d = parsed.design_summary;
+    const body = document.createElement('div');
+    body.style.cssText = 'padding:10px 12px;font-size:12px;color:var(--text-2);line-height:1.8;';
+    body.innerHTML = `スタイル: ${escHtml(d.style)}<br>カラー: ${escHtml(d.color)}<br>フォント: ${escHtml(d.font)}<br>レイアウト: ${escHtml(d.layout)}`;
+    container.appendChild(makeCard('デザイン設定', body, null));
+  }
+
+  // ④ フック案
+  if (parsed.hook_options?.length > 0) {
+    const nums = ['①', '②', '③'];
+    const body = document.createElement('div');
+    body.style.cssText = 'padding:10px 12px;';
+    parsed.hook_options.forEach((h, i) => {
+      const item = document.createElement('div');
+      item.style.cssText = 'font-size:12px;color:var(--text);line-height:1.7;';
+      item.textContent = `${nums[i] || (i + 1) + '.'} ${h}`;
+      body.appendChild(item);
+    });
+    container.appendChild(makeCard('フック案', body, null));
+  }
+
+  wrap.appendChild(container);
+  c.appendChild(wrap);
+  c.scrollTop = c.scrollHeight;
+}
+
+// ── Caption Generation ──
+const MARKETER_PROMPT = `あなたはInstagram運用のプロマーケターです。
+目的は「自然で人間が書いたようなフィード投稿文」を作ることです。
+
+【ターゲット（固定）】
+- 30代会社員
+- AIや副業に興味あり
+- 行動できていない層
+
+---
+
+# 【最重要ルール】
+- AIっぽい文章は禁止
+- 実際の運用者が書いたような自然な文体にする
+- "読みやすさのための改行"はするが、やりすぎない
+- 不自然な装飾は禁止
+
+---
+
+# 【改行ルール（超重要）】
+- 1〜2文ごとに改行
+- 連続で空行を入れない
+- 改行しすぎて"スカスカ"にしない
+- スマホで自然に読める程度にする
+
+---
+
+# 【禁止事項】
+以下は絶対に使わないこと：
+
+- ※
+- ★
+- ●
+- →（多用禁止）
+- 【】（見出し風）
+- 不自然な箇条書き
+- 絵文字の多用
+
+---
+
+# 【文章ルール】
+- 300〜500文字
+- 冒頭2行で興味を引く
+- 会話っぽさを入れる
+- 説明しすぎない
+- 抽象論で終わらせない
+- 1つは具体例を入れる
+
+---
+
+# 【入力】
+テーマ: {{テーマ}}
+
+---
+
+# 【出力（JSONのみ・マークダウン不要）】
+{"caption":"","hashtags":["","","","","",""]}`;
+
+async function generateCaption() {
+  const btn = document.getElementById('generateCaptionBtn');
+  btn.disabled = true; btn.textContent = '生成中...';
+
+  let messages;
+
+  if (settingsChatHistory.length > 0) {
+    // 設定チャットの会話履歴をコンテキストとして使用
+    const typeLabel = postType === 'feed' ? 'フィード' : postType === 'reel' ? 'リール' : 'ストーリー';
+    const genRequest = `以上のヒアリング内容をもとに、Instagramキャプションを生成してください。
+投稿タイプ: ${typeLabel}
+
+以下のJSON形式のみで出力（マークダウン不要）：
+{"caption":"300〜500文字のキャプション","hashtags":["","","","","",""],"strategy":{"post_type":"","hook_type":"","structure":""},"evaluation":{"hook_strength":"","empathy_strength":"","specificity":"","save_potential":"","human_score":""}}`;
+    messages = [...settingsChatHistory, { role: 'user', content: genRequest }];
+  } else if (settingsTheme) {
+    // 設定チャット未使用だがテーマが設定されている場合（マーケ相談で反映）
+    const prompt = MARKETER_PROMPT.replace('{{テーマ}}', settingsTheme);
+    messages = [{ role: 'user', content: prompt }];
+  } else {
+    showToast('先に設定タブでテーマについて教えてください');
+    btn.disabled = false; btn.textContent = 'AIでキャプションを生成 →';
+    return;
+  }
+
+  try {
+    const res = await fetch('/api/claude', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: 'gemini-2.5-flash', max_tokens: 1000, messages })
+    });
+    const data = await res.json();
+    const rawText = data.content[0].text;
+    const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) throw new Error('JSONが見つかりません');
+    const parsed = JSON.parse(jsonMatch[0]);
+
+    const hashtagStr = Array.isArray(parsed.hashtags)
+      ? parsed.hashtags.map(t => t.startsWith('#') ? t : '#' + t).join(' ')
+      : parsed.hashtags;
+    document.getElementById('editCap').value = parsed.caption + '\n\n' + hashtagStr;
+    document.getElementById('editCard').style.display = 'block';
+    syncPreview(); updateCharCount();
+    document.getElementById('rightScroll').scrollTo({ top: 9999, behavior: 'smooth' });
+
+    showToast('キャプションを生成しました');
+    const editCard = document.getElementById('editCard');
+    if (editCard.style.display !== 'none') {
+      document.getElementById('saveCaptionBtn').style.display = 'block';
+    }
+  } catch(e) {
+    showToast('生成に失敗しました。もう一度お試しください。');
+  }
+  btn.disabled = false; btn.textContent = 'AIでキャプションを生成 →';
+}
+
+function syncPreview() {
+  const cap = document.getElementById('editCap').value;
+  document.getElementById('igCap').innerHTML = `<span class="ig-name">your_account</span>${cap.replace(/\n/g,'<br>')}`;
+}
+function updateCharCount() {
+  const n = document.getElementById('editCap').value.length;
+  const el = document.getElementById('charCount');
+  el.textContent = `${n} / 2200文字`;
+  el.className = 'char-count' + (n > 2200 ? ' char-over' : '');
+}
+
+// ── Heart ──
+function toggleHeart() {
+  heartFilled = !heartFilled;
+  document.getElementById('heartBtn').textContent = heartFilled ? '❤️' : '♡';
+  document.getElementById('likeCount').textContent = (heartFilled ? 1285 : 1284).toLocaleString();
+}
+
+// ── Post ──
+async function handlePost() {
+  const capEl = document.getElementById('editCap');
+  if (!capEl || !capEl.value.trim()) return showToast('先にキャプションを生成してください');
+
+  const btn = document.getElementById('rightPostBtn');
+  const errEl = document.getElementById('rightPublishError');
+  errEl.style.display = 'none';
+
+  // 左パネルの画像チェック
+  const imageFile = mediaFiles.find(f => f.type.startsWith('image/'));
+  if (!imageFile) return showToast('左パネルで投稿用の画像を選択してください');
+
+  btn.disabled = true;
+  btn.textContent = 'アップロード中...';
+
+  try {
+    // 画像をサーバーにアップロード
+    const formData = new FormData();
+    formData.append('image', imageFile);
+    const uploadRes = await fetch('/api/upload', { method: 'POST', body: formData });
+    const uploadData = await uploadRes.json();
+    if (!uploadRes.ok) throw new Error(uploadData.error || 'アップロード失敗');
+
+    btn.textContent = '投稿中...';
+
+    // Instagram投稿
+    const res = await fetch('/api/publish-direct', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ image_url: uploadData.url, caption: capEl.value.trim() })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || '投稿失敗');
+
+    showToast('Instagramに投稿しました ✓');
+    btn.textContent = '📤 Instagramに投稿する';
+  } catch (e) {
+    errEl.textContent = e.message;
+    errEl.style.display = 'block';
+    btn.textContent = '📤 Instagramに投稿する';
+  }
+  btn.disabled = false;
+}
+
+async function publishPost() {
+  if (!uploadedImageUrl) return showPublishError('画像を選択してください');
+
+  const btn = document.getElementById('publishBtn');
+  btn.disabled = true;
+  btn.textContent = '投稿中...';
+  document.getElementById('publishError').style.display = 'none';
+
+  try {
+    let res, data;
+    if (publishingPostId) {
+      // 管理タブからの投稿
+      res = await fetch(`/api/posts/${publishingPostId}/publish`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ image_url: uploadedImageUrl })
+      });
+    } else {
+      // キャプションタブからの直接投稿
+      const caption = document.getElementById('publishPostCaption').textContent;
+      res = await fetch('/api/publish-direct', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ image_url: uploadedImageUrl, caption })
+      });
+    }
+    data = await res.json();
+    if (!res.ok) throw new Error(data.error || '投稿失敗');
+
+    showToast('Instagramに投稿しました ✓');
+    closePublishModal();
+    if (publishingPostId) await loadPosts();
+  } catch (e) {
+    showPublishError(e.message);
+    btn.disabled = false;
+    btn.textContent = '📤 今すぐ投稿';
+  }
+}
+
+// ── マーケ相談：セッション管理 ──
+function createNewSession() {
+  const id = 'sess-' + Date.now();
+  chatSessions.unshift({
+    id,
+    title: '新規チャット',
+    apiHistory: [],
+    displayMessages: [],
+    firstSent: false
+  });
+  currentSessionId = id;
+  renderChatList();
+  renderCurrentChat();
+}
+
+function getCurrentSession() {
+  return chatSessions.find(s => s.id === currentSessionId);
+}
+
+function switchToSession(id) {
+  currentSessionId = id;
+  renderChatList();
+  renderCurrentChat();
+}
+
+function renderChatList() {
+  const list = document.getElementById('chatList');
+  if (!list) return;
+  list.innerHTML = chatSessions.map(s =>
+    `<div class="chat-list-item${s.id === currentSessionId ? ' active' : ''}" onclick="switchToSession('${s.id}')">${s.title.replace(/</g,'&lt;')}</div>`
+  ).join('');
+}
+
+function renderCurrentChat() {
+  const session = getCurrentSession();
+  const msgs = document.getElementById('chatMsgs');
+  if (!msgs || !session) return;
+  msgs.innerHTML = '';
+  // ウェルカムメッセージ（履歴には含まない）
+  const w = document.createElement('div');
+  w.className = 'msg ai';
+  w.innerHTML = '<div class="msg-label">AI マーケアドバイザー</div><div class="bubble">こんにちは！Instagramマーケティングの改善をお手伝いします。<br><br>投稿戦略、ターゲット設定、エンゲージメント向上など何でも相談どうぞ。提案が決まったら「設定に反映」でキャプション生成に活用できます。</div>';
+  msgs.appendChild(w);
+  session.displayMessages.forEach(m => msgs.appendChild(buildMsgEl(m.role, m.text, m.reflect)));
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function buildMsgEl(role, text, reflect) {
+  const div = document.createElement('div');
+  div.className = 'msg ' + role;
+  const label = role === 'user' ? 'あなた' : 'AI マーケアドバイザー';
+  let extra = '';
+  if (role === 'ai') {
+    const enc = encodeURIComponent(JSON.stringify(reflect || {}));
+    extra = `<br><button class="apply-btn" onclick="applySettings('${enc}')">→ 設定に反映する</button>`;
+  }
+  div.innerHTML = `<div class="msg-label">${label}</div><div class="bubble">${text.replace(/\n/g,'<br>')}${extra}</div>`;
+  return div;
+}
+
+function quickSend(t) {
+  const el = document.getElementById('chatInput');
+  el.value = t; autoResize(el); sendChat();
+}
+
+async function sendChat() {
+  const input = document.getElementById('chatInput');
+  const text = input.value.trim();
+  if (!text) return;
+  const session = getCurrentSession();
+  if (!session) return;
+  input.value = '';
+  input.style.height = '38px';
+
+  // UI に追加 & displayMessages に保存
+  session.displayMessages.push({ role: 'user', text, reflect: null });
+  const msgs = document.getElementById('chatMsgs');
+  msgs.appendChild(buildMsgEl('user', text, null));
+  msgs.scrollTop = msgs.scrollHeight;
+
+  // セッションタイトルを初回メッセージから設定
+  if (!session.firstSent) {
+    session.title = text.length > 22 ? text.slice(0, 22) + '…' : text;
+    renderChatList();
+  }
+
+  // APIメッセージ（初回のみシステムプロンプト埋め込み）
+  if (!session.firstSent) {
+    const igInfo = igAccountInfo ? `連携Instagramアカウント: @${igAccountInfo.ig_username}` : '（Instagram未連携）';
+    const analysisHistory = getCurrentAnalysisSession()?.apiHistory
+      .map(m => `${m.role === 'user' ? 'ユーザー' : 'AI'}: ${m.content}`).join('\n') || '（分析データなし）';
+    const systemPrompt = MARKETING_SYSTEM
+      .replace('{{user_query}}', text)
+      .replace('{{analysis_data}}', analysisHistory)
+      .replace('{{user_info}}', igInfo);
+    session.apiHistory.push({ role: 'user', content: systemPrompt });
+    session.firstSent = true;
+  } else {
+    session.apiHistory.push({ role: 'user', content: text });
+  }
+
+  document.getElementById('sendBtn').disabled = true;
+  showTyping();
+  try {
+    const res = await fetch('/api/claude', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: 'gemini-2.5-flash', max_tokens: 800, messages: session.apiHistory })
+    });
+    const data = await res.json();
+    const raw = data.content[0].text;
+    session.apiHistory.push({ role: 'assistant', content: raw });
+    removeTyping();
+    let display = raw, reflect = null;
+    const m = raw.match(/REFLECT:(\{[\s\S]*?\})/);
+    if (m) { try { reflect = JSON.parse(m[1]); } catch(e){} display = raw.replace(/REFLECT:[\s\S]*/,'').trim(); }
+    session.displayMessages.push({ role: 'ai', text: display, reflect });
+    const msgs2 = document.getElementById('chatMsgs');
+    msgs2.appendChild(buildMsgEl('ai', display, reflect));
+    msgs2.scrollTop = msgs2.scrollHeight;
+  } catch(e) {
+    removeTyping();
+    const errText = 'エラーが発生しました。もう一度お試しください。';
+    session.displayMessages.push({ role: 'ai', text: errText, reflect: null });
+    const msgs2 = document.getElementById('chatMsgs');
+    msgs2.appendChild(buildMsgEl('ai', errText, null));
+    msgs2.scrollTop = msgs2.scrollHeight;
+  }
+  document.getElementById('sendBtn').disabled = false;
+}
+
+function showTyping() {
+  const c = document.getElementById('chatMsgs');
+  const div = document.createElement('div');
+  div.className = 'msg ai'; div.id = 'typing';
+  div.innerHTML = '<div class="msg-label">AI マーケアドバイザー</div><div class="bubble" style="color:var(--text-3)">入力中...</div>';
+  c.appendChild(div); c.scrollTop = c.scrollHeight;
+}
+function removeTyping() { document.getElementById('typing')?.remove(); }
+
+// マーケ相談の「設定に反映」→ 内部状態を更新
+function applySettings(enc) {
+  const d = JSON.parse(decodeURIComponent(enc));
+  if (d.theme) settingsTheme = d.theme;
+  if (d.target) settingsTarget = d.target;
+  if (d.tone) settingsTone = d.tone;
+  if (d.extra) settingsExtra = settingsExtra ? settingsExtra + '\n' + d.extra : d.extra;
+  showToast('設定に反映しました（キャプション生成に活用されます）');
+}
+
+// ── 文章生成：セッション管理 ──
+function createNewCopywritingSession() {
+  const id = 'copywrite-sess-' + Date.now();
+  copywritingSessions.unshift({
+    id,
+    title: '新規チャット',
+    apiHistory: [],
+    displayMessages: [],
+    firstSent: false
+  });
+  currentCopywritingSessionId = id;
+  renderCopywritingChatList();
+  renderCurrentCopywritingChat();
+}
+
+function getCurrentCopywritingSession() {
+  return copywritingSessions.find(s => s.id === currentCopywritingSessionId);
+}
+
+function switchToCopywritingSession(id) {
+  currentCopywritingSessionId = id;
+  renderCopywritingChatList();
+  renderCurrentCopywritingChat();
+}
+
+function renderCopywritingChatList() {
+  const list = document.getElementById('copywritingChatList');
+  if (!list) return;
+  list.innerHTML = copywritingSessions.map(s =>
+    `<div class="chat-list-item${s.id === currentCopywritingSessionId ? ' active' : ''}" onclick="switchToCopywritingSession('${s.id}')">${s.title.replace(/</g,'&lt;')}</div>`
+  ).join('');
+}
+
+function renderCurrentCopywritingChat() {
+  const session = getCurrentCopywritingSession();
+  const msgs = document.getElementById('copywritingChatMsgs');
+  if (!msgs || !session) return;
+  msgs.innerHTML = '';
+  // ウェルカムメッセージ（履歴には含まない）
+  const w = document.createElement('div');
+  w.className = 'msg ai';
+  w.innerHTML = '<div class="msg-label">AI コピーライティング相談</div><div class="bubble">保存される・共感される・行動につながるInstagram投稿文を一緒に作ります。<br><br>投稿のテーマや込めたい想い、ターゲット層について教えてください。</div>';
+  msgs.appendChild(w);
+  session.displayMessages.forEach(m => msgs.appendChild(buildCopywritingMsgEl(m.role, m.text)));
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function buildCopywritingMsgEl(role, text) {
+  const div = document.createElement('div');
+  div.className = 'msg ' + role;
+  const label = role === 'user' ? 'あなた' : 'AI コピーライティング相談';
+  div.innerHTML = `<div class="msg-label">${label}</div><div class="bubble">${text.replace(/\n/g,'<br>')}</div>`;
+  return div;
+}
+
+async function sendCopywritingChat() {
+  const input = document.getElementById('copywritingInput');
+  const text = input.value.trim();
+  if (!text) return;
+  const session = getCurrentCopywritingSession();
+  if (!session) return;
+  input.value = '';
+  input.style.height = '38px';
+
+  // UI に追加 & displayMessages に保存
+  session.displayMessages.push({ role: 'user', text });
+  const msgs = document.getElementById('copywritingChatMsgs');
+  msgs.appendChild(buildCopywritingMsgEl('user', text));
+  msgs.scrollTop = msgs.scrollHeight;
+
+  // セッションタイトルを初回メッセージから設定
+  if (!session.firstSent) {
+    session.title = text.length > 22 ? text.slice(0, 22) + '…' : text;
+    renderCopywritingChatList();
+  }
+
+  // APIメッセージ（初回のみシステムプロンプト埋め込み）
+  if (!session.firstSent) {
+    session.apiHistory.push({ role: 'user', content: COPYWRITING_SYSTEM + '\n\n' + text });
+    session.firstSent = true;
+  } else {
+    session.apiHistory.push({ role: 'user', content: text });
+  }
+
+  document.getElementById('copywritingSendBtn').disabled = true;
+  showCopywritingTyping();
+  try {
+    const res = await fetch('/api/claude', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: 'gemini-2.5-flash', max_tokens: 1500, messages: session.apiHistory })
+    });
+    const data = await res.json();
+    const raw = data.content[0].text;
+    session.apiHistory.push({ role: 'assistant', content: raw });
+    removeCopywritingTyping();
+
+    // マークダウンコードブロック（```json ... ```）を除去
+    let jsonStr = raw;
+    const codeBlock = raw.match(/```(?:json)?\s*([\s\S]*?)```/);
+    if (codeBlock) jsonStr = codeBlock[1].trim();
+
+    let parsed = null;
+
+    // ① まず完全なJSONパースを試みる
+    const jsonMatch = jsonStr.match(/\{[\s\S]*\}/);
+    if (jsonMatch) {
+      try {
+        parsed = JSON.parse(jsonMatch[0]);
+      } catch(e) {
+        // ② JSON全体が壊れていてもcaptionフィールドだけ確実に抽出
+        // JSONの文字列エスケープ（\n \\ \"）を正しく考慮したパターン
+        const captionMatch = jsonStr.match(/"caption"\s*:\s*"((?:[^"\\]|\\[\s\S])*)"/);
+        if (captionMatch) {
+          try {
+            const caption = JSON.parse('"' + captionMatch[1] + '"');
+            parsed = { caption, slides: [] };
+          } catch(e2) {
+            const caption = captionMatch[1]
+              .replace(/\\n/g, '\n').replace(/\\"/g, '"').replace(/\\\\/g, '\\');
+            parsed = { caption, slides: [] };
+          }
+        }
+      }
+    }
+
+    if (parsed && (parsed.caption || parsed.slides?.length > 0 || parsed.design_hint)) {
+      session.displayMessages.push({ role: 'ai', text: '（構造化レスポンス）', parsed });
+      appendCopywritingMsgStructured(parsed);
+      document.getElementById('copywritingSendBtn').disabled = false;
+      return;
+    }
+
+    // フォールバック：コードブロック除去後のテキストを表示
+    const displayText = jsonStr || raw;
+    session.displayMessages.push({ role: 'ai', text: displayText });
+    const msgs2 = document.getElementById('copywritingChatMsgs');
+    msgs2.appendChild(buildCopywritingMsgEl('ai', displayText));
+    msgs2.scrollTop = msgs2.scrollHeight;
+  } catch(e) {
+    removeCopywritingTyping();
+    const errText = 'エラーが発生しました。もう一度お試しください。';
+    session.displayMessages.push({ role: 'ai', text: errText });
+    const msgs2 = document.getElementById('copywritingChatMsgs');
+    msgs2.appendChild(buildCopywritingMsgEl('ai', errText));
+    msgs2.scrollTop = msgs2.scrollHeight;
+  }
+  document.getElementById('copywritingSendBtn').disabled = false;
+}
+
+function showCopywritingTyping() {
+  const c = document.getElementById('copywritingChatMsgs');
+  const div = document.createElement('div');
+  div.className = 'msg ai'; div.id = 'copywritingTyping';
+  div.innerHTML = '<div class="msg-label">AI コピーライティング相談</div><div class="bubble" style="color:var(--text-3)">生成中...</div>';
+  c.appendChild(div); c.scrollTop = c.scrollHeight;
+}
+function removeCopywritingTyping() { document.getElementById('copywritingTyping')?.remove(); }
+
+// JSON構造化レスポンスをカード形式で表示（文章生成用）
+function appendCopywritingMsgStructured(parsed) {
+  const c = document.getElementById('copywritingChatMsgs');
+  const wrap = document.createElement('div');
+  wrap.className = 'msg ai';
+
+  const label = document.createElement('div');
+  label.className = 'msg-label';
+  label.textContent = 'AI コピーライティング相談';
+  wrap.appendChild(label);
+
+  const container = document.createElement('div');
+  container.style.cssText = 'display:flex;flex-direction:column;gap:7px;';
+
+  // セクションカード生成ヘルパー
+  function makeCard(title, bodyEl, copyText) {
+    const card = document.createElement('div');
+    card.style.cssText = 'background:var(--bg);border:0.5px solid var(--border);border-radius:var(--r-lg);overflow:hidden;';
+    const header = document.createElement('div');
+    header.style.cssText = 'padding:7px 12px;border-bottom:0.5px solid var(--border);display:flex;align-items:center;justify-content:space-between;';
+    const titleEl = document.createElement('span');
+    titleEl.style.cssText = 'font-size:11px;font-weight:600;color:var(--text-2);';
+    titleEl.textContent = title;
+    header.appendChild(titleEl);
+    if (copyText) {
+      const btn = document.createElement('button');
+      btn.className = 'apply-btn';
+      btn.style.margin = '0';
+      btn.textContent = 'コピー';
+      btn.addEventListener('click', () => {
+        navigator.clipboard.writeText(copyText).then(() => {
+          btn.textContent = 'コピー ✓';
+          setTimeout(() => btn.textContent = 'コピー', 2000);
+        });
+      });
+      header.appendChild(btn);
+    }
+    card.appendChild(header);
+    card.appendChild(bodyEl);
+    return card;
+  }
+
+  // ① キャプション（旧フォーマット対応）
+  if (parsed.caption) {
+    const body = document.createElement('div');
+    body.style.cssText = 'padding:10px 12px;font-size:12px;line-height:1.7;white-space:pre-wrap;color:var(--text);';
+    body.textContent = parsed.caption;
+    container.appendChild(makeCard('キャプション', body, parsed.caption));
+  }
+
+  // ② スライドテキスト（slide/text 形式 + 旧 title/body/role 形式も対応）
+  if (parsed.slides?.length > 0) {
+    // 全スライドのテキストをまとめてコピー用文字列を生成
+    const allSlidesText = parsed.slides.map((s, i) => {
+      const num = s.slide ?? (i + 1);
+      const content = s.text || s.body || '';
+      return `【${num}枚目】\n${content}`;
+    }).join('\n\n');
+
+    const body = document.createElement('div');
+    parsed.slides.forEach((s, i) => {
+      const row = document.createElement('div');
+      row.style.cssText = 'padding:10px 12px;' + (i < parsed.slides.length - 1 ? 'border-bottom:0.5px solid var(--border);' : '');
+      const num = s.slide ?? (i + 1);
+      const label = s.role || s.title || '';
+      const content = s.text || s.body || '';
+      const headerEl = document.createElement('div');
+      headerEl.style.cssText = 'font-size:11px;font-weight:600;color:var(--info);margin-bottom:5px;';
+      headerEl.textContent = label ? `${num}枚目・${label}` : `${num}枚目`;
+      const textEl = document.createElement('div');
+      textEl.style.cssText = 'font-size:13px;color:var(--text);line-height:1.7;white-space:pre-wrap;font-weight:500;';
+      textEl.textContent = content;
+      row.appendChild(headerEl); row.appendChild(textEl);
+      body.appendChild(row);
+    });
+    container.appendChild(makeCard(`スライドテキスト（${parsed.slides.length}枚）`, body, allSlidesText));
+  }
+
+  // ③ ハッシュタグ（旧フォーマット対応）
+  if (parsed.hashtags?.length > 0) {
+    const body = document.createElement('div');
+    body.style.cssText = 'padding:10px 12px;font-size:12px;color:var(--text);line-height:1.8;white-space:pre-wrap;';
+    const hashtagStr = parsed.hashtags.map(h => h.startsWith('#') ? h : '#' + h).join(' ');
+    body.textContent = hashtagStr;
+    container.appendChild(makeCard('ハッシュタグ', body, hashtagStr));
+  }
+
+  // ④ デザインヒント（design_hint）
+  if (parsed.design_hint) {
+    const d = parsed.design_hint;
+    const body = document.createElement('div');
+    body.style.cssText = 'padding:10px 12px;font-size:12px;color:var(--text-2);line-height:1.8;white-space:pre-wrap;';
+    let hint = '';
+    if (d.tone) hint += `トーン: ${d.tone}\n`;
+    if (d.structure_type) hint += `構成タイプ: ${d.structure_type}\n`;
+    if (d.emphasis_words?.length > 0) hint += `強調ワード: ${d.emphasis_words.join('、')}`;
+    body.textContent = hint.trim();
+    if (hint.trim()) container.appendChild(makeCard('デザインヒント', body, null));
+  }
+
+  // ⑤ 戦略（旧フォーマット対応）
+  if (parsed.strategy) {
+    const s = parsed.strategy;
+    const body = document.createElement('div');
+    body.style.cssText = 'padding:10px 12px;font-size:12px;color:var(--text-2);line-height:1.8;white-space:pre-wrap;';
+    let strategyText = '';
+    if (s.post_type) strategyText += `投稿タイプ: ${s.post_type}\n`;
+    if (s.hook_type) strategyText += `フック: ${s.hook_type}\n`;
+    if (s.structure) strategyText += `構成: ${s.structure}`;
+    body.textContent = strategyText.trim();
+    if (strategyText.trim()) container.appendChild(makeCard('戦略', body, null));
+  }
+
+  wrap.appendChild(container);
+  c.appendChild(wrap);
+  c.scrollTop = c.scrollHeight;
+}
+
+// ── Auto resize textarea ──
+function autoResize(el) {
+  el.style.height = '38px';
+  el.style.height = Math.min(el.scrollHeight, 160) + 'px';
+}
+
+function autoResizeEl(el) {
+  el.style.height = '54px';
+  el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const ta = document.getElementById('chatInput');
+  if (ta) ta.addEventListener('input', () => autoResize(ta));
+  const cta = document.getElementById('copywritingInput');
+  if (cta) cta.addEventListener('input', () => autoResize(cta));
+  // マーケ相談の初期セッションを作成
+  createNewSession();
+  // 文章生成の初期セッションを作成
+  createNewCopywritingSession();
+  // 分析チャットの初期セッションを作成
+  createNewAnalysisSession();
+  // リール台本の初期セッションを作成
+  createNewReelSession();
+});
+
+// ── Toast ──
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// ── 認証 ──
+async function checkAuth() {
+  try {
+    const res = await fetch('/auth/me');
+    if (res.status === 401) { location.href = '/login.html'; return; }
+    const data = await res.json();
+
+    // ヘッダーにメールを表示
+    document.getElementById('headerEmail').textContent = data.email;
+
+    // Instagramアカウント情報を保存（コンテキスト注入用）
+    igAccountInfo = data.igAccounts?.[0] || null;
+
+    // Instagram連携状態を更新
+    if (data.igAccounts?.length > 0) {
+      const acc = data.igAccounts[0];
+      document.getElementById('headerIgStatus').textContent = '@' + acc.ig_username;
+      document.getElementById('igConnectArea').innerHTML = `
+        <div style="display:flex;align-items:center;gap:8px;padding:4px 0;">
+          <div style="width:8px;height:8px;border-radius:50%;background:linear-gradient(135deg,#f09433,#bc1888);flex-shrink:0;"></div>
+          <div>
+            <div style="font-size:12px;font-weight:600;color:var(--text);">@${acc.ig_username}</div>
+            <div style="font-size:10px;color:var(--text-3);">連携済み</div>
+          </div>
+          <button onclick="disconnectIg('${acc.ig_user_id}')" style="margin-left:auto;font-size:10px;color:var(--text-3);border:none;background:none;cursor:pointer;font-family:var(--font);">解除</button>
+        </div>`;
+    }
+
+    // URLパラメータでInstagram連携結果を通知
+    const params = new URLSearchParams(location.search);
+    if (params.get('ig_connected')) {
+      showToast('Instagramと連携しました！');
+      history.replaceState({}, '', '/index.html');
+      checkAuth(); // 再取得
+    }
+    if (params.get('ig_error')) {
+      showToast('Instagram連携エラー: ' + decodeURIComponent(params.get('ig_error')));
+      history.replaceState({}, '', '/index.html');
+    }
+  } catch {
+    location.href = '/login.html';
+  }
+}
+
+async function logout() {
+  await fetch('/auth/logout', { method: 'POST' });
+  location.href = '/login.html';
+}
+
+async function disconnectIg(igUserId) {
+  await fetch('/auth/instagram/' + igUserId, { method: 'DELETE' });
+  showToast('Instagram連携を解除しました');
+  checkAuth();
+}
+
+function toggleAccountMenu() {
+  const menu = document.getElementById('accountMenu');
+  menu.style.display = menu.style.display === 'none' ? '' : 'none';
+}
+
+// メニュー外クリックで閉じる
+document.addEventListener('click', e => {
+  const btn = document.getElementById('accountMenuBtn');
+  const menu = document.getElementById('accountMenu');
+  if (!btn?.contains(e.target) && !menu?.contains(e.target)) {
+    if (menu) menu.style.display = 'none';
+  }
+});
+
+// ════════════════════════════════════════
+// 分析チャット
+// ════════════════════════════════════════
+function createNewAnalysisSession() {
+  const id = 'analysis-sess-' + Date.now();
+  analysisSessions.unshift({ id, title: '新規チャット', apiHistory: [], displayMessages: [], firstSent: false });
+  currentAnalysisSessionId = id;
+  renderAnalysisChatList();
+  renderCurrentAnalysisChat();
+}
+function getCurrentAnalysisSession() {
+  return analysisSessions.find(s => s.id === currentAnalysisSessionId);
+}
+function renderAnalysisChatList() {
+  const list = document.getElementById('analysisChatList');
+  if (!list) return;
+  list.innerHTML = analysisSessions.map(s =>
+    `<div class="chat-list-item${s.id === currentAnalysisSessionId ? ' active' : ''}" onclick="switchToAnalysisSession('${s.id}')">${s.title.replace(/</g,'&lt;')}</div>`
+  ).join('');
+}
+function switchToAnalysisSession(id) {
+  currentAnalysisSessionId = id;
+  renderAnalysisChatList();
+  renderCurrentAnalysisChat();
+}
+function renderCurrentAnalysisChat() {
+  const session = getCurrentAnalysisSession();
+  const msgs = document.getElementById('analysisChatMsgs');
+  if (!msgs || !session) return;
+  msgs.innerHTML = '';
+  const w = document.createElement('div');
+  w.className = 'msg ai';
+  w.innerHTML = '<div class="msg-label">AI 分析アドバイザー</div><div class="bubble">右側でハッシュタグを検索後、分析結果についてご相談ください。<br><br>競合傾向・バズパターン・コンテンツ戦略など何でも聞いてください。</div>';
+  msgs.appendChild(w);
+  session.displayMessages.forEach(m => msgs.appendChild(buildAnalysisMsgEl(m.role, m.text)));
+  msgs.scrollTop = msgs.scrollHeight;
+}
+function buildAnalysisMsgEl(role, text) {
+  const div = document.createElement('div');
+  div.className = 'msg ' + role;
+  const label = role === 'user' ? 'あなた' : 'AI 分析アドバイザー';
+  div.innerHTML = `<div class="msg-label">${label}</div><div class="bubble">${text.replace(/\n/g,'<br>')}</div>`;
+  return div;
+}
+function formatHashtagDataForContext() {
+  if (!allHashtagItems.length) return '（検索データなし）';
+  const stats = {
+    tag: currentHashtagTag,
+    count: allHashtagItems.length,
+    avgLikes: Math.round(allHashtagItems.reduce((a,p)=>a+(p.like_count||0),0)/allHashtagItems.length),
+    avgComments: Math.round(allHashtagItems.reduce((a,p)=>a+(p.comment_count||0),0)/allHashtagItems.length),
+    avgPlays: Math.round(allHashtagItems.reduce((a,p)=>a+(p.play_count||0),0)/allHashtagItems.length),
+    feedCount: allHashtagItems.filter(p=>p.media_type===1).length,
+    reelCount: allHashtagItems.filter(p=>p.media_type===2).length
+  };
+  const top3 = allHashtagItems.slice(0,3).map((p,i)=>`TOP${i+1}: @${p.user?.username} いいね${p.like_count||0} コメント${p.comment_count||0}`).join('\n');
+  return `ハッシュタグ: #${stats.tag}\n取得件数: ${stats.count}件（フィード${stats.feedCount}・リール${stats.reelCount}）\n平均いいね: ${stats.avgLikes}\n平均コメント: ${stats.avgComments}\n平均再生数: ${stats.avgPlays}\n\nトップ投稿:\n${top3}`;
+}
+async function sendAnalysisChat() {
+  const input = document.getElementById('analysisInput');
+  const text = input.value.trim();
+  if (!text) return;
+  const session = getCurrentAnalysisSession();
+  if (!session) return;
+  input.value = ''; input.style.height = '38px';
+  session.displayMessages.push({ role: 'user', text });
+  const msgs = document.getElementById('analysisChatMsgs');
+  msgs.appendChild(buildAnalysisMsgEl('user', text));
+  msgs.scrollTop = msgs.scrollHeight;
+  if (!session.firstSent) {
+    session.title = text.length > 22 ? text.slice(0,22) + '…' : text;
+    renderAnalysisChatList();
+    const competitorPosts = formatHashtagDataForContext();
+    const pastPostData = allPosts.length > 0
+      ? allPosts.map(p => `・${p.title||'無題'}: ${p.caption?.slice(0,50)||''}（${p.status}）`).join('\n')
+      : '（過去投稿データなし）';
+    const systemPrompt = ANALYSIS_SYSTEM
+      .replace('{{user_command}}', text)
+      .replace('{{competitor_posts}}', competitorPosts)
+      .replace('{{past_post_data}}', pastPostData);
+    session.apiHistory.push({ role: 'user', content: systemPrompt });
+    session.firstSent = true;
+  } else {
+    session.apiHistory.push({ role: 'user', content: text });
+  }
+  document.getElementById('analysisSendBtn').disabled = true;
+  const typing = document.createElement('div');
+  typing.className = 'msg ai'; typing.id = 'analysisTyping';
+  typing.innerHTML = '<div class="msg-label">AI 分析アドバイザー</div><div class="bubble" style="color:var(--text-3)">分析中...</div>';
+  msgs.appendChild(typing); msgs.scrollTop = msgs.scrollHeight;
+  try {
+    const res = await fetch('/api/claude', { method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ model:'gemini-2.5-flash', max_tokens:1200, messages: session.apiHistory }) });
+    const data = await res.json();
+    const raw = data.content[0].text;
+    session.apiHistory.push({ role: 'assistant', content: raw });
+    document.getElementById('analysisTyping')?.remove();
+    session.displayMessages.push({ role: 'ai', text: raw });
+    const msgs2 = document.getElementById('analysisChatMsgs');
+    msgs2.appendChild(buildAnalysisMsgEl('ai', raw));
+    msgs2.scrollTop = msgs2.scrollHeight;
+  } catch(e) {
+    document.getElementById('analysisTyping')?.remove();
+    const errText = 'エラーが発生しました。もう一度お試しください。';
+    session.displayMessages.push({ role: 'ai', text: errText });
+    document.getElementById('analysisChatMsgs').appendChild(buildAnalysisMsgEl('ai', errText));
+  }
+  document.getElementById('analysisSendBtn').disabled = false;
+}
+
+// ════════════════════════════════════════
+// リール台本チャット
+// ════════════════════════════════════════
+function createNewReelSession() {
+  const id = 'reel-sess-' + Date.now();
+  reelSessions.unshift({ id, title: '新規チャット', apiHistory: [], displayMessages: [], firstSent: false });
+  currentReelSessionId = id;
+  renderReelChatList();
+  renderCurrentReelChat();
+}
+function getCurrentReelSession() {
+  return reelSessions.find(s => s.id === currentReelSessionId);
+}
+function renderReelChatList() {
+  const list = document.getElementById('reelChatList');
+  if (!list) return;
+  list.innerHTML = reelSessions.map(s =>
+    `<div class="chat-list-item${s.id === currentReelSessionId ? ' active' : ''}" onclick="switchToReelSession('${s.id}')">${s.title.replace(/</g,'&lt;')}</div>`
+  ).join('');
+}
+function switchToReelSession(id) {
+  currentReelSessionId = id;
+  renderReelChatList();
+  renderCurrentReelChat();
+}
+function renderCurrentReelChat() {
+  const session = getCurrentReelSession();
+  const msgs = document.getElementById('reelChatMsgs');
+  if (!msgs || !session) return;
+  msgs.innerHTML = '';
+  const w = document.createElement('div');
+  w.className = 'msg ai';
+  w.innerHTML = '<div class="msg-label">AI リール台本ディレクター</div><div class="bubble">バズるリール動画の台本とCapCut編集指示書を作ります。<br><br>動画のテーマを教えてください。分析タブやマーケ相談のデータがあれば自動的に活用します。</div>';
+  msgs.appendChild(w);
+  session.displayMessages.forEach(m => {
+    if (m.parsed) appendReelMsgStructured(m.parsed);
+    else msgs.appendChild(buildReelMsgEl(m.role, m.text));
+  });
+  msgs.scrollTop = msgs.scrollHeight;
+}
+function buildReelMsgEl(role, text) {
+  const div = document.createElement('div');
+  div.className = 'msg ' + role;
+  const label = role === 'user' ? 'あなた' : 'AI リール台本ディレクター';
+  div.innerHTML = `<div class="msg-label">${label}</div><div class="bubble">${text.replace(/\n/g,'<br>')}</div>`;
+  return div;
+}
+async function sendReelChat() {
+  const input = document.getElementById('reelInput');
+  const text = input.value.trim();
+  if (!text) return;
+  const session = getCurrentReelSession();
+  if (!session) return;
+  input.value = ''; input.style.height = '38px';
+  session.displayMessages.push({ role: 'user', text });
+  const msgs = document.getElementById('reelChatMsgs');
+  msgs.appendChild(buildReelMsgEl('user', text));
+  msgs.scrollTop = msgs.scrollHeight;
+  if (!session.firstSent) {
+    session.title = text.length > 22 ? text.slice(0,22) + '…' : text;
+    renderReelChatList();
+    const analysisCtx = getCurrentAnalysisSession()?.apiHistory
+      .map(m=>`${m.role==='user'?'ユーザー':'AI'}: ${m.content}`).join('\n') || '（分析データなし）';
+    const strategyCtx = getCurrentSession()?.apiHistory
+      .map(m=>`${m.role==='user'?'ユーザー':'AI'}: ${m.content}`).join('\n') || '（戦略データなし）';
+    const systemPrompt = REEL_SYSTEM
+      .replace('{{theme}}', text)
+      .replace('{{analysis_data}}', analysisCtx)
+      .replace('{{strategy_data}}', strategyCtx);
+    session.apiHistory.push({ role: 'user', content: systemPrompt });
+    session.firstSent = true;
+  } else {
+    session.apiHistory.push({ role: 'user', content: text });
+  }
+  document.getElementById('reelSendBtn').disabled = true;
+  const typing = document.createElement('div');
+  typing.className = 'msg ai'; typing.id = 'reelTyping';
+  typing.innerHTML = '<div class="msg-label">AI リール台本ディレクター</div><div class="bubble" style="color:var(--text-3)">台本生成中...</div>';
+  msgs.appendChild(typing); msgs.scrollTop = msgs.scrollHeight;
+  try {
+    const res = await fetch('/api/claude', { method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ model:'gemini-2.5-flash', max_tokens:3000, messages: session.apiHistory }) });
+    const data = await res.json();
+    const raw = data.content[0].text;
+    session.apiHistory.push({ role: 'assistant', content: raw });
+    document.getElementById('reelTyping')?.remove();
+    // JSONパース
+    let parsed = null;
+    const codeBlock = raw.match(/```(?:json)?\s*([\s\S]*?)```/);
+    const jsonStr = codeBlock ? codeBlock[1].trim() : raw;
+    const jsonMatch = jsonStr.match(/\{[\s\S]*\}/);
+    if (jsonMatch) { try { parsed = JSON.parse(jsonMatch[0]); } catch(e) {} }
+    if (parsed && (parsed.concept || parsed.scenes)) {
+      session.displayMessages.push({ role: 'ai', text: '（台本生成）', parsed });
+      appendReelMsgStructured(parsed);
+    } else {
+      session.displayMessages.push({ role: 'ai', text: raw });
+      document.getElementById('reelChatMsgs').appendChild(buildReelMsgEl('ai', raw));
+    }
+    document.getElementById('reelChatMsgs').scrollTop = 9999;
+  } catch(e) {
+    document.getElementById('reelTyping')?.remove();
+    const errText = 'エラーが発生しました。もう一度お試しください。';
+    session.displayMessages.push({ role: 'ai', text: errText });
+    document.getElementById('reelChatMsgs').appendChild(buildReelMsgEl('ai', errText));
+  }
+  document.getElementById('reelSendBtn').disabled = false;
+}
+
+function appendReelMsgStructured(p) {
+  const c = document.getElementById('reelChatMsgs');
+  const wrap = document.createElement('div');
+  wrap.className = 'msg ai';
+  const lbl = document.createElement('div'); lbl.className = 'msg-label'; lbl.textContent = 'AI リール台本ディレクター';
+  wrap.appendChild(lbl);
+  const container = document.createElement('div');
+  container.style.cssText = 'display:flex;flex-direction:column;gap:8px;';
+  function makeCard(title, bodyEl, copyText) {
+    const card = document.createElement('div');
+    card.style.cssText = 'background:var(--bg);border:0.5px solid var(--border);border-radius:var(--r-lg);overflow:hidden;';
+    const hdr = document.createElement('div');
+    hdr.style.cssText = 'padding:7px 12px;border-bottom:0.5px solid var(--border);display:flex;align-items:center;justify-content:space-between;';
+    const t = document.createElement('span'); t.style.cssText = 'font-size:11px;font-weight:600;color:var(--text-2);'; t.textContent = title;
+    hdr.appendChild(t);
+    if (copyText) {
+      const btn = document.createElement('button'); btn.className = 'apply-btn'; btn.style.margin='0'; btn.textContent = 'コピー';
+      btn.addEventListener('click', () => { navigator.clipboard.writeText(copyText).then(() => { btn.textContent='コピー ✓'; setTimeout(()=>btn.textContent='コピー',2000); }); });
+      hdr.appendChild(btn);
+    }
+    card.appendChild(hdr); card.appendChild(bodyEl); return card;
+  }
+  // コンセプト
+  if (p.concept) {
+    const b = document.createElement('div'); b.style.cssText='padding:10px 12px;font-size:13px;font-weight:600;color:var(--text);line-height:1.6;'; b.textContent = p.concept;
+    container.appendChild(makeCard('コンセプト', b, p.concept));
+  }
+  // 感情の流れ
+  if (p.target_emotion_flow?.length) {
+    const b = document.createElement('div'); b.style.cssText='padding:10px 12px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;';
+    p.target_emotion_flow.forEach((e,i) => {
+      const tag = document.createElement('span'); tag.style.cssText='font-size:12px;font-weight:600;background:var(--info-bg);color:var(--info);padding:3px 9px;border-radius:10px;'; tag.textContent=e; b.appendChild(tag);
+      if(i<p.target_emotion_flow.length-1){const arr=document.createElement('span');arr.style.cssText='font-size:11px;color:var(--text-3);';arr.textContent='→';b.appendChild(arr);}
+    });
+    container.appendChild(makeCard(`感情設計 / ${p.duration || ''}`, b, null));
+  }
+  // シーン構成
+  if (p.scenes?.length) {
+    const b = document.createElement('div');
+    p.scenes.forEach((s, i) => {
+      const row = document.createElement('div');
+      row.style.cssText = 'padding:10px 12px;' + (i<p.scenes.length-1?'border-bottom:0.5px solid var(--border);':'');
+      let html = `<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
+        <span style="font-size:11px;font-weight:700;background:var(--text);color:var(--bg);padding:2px 8px;border-radius:4px;">${escHtml(s.time||'')}</span>
+        <span style="font-size:11px;font-weight:600;color:var(--info);">${escHtml(s.goal||'')}</span>
+      </div>`;
+      if(s.script) html+=`<div style="font-size:12px;font-weight:600;color:var(--text);margin-bottom:4px;">📝 ${escHtml(s.script)}</div>`;
+      if(s.telop) html+=`<div style="font-size:11px;color:var(--text-2);margin-bottom:3px;">テロップ: ${escHtml(s.telop)}</div>`;
+      if(s.visual) html+=`<div style="font-size:11px;color:var(--text-2);margin-bottom:3px;">映像: ${escHtml(s.visual)}</div>`;
+      if(s.reason) html+=`<div style="font-size:11px;color:var(--info);margin-bottom:3px;">💡 ${escHtml(s.reason)}</div>`;
+      if(s.dropout_risk) html+=`<div style="font-size:11px;color:var(--warn);margin-bottom:3px;">⚠️ 離脱リスク: ${escHtml(s.dropout_risk)}</div>`;
+      if(s.capcut_actions?.length) {
+        html+=`<div style="font-size:10px;font-weight:600;color:var(--text-3);margin-top:6px;margin-bottom:3px;">CapCut操作:</div>`;
+        html+=s.capcut_actions.map(a=>`<div style="font-size:11px;color:var(--text-2);padding-left:8px;">・${escHtml(a)}</div>`).join('');
+      }
+      row.innerHTML = html; b.appendChild(row);
+    });
+    const allScript = p.scenes.map(s=>`[${s.time}] ${s.script||''}\nテロップ: ${s.telop||''}`).join('\n\n');
+    container.appendChild(makeCard(`シーン構成（${p.scenes.length}シーン）`, b, allScript));
+  }
+  // フックABテスト
+  if (p.hook_ab_test?.length) {
+    const b = document.createElement('div');
+    p.hook_ab_test.forEach((h,i) => {
+      const row = document.createElement('div');
+      row.style.cssText = 'padding:8px 12px;' + (i<p.hook_ab_test.length-1?'border-bottom:0.5px solid var(--border);':'');
+      row.innerHTML = `<div style="font-size:10px;font-weight:600;color:var(--text-3);margin-bottom:2px;">${escHtml(h.pattern||'')}</div><div style="font-size:12px;font-weight:600;color:var(--text);">${escHtml(h.hook||'')}</div>`;
+      b.appendChild(row);
+    });
+    container.appendChild(makeCard('フック ABテスト案', b, null));
+  }
+  // BGM
+  if (p.bgm) {
+    const b = document.createElement('div'); b.style.cssText='padding:10px 12px;font-size:12px;color:var(--text-2);line-height:1.8;';
+    b.innerHTML = `タイプ: ${escHtml(p.bgm.type||'')}<br>検索ワード: <strong>${escHtml(p.bgm.search_keyword||'')}</strong><br>音量: ${escHtml(p.bgm.volume||'')}`;
+    container.appendChild(makeCard('BGM設定', b, p.bgm.search_keyword||''));
+  }
+  // CapCut全体フロー
+  if (p.capcut_full_flow?.length) {
+    const b = document.createElement('div'); b.style.cssText='padding:10px 12px;';
+    p.capcut_full_flow.forEach(step => {
+      const d=document.createElement('div'); d.style.cssText='font-size:12px;color:var(--text);line-height:1.8;'; d.textContent=step; b.appendChild(d);
+    });
+    container.appendChild(makeCard('CapCut 編集フロー', b, p.capcut_full_flow.join('\n')));
+  }
+  // バズロジック
+  if (p.virality_logic?.length) {
+    const b = document.createElement('div'); b.style.cssText='padding:10px 12px;';
+    p.virality_logic.forEach(v => {
+      const d=document.createElement('div'); d.style.cssText='font-size:12px;color:var(--text-2);line-height:1.8;padding-left:8px;border-left:2px solid var(--info);margin-bottom:6px;'; d.textContent=v; b.appendChild(d);
+    });
+    container.appendChild(makeCard('バズロジック', b, null));
+  }
+  wrap.appendChild(container); c.appendChild(wrap); c.scrollTop = c.scrollHeight;
+}
+
+// ════════════════════════════════════════
+// キャプション保存機能
+// ════════════════════════════════════════
+async function saveCurrentCaption() {
+  const cap = document.getElementById('editCap').value.trim();
+  if (!cap) return showToast('保存するキャプションがありません');
+  const lines = cap.split('\n');
+  const hashtags = lines.filter(l => l.trim().startsWith('#')).join(' ');
+  const caption = lines.filter(l => !l.trim().startsWith('#')).join('\n').trim();
+  const title = (settingsTheme || caption.slice(0, 20)).trim();
+
+  try {
+    const res = await fetch('/api/captions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title, caption, hashtags })
+    });
+    if (!res.ok) throw new Error();
+    showToast('キャプションを保存しました ✓');
+  } catch {
+    showToast('保存に失敗しました');
+  }
+}
+
+
+// ════════════════════════════════════════
+// ハッシュタグ分析
+// ════════════════════════════════════════
+async function searchHashtag() {
+  const input = document.getElementById('hashtagInput');
+  const tag = input.value.trim().replace(/^#/, '');
+  if (!tag) return showToast('ハッシュタグを入力してください');
+
+  const btn = document.getElementById('hashtagSearchBtn');
+  btn.disabled = true; btn.textContent = '取得中...';
+  const results = document.getElementById('hashtagResults');
+  results.innerHTML = '<div style="text-align:center;padding:2rem;color:var(--text-3);font-size:13px;">データを取得中...</div>';
+
+  try {
+    const res = await fetch(`/api/hashtag?tag=${encodeURIComponent(tag)}&count=25`);
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || '取得失敗');
+    allHashtagItems = data.data?.items || data.items || [];
+    currentHashtagTag = tag;
+    // ソートをリセット（フィルターは検索前の選択を維持）
+    currentHashtagSort = 'default';
+    document.getElementById('hashtagSortSelect').value = 'default';
+    if (allHashtagItems.length > 0) {
+      document.getElementById('hashtagResultSummary').textContent = `#${tag} / ${allHashtagItems.length}件取得済み`;
+    }
+    renderHashtagResults(tag, data);
+  } catch(e) {
+    results.innerHTML = `<div style="background:var(--danger-bg);color:var(--danger);padding:10px 12px;border-radius:var(--r-md);font-size:12px;">${e.message}</div>`;
+  }
+  btn.disabled = false; btn.textContent = '分析する';
+}
+
+function getFilteredSortedItems() {
+  let items = currentHashtagFilter === 'all' ? allHashtagItems
+    : currentHashtagFilter === 'feed' ? allHashtagItems.filter(p => p.media_type === 1)
+    : allHashtagItems.filter(p => p.media_type === 2);
+
+  if (currentHashtagSort !== 'default') {
+    items = [...items].sort((a, b) => {
+      if (currentHashtagSort === 'likes')    return (b.like_count || 0) - (a.like_count || 0);
+      if (currentHashtagSort === 'comments') return (b.comment_count || 0) - (a.comment_count || 0);
+      if (currentHashtagSort === 'plays')    return (b.play_count || b.ig_play_count || 0) - (a.play_count || a.ig_play_count || 0);
+      if (currentHashtagSort === 'shares')   return (b.share_count || 0) - (a.share_count || 0);
+      return 0;
+    });
+  }
+  return items;
+}
+
+
+function quickSendAnalysis(t) {
+  const el = document.getElementById('analysisInput');
+  el.value = t; autoResize(el); sendAnalysisChat();
+}
+
+function quickSendReel(t) {
+  const el = document.getElementById('reelInput');
+  el.value = t; autoResize(el); sendReelChat();
+}
+
+function filterHashtag(type, el) {
+  currentHashtagFilter = type;
+  document.querySelectorAll('#pane-hashtag .schedule-filter .filter-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  renderHashtagItems(currentHashtagTag, getFilteredSortedItems(), allHashtagItems);
+}
+
+function sortHashtag(sortType) {
+  currentHashtagSort = sortType;
+  renderHashtagItems(currentHashtagTag, getFilteredSortedItems(), allHashtagItems);
+}
+
+function renderHashtagResults(tag, data) {
+  const items = data.data?.items || data.items || [];
+  renderHashtagItems(tag, items, items);
+}
+
+function renderHashtagItems(tag, items, allItems) {
+  const results = document.getElementById('hashtagResults');
+
+  if (!Array.isArray(items) || items.length === 0) {
+    results.innerHTML = '<div class="empty-state"><div class="empty-icon">📭</div><p>投稿が見つかりませんでした</p><small>ハッシュタグを変えて再試行してください</small></div>';
+    return;
+  }
+
+  // 統計計算
+  const likes    = items.map(p => p.like_count || 0);
+  const comments = items.map(p => p.comment_count || 0);
+  const plays    = items.map(p => p.play_count || p.ig_play_count || 0);
+  const avgLikes    = likes.length ? Math.round(likes.reduce((a,b)=>a+b,0) / likes.length) : 0;
+  const avgComments = comments.length ? Math.round(comments.reduce((a,b)=>a+b,0) / comments.length) : 0;
+  const avgPlays    = plays.length ? Math.round(plays.reduce((a,b)=>a+b,0) / plays.length) : 0;
+  const feedCount   = allItems.filter(p => p.media_type === 1).length;
+  const reelCount   = allItems.filter(p => p.media_type === 2).length;
+  const filterLabel = currentHashtagFilter === 'feed' ? '（フィードのみ）' : currentHashtagFilter === 'reel' ? '（リールのみ）' : '';
+
+  let html = `
+    <div style="margin-bottom:0.8rem;">
+      <div class="sec-label">#${escHtml(tag)} の分析結果 ${filterLabel}（${items.length}件 / フィード ${feedCount} · リール ${reelCount}）</div>
+    </div>
+    <div class="hashtag-stats">
+      <div class="stat-card"><div class="stat-val">${avgLikes.toLocaleString()}</div><div class="stat-lbl">平均いいね</div></div>
+      <div class="stat-card"><div class="stat-val">${avgComments.toLocaleString()}</div><div class="stat-lbl">平均コメント</div></div>
+      <div class="stat-card"><div class="stat-val">${avgPlays > 0 ? avgPlays.toLocaleString() : '-'}</div><div class="stat-lbl">平均再生数</div></div>
+    </div>
+    <div class="sec-label" style="margin-bottom:8px;">人気投稿トップ${items.length}</div>
+    <div class="hashtag-posts">`;
+
+  items.forEach((p, i) => {
+    const username  = p.user?.username || '不明';
+    const capText   = p.caption?.text || '';
+    const likeC     = (p.like_count || 0).toLocaleString();
+    const commentC  = (p.comment_count || 0).toLocaleString();
+    const playC     = (p.play_count || p.ig_play_count || 0).toLocaleString();
+    const shareC    = (p.share_count || 0).toLocaleString();
+    const taken     = p.taken_at;
+    const date      = taken ? new Date(taken * 1000).toLocaleDateString('ja-JP') : '';
+    const shortCap  = capText.replace(/\n/g,' ').slice(0, 80) + (capText.length > 80 ? '…' : '');
+    const thumb     = p.thumbnail_url || p.image_versions?.items?.[0]?.url || '';
+    const postUrl   = p.code ? `https://www.instagram.com/p/${p.code}/` : '#';
+    const isVideo   = p.media_type === 2;
+
+    html += `
+      <div class="hashtag-post-card">
+        <div class="hashtag-post-header">
+          <span class="hashtag-post-user">@${escHtml(username)}</span>
+          <div style="display:flex;align-items:center;gap:6px;">
+            ${i < 3 ? `<span class="hashtag-rank">TOP ${i+1}</span>` : ''}
+            <span class="hashtag-post-date">${date}</span>
+          </div>
+        </div>
+        ${thumb ? `<div style="margin-bottom:6px;border-radius:var(--r-md);overflow:hidden;aspect-ratio:1;max-width:80px;background:var(--bg-3);float:right;margin-left:8px;position:relative;">
+          <img src="${escHtml(thumb)}" style="width:100%;height:100%;object-fit:cover;" loading="lazy">
+          ${isVideo ? '<div style="position:absolute;bottom:3px;right:3px;background:rgba(0,0,0,0.6);color:white;font-size:9px;padding:1px 4px;border-radius:3px;">▶ リール</div>' : ''}
+        </div>` : ''}
+        ${shortCap ? `<div class="hashtag-post-caption">${escHtml(shortCap)}</div>` : ''}
+        <div class="hashtag-post-metrics" style="clear:both;">
+          <div class="hashtag-metric">❤️ <span>${likeC}</span></div>
+          <div class="hashtag-metric">💬 <span>${commentC}</span></div>
+          ${isVideo ? `<div class="hashtag-metric">▶ <span>${playC}</span></div>` : ''}
+          <div class="hashtag-metric">✈️ <span>${shareC}</span></div>
+          <a href="${postUrl}" target="_blank" style="font-size:10px;color:var(--info);text-decoration:none;margin-left:auto;">投稿を見る →</a>
+        </div>
+      </div>`;
+  });
+
+  html += '</div>';
+  results.innerHTML = html;
+}
+
+// ════════════════════════════════════════
+// スケジュール管理
+// ════════════════════════════════════════
+let allHashtagItems = [];
+let currentHashtagFilter = 'all';
+let currentHashtagSort = 'default';
+let currentHashtagTag = '';
+let allPosts = [];
+let currentFilter = 'all';
+let editingPostId = null;
+
+async function loadPosts() {
+  try {
+    const res = await fetch('/api/posts');
+    if (!res.ok) return;
+    allPosts = await res.json();
+    renderPostList();
+  } catch {}
+}
+
+function filterPosts(filter, el) {
+  currentFilter = filter;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  renderPostList();
+}
+
+function renderPostList() {
+  const list = document.getElementById('postList');
+  if (!list) return;
+
+  const filtered = currentFilter === 'all' ? allPosts : allPosts.filter(p => p.status === currentFilter);
+
+  if (filtered.length === 0) {
+    list.innerHTML = '<div class="empty-state"><div class="empty-icon">📝</div><p>投稿がありません</p><small>「＋ 新規作成」から投稿を追加してください</small></div>';
+    return;
+  }
+
+  list.innerHTML = filtered.map(p => {
+    const date = p.scheduled_at
+      ? '📅 ' + new Date(p.scheduled_at).toLocaleString('ja-JP', {month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})
+      : '下書き';
+    const statusLabel = { draft:'下書き', scheduled:'予約済み', posted:'投稿済み' }[p.status] || p.status;
+    return `
+      <div class="post-card">
+        <div class="post-card-header">
+          <span class="post-card-title">${escHtml(p.title || '無題')}</span>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span class="post-status ${p.status}">${statusLabel}</span>
+            <span class="post-card-date">${date}</span>
+          </div>
+        </div>
+        <div class="post-card-body">${escHtml(p.caption)}</div>
+        <div class="post-card-actions">
+          <button class="post-action-btn" onclick="editPost(${p.id})">編集</button>
+          <button class="post-action-btn danger" onclick="deletePost(${p.id})">削除</button>
+          ${p.status !== 'posted' ? `<button class="post-action-btn publish" onclick="openPublishModal(${p.id})">📤 投稿する</button>` : ''}
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function openPostModal(prefill) {
+  editingPostId = null;
+  document.getElementById('postModalTitle').textContent = '投稿を作成';
+  document.getElementById('postModalTitleInput').value = prefill?.title || '';
+  document.getElementById('postModalCaption').value = prefill?.caption || '';
+  document.getElementById('postModalHashtags').value = prefill?.hashtags || '';
+  document.getElementById('postModalDate').value = '';
+  document.getElementById('postModal').style.display = 'flex';
+}
+
+function editPost(id) {
+  const p = allPosts.find(p => p.id === id);
+  if (!p) return;
+  editingPostId = id;
+  document.getElementById('postModalTitle').textContent = '投稿を編集';
+  document.getElementById('postModalTitleInput').value = p.title || '';
+  document.getElementById('postModalCaption').value = p.caption || '';
+  document.getElementById('postModalHashtags').value = p.hashtags || '';
+  if (p.scheduled_at) {
+    // datetime-local形式に変換
+    const d = new Date(p.scheduled_at);
+    const pad = n => String(n).padStart(2,'0');
+    document.getElementById('postModalDate').value =
+      `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  } else {
+    document.getElementById('postModalDate').value = '';
+  }
+  document.getElementById('postModal').style.display = 'flex';
+}
+
+function closePostModal() {
+  document.getElementById('postModal').style.display = 'none';
+  editingPostId = null;
+}
+
+async function savePost() {
+  const title = document.getElementById('postModalTitleInput').value.trim();
+  const caption = document.getElementById('postModalCaption').value.trim();
+  const hashtags = document.getElementById('postModalHashtags').value.trim();
+  const scheduled_at = document.getElementById('postModalDate').value || null;
+
+  if (!caption) return showToast('キャプションを入力してください');
+
+  const btn = document.getElementById('postModalSaveBtn');
+  btn.disabled = true; btn.textContent = '保存中...';
+
+  try {
+    if (editingPostId) {
+      const status = scheduled_at ? 'scheduled' : 'draft';
+      const res = await fetch(`/api/posts/${editingPostId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title, caption, hashtags, scheduled_at, status })
+      });
+      if (!res.ok) throw new Error();
+      showToast('投稿を更新しました ✓');
+    } else {
+      const res = await fetch('/api/posts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title, caption, hashtags, scheduled_at })
+      });
+      if (!res.ok) throw new Error();
+      showToast('投稿を保存しました ✓');
+    }
+    closePostModal();
+    await loadPosts();
+  } catch {
+    showToast('保存に失敗しました');
+  }
+  btn.disabled = false; btn.textContent = '保存する';
+}
+
+async function deletePost(id) {
+  if (!confirm('この投稿を削除しますか？')) return;
+  try {
+    await fetch(`/api/posts/${id}`, { method: 'DELETE' });
+    allPosts = allPosts.filter(p => p.id !== id);
+    renderPostList();
+    showToast('削除しました');
+  } catch {
+    showToast('削除に失敗しました');
+  }
+}
+
+
+// ════════════════════════════════════════
+// Instagram 投稿モーダル
+// ════════════════════════════════════════
+let publishingPostId = null;
+let uploadedImageUrl = null;
+
+function openPublishModal(id) {
+  const p = allPosts.find(p => p.id === id);
+  if (!p) return;
+  publishingPostId = id;
+  uploadedImageUrl = null;
+  document.getElementById('publishPostTitle').textContent = p.title || '無題';
+  document.getElementById('publishPostCaption').textContent = [p.caption, p.hashtags].filter(Boolean).join('\n\n');
+  document.getElementById('publishImagePreview').style.display = 'none';
+  document.getElementById('publishImageArea').style.display = '';
+  document.getElementById('publishImageInput').value = '';
+  document.getElementById('publishError').style.display = 'none';
+  document.getElementById('publishBtn').disabled = false;
+  document.getElementById('publishBtn').textContent = '📤 今すぐ投稿';
+  document.getElementById('publishModal').style.display = 'flex';
+}
+
+function closePublishModal() {
+  document.getElementById('publishModal').style.display = 'none';
+  publishingPostId = null;
+  uploadedImageUrl = null;
+}
+
+async function handlePublishImage(input) {
+  const file = input.files[0];
+  if (!file) return;
+
+  // プレビュー表示
+  const reader = new FileReader();
+  reader.onload = e => {
+    const preview = document.getElementById('publishImagePreview');
+    preview.src = e.target.result;
+    preview.style.display = 'block';
+    document.getElementById('publishImageArea').style.display = 'none';
+  };
+  reader.readAsDataURL(file);
+
+  // アップロード
+  const formData = new FormData();
+  formData.append('image', file);
+  try {
+    const res = await fetch('/api/upload', { method: 'POST', body: formData });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'アップロード失敗');
+    uploadedImageUrl = data.url;
+  } catch (e) {
+    showPublishError('画像のアップロードに失敗しました: ' + e.message);
+  }
+}
+
+function showPublishError(msg) {
+  const el = document.getElementById('publishError');
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+
+// ページ読み込み時に認証確認
+checkAuth();
+</script>
+</body>
+</html>

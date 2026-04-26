@@ -343,19 +343,8 @@ app.get('/api/hashtag', requireAuth, async (req, res) => {
 app.post('/api/upload', requireAuth, upload.single('image'), async (req, res) => {
   if (!req.file) return res.status(400).json({ error: '画像ファイルが必要です' });
   try {
-    const form = new FormData();
-    form.append('reqtype', 'fileupload');
-    form.append('fileToUpload', fs.createReadStream(req.file.path), {
-      filename: req.file.originalname,
-      contentType: req.file.mimetype
-    });
-    const response = await fetch('https://catbox.moe/user/api.php', {
-      method: 'POST',
-      body: form,
-      headers: form.getHeaders()
-    });
-    if (!response.ok) throw new Error('外部アップロード失敗: ' + response.status);
-    const publicUrl = (await response.text()).trim();
+    const baseUrl = process.env.BASE_URL || 'https://willgram2.com';
+    const publicUrl = `${baseUrl}/uploads/${req.file.filename}`;
     console.log(`📸 [UPLOAD] → ${publicUrl}`);
     res.json({ ok: true, url: publicUrl });
   } catch (e) {

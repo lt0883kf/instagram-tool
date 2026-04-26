@@ -338,34 +338,33 @@ app.get('/api/hashtag', requireAuth, async (req, res) => {
 });
 
 // ════════════════════════════════════════
-// 画像アップロード API（imgbb経由で公開URL取得）
+// 画像アップロード API（imgbb経由で公開URL取得・複数対応）
 // ════════════════════════════════════════
-app.post('/api/upload', requireAuth, upload.single('image'), async (req, res) => {
-  if (!req.file) return res.status(400).json({ error: '画像ファイルが必要です' });
+async function uploadToImgbb(filePath) {
+  const imgbbKey = process.env.IMGBB_API_KEY;
+  if (!imgbbKey) throw new Error('IMGBB_API_KEY が設定されていません');
+  const imageBase64 = fs.readFileSync(filePath, { encoding: 'base64' });
+  const form = new FormData();
+  form.append('key', imgbbKey);
+  form.append('image', imageBase64);
+  const response = await fetch('https://api.imgbb.com/1/upload', {
+    method: 'POST',
+    body: form,
+    headers: form.getHeaders()
+  });
+  const data = await response.json();
+  if (!data.success) throw new Error('imgbb アップロード失敗: ' + JSON.stringify(data));
+  fs.unlink(filePath, () => {});
+  return data.data.url;
+}
+
+app.post('/api/upload', requireAuth, upload.array('images', 10), async (req, res) => {
+  const files = req.files?.length ? req.files : (req.file ? [req.file] : []);
+  if (!files.length) return res.status(400).json({ error: '画像ファイルが必要です' });
   try {
-    const imgbbKey = process.env.IMGBB_API_KEY;
-    if (!imgbbKey) throw new Error('IMGBB_API_KEY が設定されていません');
-
-    const imageBase64 = fs.readFileSync(req.file.path, { encoding: 'base64' });
-    const form = new FormData();
-    form.append('key', imgbbKey);
-    form.append('image', imageBase64);
-
-    const response = await fetch('https://api.imgbb.com/1/upload', {
-      method: 'POST',
-      body: form,
-      headers: form.getHeaders()
-    });
-    const data = await response.json();
-    if (!data.success) throw new Error('imgbb アップロード失敗: ' + JSON.stringify(data));
-
-    const publicUrl = data.data.url;
-    console.log(`📸 [UPLOAD] → ${publicUrl}`);
-
-    // ローカルの一時ファイルを削除
-    fs.unlink(req.file.path, () => {});
-
-    res.json({ ok: true, url: publicUrl });
+    const urls = await Promise.all(files.map(f => uploadToImgbb(f.path)));
+    urls.forEach(u => console.log(`📸 [UPLOAD] → ${u}`));
+    res.json({ ok: true, urls, url: urls[0] });
   } catch (e) {
     console.error('❌ [UPLOAD ERROR]', e.message);
     res.status(500).json({ error: '画像のアップロードに失敗しました: ' + e.message });
@@ -379,32 +378,67 @@ app.post('/api/publish-direct', requireAuth, async (req, res) => {
   const igAccount = db.prepare('SELECT * FROM instagram_accounts WHERE user_id = ? LIMIT 1').get(req.user.id);
   if (!igAccount) return res.status(400).json({ error: 'Instagramが連携されていません' });
 
-  const { image_url, caption } = req.body;
-  if (!image_url) return res.status(400).json({ error: '画像URLが必要です' });
+  const { image_url, image_urls, caption } = req.body;
+  const urls = image_urls?.length ? image_urls : (image_url ? [image_url] : []);
+  if (!urls.length) return res.status(400).json({ error: '画像URLが必要です' });
   if (!caption) return res.status(400).json({ error: 'キャプションが必要です' });
 
+  const token = igAccount.access_token;
+  const igId  = igAccount.ig_user_id;
+
   try {
-    const containerRes = await fetch(`https://graph.instagram.com/v21.0/${igAccount.ig_user_id}/media`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ image_url, caption, access_token: igAccount.access_token })
-    });
-    const containerData = await containerRes.json();
-    console.log(`📦 [DIRECT CONTAINER]`, JSON.stringify(containerData));
-    if (!containerData.id) throw new Error('コンテナ作成失敗: ' + (containerData.error?.message || JSON.stringify(containerData)));
+    let creationId;
+
+    if (urls.length === 1) {
+      // ── 単枚投稿 ──
+      const r = await fetch(`https://graph.instagram.com/v21.0/${igId}/media`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ image_url: urls[0], caption, access_token: token })
+      });
+      const d = await r.json();
+      console.log(`📦 [DIRECT CONTAINER]`, JSON.stringify(d));
+      if (!d.id) throw new Error('コンテナ作成失敗: ' + (d.error?.message || JSON.stringify(d)));
+      creationId = d.id;
+    } else {
+      // ── カルーセル投稿 ──
+      // ① 各画像のアイテムコンテナ作成
+      const childIds = [];
+      for (const url of urls) {
+        const r = await fetch(`https://graph.instagram.com/v21.0/${igId}/media`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ image_url: url, is_carousel_item: true, access_token: token })
+        });
+        const d = await r.json();
+        console.log(`📦 [CAROUSEL ITEM]`, JSON.stringify(d));
+        if (!d.id) throw new Error('カルーセルアイテム作成失敗: ' + (d.error?.message || JSON.stringify(d)));
+        childIds.push(d.id);
+      }
+      // ② カルーセルコンテナ作成
+      const r = await fetch(`https://graph.instagram.com/v21.0/${igId}/media`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ media_type: 'CAROUSEL', children: childIds.join(','), caption, access_token: token })
+      });
+      const d = await r.json();
+      console.log(`📦 [CAROUSEL CONTAINER]`, JSON.stringify(d));
+      if (!d.id) throw new Error('カルーセルコンテナ作成失敗: ' + (d.error?.message || JSON.stringify(d)));
+      creationId = d.id;
+    }
 
     await new Promise(r => setTimeout(r, 3000));
 
-    const publishRes = await fetch(`https://graph.instagram.com/v21.0/${igAccount.ig_user_id}/media_publish`, {
+    const publishRes = await fetch(`https://graph.instagram.com/v21.0/${igId}/media_publish`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ creation_id: containerData.id, access_token: igAccount.access_token })
+      body: JSON.stringify({ creation_id: creationId, access_token: token })
     });
     const publishData = await publishRes.json();
     console.log(`🚀 [DIRECT PUBLISH]`, JSON.stringify(publishData));
     if (!publishData.id) throw new Error('投稿失敗: ' + (publishData.error?.message || JSON.stringify(publishData)));
 
-    console.log(`✅ [DIRECT POSTED] ig_post_id=${publishData.id}`);
+    console.log(`✅ [DIRECT POSTED] ig_post_id=${publishData.id} (${urls.length}枚)`);
     res.json({ ok: true, ig_post_id: publishData.id });
   } catch (e) {
     console.error('❌ [DIRECT PUBLISH ERROR]', e.message);

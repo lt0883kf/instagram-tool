@@ -1678,33 +1678,34 @@ async function handlePost() {
   const errEl = document.getElementById('rightPublishError');
   errEl.style.display = 'none';
 
-  // 左パネルの画像チェック
-  const imageFile = mediaFiles.find(f => f.type.startsWith('image/'));
-  if (!imageFile) return showToast('左パネルで投稿用の画像を選択してください');
+  // 左パネルの画像チェック（複数対応）
+  const imageFiles = mediaFiles.filter(f => f.type.startsWith('image/'));
+  if (!imageFiles.length) return showToast('左パネルで投稿用の画像を選択してください');
+  if (imageFiles.length > 10) return showToast('画像は最大10枚まで選択できます');
 
   btn.disabled = true;
-  btn.textContent = 'アップロード中...';
+  btn.textContent = `アップロード中... (${imageFiles.length}枚)`;
 
   try {
-    // 画像をサーバーにアップロード
+    // 全画像を一括アップロード
     const formData = new FormData();
-    formData.append('image', imageFile);
+    imageFiles.forEach(f => formData.append('images', f));
     const uploadRes = await fetch('/api/upload', { method: 'POST', body: formData });
     const uploadData = await uploadRes.json();
     if (!uploadRes.ok) throw new Error(uploadData.error || 'アップロード失敗');
 
-    btn.textContent = '投稿中...';
+    btn.textContent = imageFiles.length > 1 ? 'カルーセル投稿中...' : '投稿中...';
 
-    // Instagram投稿
+    // Instagram投稿（複数枚はカルーセル）
     const res = await fetch('/api/publish-direct', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ image_url: uploadData.url, caption: capEl.value.trim() })
+      body: JSON.stringify({ image_urls: uploadData.urls, caption: capEl.value.trim() })
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || '投稿失敗');
 
-    showToast('Instagramに投稿しました ✓');
+    showToast(imageFiles.length > 1 ? `Instagramに${imageFiles.length}枚投稿しました ✓` : 'Instagramに投稿しました ✓');
     btn.textContent = '📤 Instagramに投稿する';
   } catch (e) {
     errEl.textContent = e.message;

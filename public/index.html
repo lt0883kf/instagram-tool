@@ -345,6 +345,9 @@ body { font-family: var(--font); background: var(--bg-3); color: var(--text); fo
             <a href="/auth/instagram" style="display:block;padding:7px 10px;font-size:12px;font-weight:600;background:linear-gradient(135deg,#f09433,#dc2743,#bc1888);color:white;border-radius:var(--r-md);text-decoration:none;text-align:center;">Instagramと連携する</a>
           </div>
         </div>
+        <div id="adminMenuLink" style="display:none;border-top:0.5px solid var(--border);">
+          <a href="/admin.html" style="display:block;width:100%;padding:10px 14px;font-size:12px;color:var(--text);text-decoration:none;">🔧 管理者ページ</a>
+        </div>
         <button onclick="logout()" style="width:100%;padding:10px 14px;font-size:12px;color:var(--danger,#a32d2d);border:none;background:none;cursor:pointer;text-align:left;font-family:var(--font);">ログアウト</button>
       </div>
     </div>
@@ -2296,6 +2299,11 @@ async function checkAuth() {
 
     // ヘッダーにメールを表示
     document.getElementById('headerEmail').textContent = data.email;
+
+    // 管理者チェック
+    fetch('/api/admin/check').then(r => {
+      if (r.ok) document.getElementById('adminMenuLink').style.display = 'block';
+    });
 
     // Instagramアカウント情報を保存（コンテキスト注入用）
     igAccountInfo = data.igAccounts?.[0] || null;

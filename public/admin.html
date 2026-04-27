@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>管理画面 | Willgram</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, 'Helvetica Neue', sans-serif;
+  background: #f5f5f3;
+  color: #1a1a1a;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.container { max-width: 1000px; margin: 0 auto; padding: 40px 24px; }
+header {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 32px;
+}
+.logo { display: flex; align-items: center; gap: 10px; }
+.logo-icon {
+  width: 32px; height: 32px; border-radius: 8px;
+  background: linear-gradient(135deg, #f09433, #e6683c, #dc2743, #bc1888);
+  display: flex; align-items: center; justify-content: center; font-size: 15px;
+}
+.logo-text { font-size: 18px; font-weight: 700; }
+.badge {
+  font-size: 11px; font-weight: 600; background: #1a1a1a; color: #fff;
+  padding: 2px 8px; border-radius: 20px; margin-left: 8px;
+}
+.logout-btn {
+  font-size: 12px; color: #888; background: none; border: 0.5px solid #ddd;
+  padding: 5px 12px; border-radius: 20px; cursor: pointer;
+}
+.logout-btn:hover { color: #333; }
+.stats { display: flex; gap: 12px; margin-bottom: 28px; }
+.stat-card {
+  background: #fff; border: 0.5px solid #e5e5e5; border-radius: 12px;
+  padding: 16px 20px; flex: 1;
+}
+.stat-val { font-size: 28px; font-weight: 700; margin-bottom: 2px; }
+.stat-label { font-size: 12px; color: #888; }
+.card {
+  background: #fff; border: 0.5px solid #e5e5e5; border-radius: 12px;
+  overflow: hidden;
+}
+.card-header {
+  padding: 14px 20px; border-bottom: 0.5px solid #e5e5e5;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.card-title { font-size: 13px; font-weight: 600; }
+.search-input {
+  font-size: 12px; padding: 5px 10px; border: 0.5px solid #ddd;
+  border-radius: 8px; outline: none; width: 200px;
+}
+.search-input:focus { border-color: #999; }
+table { width: 100%; border-collapse: collapse; }
+th {
+  text-align: left; font-size: 11px; font-weight: 600; color: #888;
+  text-transform: uppercase; letter-spacing: 0.06em;
+  padding: 10px 20px; border-bottom: 0.5px solid #e5e5e5;
+  background: #fafafa;
+}
+td { padding: 12px 20px; border-bottom: 0.5px solid #f0f0f0; vertical-align: middle; }
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: #fafafa; }
+.email-cell { font-weight: 500; }
+.ig-cell { color: #bc1888; font-size: 12px; }
+.ig-cell.none { color: #bbb; }
+.date-cell { font-size: 12px; color: #888; }
+.tag-input {
+  font-size: 12px; padding: 4px 8px; border: 0.5px solid #ddd;
+  border-radius: 6px; outline: none; width: 130px; background: #fafafa;
+  transition: border-color 0.15s;
+}
+.tag-input:focus { border-color: #666; background: #fff; }
+.save-btn {
+  font-size: 11px; font-weight: 600; padding: 4px 10px;
+  background: #1a1a1a; color: #fff; border: none; border-radius: 6px;
+  cursor: pointer; margin-left: 6px; opacity: 0; transition: opacity 0.15s;
+}
+tr:hover .save-btn { opacity: 1; }
+.save-btn:hover { background: #333; }
+.del-btn {
+  font-size: 11px; padding: 4px 8px; background: none; border: 0.5px solid #f0c0c0;
+  color: #c00; border-radius: 6px; cursor: pointer;
+}
+.del-btn:hover { background: #fff0f0; }
+.toast {
+  position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+  background: #1a1a1a; color: #fff; padding: 10px 20px; border-radius: 20px;
+  font-size: 13px; font-weight: 500; opacity: 0; transition: opacity 0.3s;
+  pointer-events: none; z-index: 9999;
+}
+.toast.show { opacity: 1; }
+#loginScreen {
+  display: flex; align-items: center; justify-content: center; min-height: 100vh;
+}
+.login-card {
+  background: #fff; border: 0.5px solid #e5e5e5; border-radius: 16px;
+  padding: 40px; width: 360px; text-align: center;
+}
+.login-card h2 { font-size: 20px; font-weight: 700; margin-bottom: 8px; }
+.login-card p { color: #888; font-size: 13px; margin-bottom: 24px; }
+.login-card input {
+  width: 100%; padding: 10px 14px; border: 0.5px solid #ddd; border-radius: 8px;
+  font-size: 14px; outline: none; margin-bottom: 10px;
+}
+.login-card input:focus { border-color: #666; }
+.login-btn {
+  width: 100%; padding: 10px; background: #1a1a1a; color: #fff; border: none;
+  border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; margin-top: 4px;
+}
+.login-btn:hover { background: #333; }
+.error-msg { color: #c00; font-size: 12px; margin-top: 8px; }
+#adminScreen { display: none; }
+</style>
+</head>
+<body>
+
+<div id="loginScreen">
+  <div class="login-card">
+    <div style="font-size:28px;margin-bottom:12px;">📱</div>
+    <h2>Willgram 管理画面</h2>
+    <p>管理者アカウントでログインしてください</p>
+    <input type="email" id="loginEmail" placeholder="メールアドレス" />
+    <input type="password" id="loginPassword" placeholder="パスワード" onkeydown="if(event.key==='Enter')adminLogin()" />
+    <button class="login-btn" onclick="adminLogin()">ログイン</button>
+    <div class="error-msg" id="loginError"></div>
+  </div>
+</div>
+
+<div id="adminScreen">
+  <div class="container">
+    <header>
+      <div class="logo">
+        <div class="logo-icon">📱</div>
+        <div class="logo-text">Willgram <span class="badge">ADMIN</span></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px;">
+        <span id="adminEmail" style="font-size:12px;color:#888;"></span>
+        <button class="logout-btn" onclick="adminLogout()">ログアウト</button>
+      </div>
+    </header>
+
+    <div class="stats">
+      <div class="stat-card">
+        <div class="stat-val" id="totalUsers">—</div>
+        <div class="stat-label">登録ユーザー数</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val" id="igConnected">—</div>
+        <div class="stat-label">Instagram連携済み</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val" id="taggedUsers">—</div>
+        <div class="stat-label">タグ付きユーザー</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">ユーザー一覧</span>
+        <input class="search-input" type="text" placeholder="メールで絞り込み..." oninput="filterUsers(this.value)" />
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>メールアドレス</th>
+            <th>Instagram</th>
+            <th>タグ</th>
+            <th>登録日</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="userTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let allUsers = [];
+
+async function adminLogin() {
+  const email = document.getElementById('loginEmail').value.trim();
+  const password = document.getElementById('loginPassword').value;
+  const errEl = document.getElementById('loginError');
+  errEl.textContent = '';
+
+  const res = await fetch('/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password })
+  });
+  const data = await res.json();
+  if (!res.ok) { errEl.textContent = data.error || 'ログイン失敗'; return; }
+
+  // 管理者チェック
+  const check = await fetch('/api/admin/check');
+  if (!check.ok) {
+    errEl.textContent = 'このアカウントは管理者権限がありません';
+    await fetch('/auth/logout', { method: 'POST' });
+    return;
+  }
+  const checkData = await check.json();
+  document.getElementById('adminEmail').textContent = checkData.email;
+  showAdmin();
+}
+
+function showAdmin() {
+  document.getElementById('loginScreen').style.display = 'none';
+  document.getElementById('adminScreen').style.display = 'block';
+  loadUsers();
+}
+
+async function adminLogout() {
+  await fetch('/auth/logout', { method: 'POST' });
+  location.reload();
+}
+
+async function loadUsers() {
+  const res = await fetch('/api/admin/users');
+  if (!res.ok) { location.reload(); return; }
+  const data = await res.json();
+  allUsers = data.users;
+  renderUsers(allUsers);
+  document.getElementById('totalUsers').textContent = allUsers.length;
+  document.getElementById('igConnected').textContent = allUsers.filter(u => u.ig_username).length;
+  document.getElementById('taggedUsers').textContent = allUsers.filter(u => u.tag).length;
+}
+
+function filterUsers(q) {
+  const filtered = q ? allUsers.filter(u => u.email.toLowerCase().includes(q.toLowerCase())) : allUsers;
+  renderUsers(filtered);
+}
+
+function renderUsers(users) {
+  const tbody = document.getElementById('userTableBody');
+  tbody.innerHTML = users.map(u => `
+    <tr>
+      <td class="date-cell">${u.id}</td>
+      <td class="email-cell">${u.email}</td>
+      <td class="${u.ig_username ? 'ig-cell' : 'ig-cell none'}">${u.ig_username ? '@' + u.ig_username : '未連携'}</td>
+      <td>
+        <input class="tag-input" type="text" value="${u.tag || ''}" placeholder="タグを入力..."
+          oninput="this.nextElementSibling.style.opacity=1"
+          onkeydown="if(event.key==='Enter')saveTag(${u.id},this.value,this)"
+          data-id="${u.id}" />
+        <button class="save-btn" onclick="saveTag(${u.id},this.previousElementSibling.value,this.previousElementSibling)">保存</button>
+      </td>
+      <td class="date-cell">${u.created_at?.slice(0,10) || '—'}</td>
+      <td>
+        <button class="del-btn" onclick="deleteUser(${u.id},'${u.email}')">削除</button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+async function saveTag(id, tag, inputEl) {
+  const res = await fetch(`/api/admin/users/${id}/tag`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ tag })
+  });
+  if (res.ok) {
+    const u = allUsers.find(u => u.id === id);
+    if (u) u.tag = tag;
+    inputEl.nextElementSibling.style.opacity = 0;
+    showToast('タグを保存しました');
+    document.getElementById('taggedUsers').textContent = allUsers.filter(u => u.tag).length;
+  }
+}
+
+async function deleteUser(id, email) {
+  if (!confirm(`${email} を削除しますか？この操作は取り消せません。`)) return;
+  const res = await fetch(`/api/admin/users/${id}`, { method: 'DELETE' });
+  if (res.ok) {
+    allUsers = allUsers.filter(u => u.id !== id);
+    renderUsers(allUsers);
+    document.getElementById('totalUsers').textContent = allUsers.length;
+    document.getElementById('igConnected').textContent = allUsers.filter(u => u.ig_username).length;
+    document.getElementById('taggedUsers').textContent = allUsers.filter(u => u.tag).length;
+    showToast('ユーザーを削除しました');
+  }
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// すでにログイン済みか確認
+fetch('/api/admin/check').then(r => {
+  if (r.ok) return r.json().then(d => {
+    document.getElementById('adminEmail').textContent = d.email;
+    showAdmin();
+  });
+});
+</script>
+</body>
+</html>

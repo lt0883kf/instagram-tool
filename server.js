@@ -48,6 +48,23 @@ function requireAuth(req, res, next) {
   }
 }
 
+// ── 管理者認証ミドルウェア ──
+function requireAdmin(req, res, next) {
+  const cookies = parseCookies(req);
+  const token = cookies.token;
+  if (!token) return res.status(401).json({ error: 'ログインが必要です' });
+  try {
+    req.user = jwt.verify(token, JWT_SECRET);
+    const adminEmails = (process.env.ADMIN_EMAILS || '').split(',').map(e => e.trim().toLowerCase());
+    if (!adminEmails.includes(req.user.email.toLowerCase())) {
+      return res.status(403).json({ error: 'アクセス権限がありません' });
+    }
+    next();
+  } catch {
+    return res.status(401).json({ error: 'セッションが無効です。再ログインしてください' });
+  }
+}
+
 // ── 静的ファイル ──
 // uploadsはngrokのブラウザ警告を無効化してInstagram APIがアクセスできるようにする
 app.use('/uploads', (req, res, next) => {
@@ -493,6 +510,40 @@ app.post('/api/posts/:id/publish', requireAuth, async (req, res) => {
     console.error('❌ [PUBLISH ERROR]', e.message);
     res.status(500).json({ error: e.message });
   }
+});
+
+// ════════════════════════════════════════
+// 管理者 API
+// ════════════════════════════════════════
+
+// 管理者チェック
+app.get('/api/admin/check', requireAdmin, (req, res) => {
+  res.json({ ok: true, email: req.user.email });
+});
+
+// ユーザー一覧
+app.get('/api/admin/users', requireAdmin, (req, res) => {
+  const users = db.prepare(`
+    SELECT u.id, u.email, u.tag, u.created_at,
+           ia.ig_username, ia.connected_at
+    FROM users u
+    LEFT JOIN instagram_accounts ia ON ia.user_id = u.id
+    ORDER BY u.created_at DESC
+  `).all();
+  res.json({ ok: true, users });
+});
+
+// タグ更新
+app.patch('/api/admin/users/:id/tag', requireAdmin, (req, res) => {
+  const { tag } = req.body;
+  db.prepare('UPDATE users SET tag = ? WHERE id = ?').run(tag ?? '', req.params.id);
+  res.json({ ok: true });
+});
+
+// ユーザー削除
+app.delete('/api/admin/users/:id', requireAdmin, (req, res) => {
+  db.prepare('DELETE FROM users WHERE id = ?').run(req.params.id);
+  res.json({ ok: true });
 });
 
 app.listen(PORT, () => {

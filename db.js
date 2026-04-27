@@ -44,6 +44,9 @@ db.exec(`
   )
 `);
 
+// usersテーブルにtag・is_adminカラムを追加（既存DBへのマイグレーション）
+try { db.exec(`ALTER TABLE users ADD COLUMN tag TEXT NOT NULL DEFAULT ''`); } catch {}
+
 // スケジュール投稿
 db.exec(`
   CREATE TABLE IF NOT EXISTS scheduled_posts (

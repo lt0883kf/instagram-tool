@@ -8,7 +8,15 @@ const jwt = require('jsonwebtoken');
 const multer = require('multer');
 const FormData = require('form-data');
 const sharp = require('sharp');
+const cloudinary = require('cloudinary').v2;
 const db = require('./db');
+
+// Cloudinary設定
+cloudinary.config({
+  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+  api_key:    process.env.CLOUDINARY_API_KEY,
+  api_secret: process.env.CLOUDINARY_API_SECRET
+});
 
 // アップロード設定
 const storage = multer.diskStorage({
@@ -358,36 +366,27 @@ app.get('/api/hashtag', requireAuth, async (req, res) => {
 // ════════════════════════════════════════
 // 画像アップロード API（imgbb経由で公開URL取得・複数対応）
 // ════════════════════════════════════════
-async function uploadToImgbb(filePath) {
-  const imgbbKey = process.env.IMGBB_API_KEY;
-  if (!imgbbKey) throw new Error('IMGBB_API_KEY が設定されていません');
-
+async function uploadToCloud(filePath) {
   // JPEGに変換（HEIC・WebP・PNG等すべて対応）
   const jpegPath = filePath + '.jpg';
   await sharp(filePath).jpeg({ quality: 90 }).toFile(jpegPath);
   fs.unlink(filePath, () => {});
 
-  const imageBase64 = fs.readFileSync(jpegPath, { encoding: 'base64' });
+  // Cloudinaryにアップロード
+  const result = await cloudinary.uploader.upload(jpegPath, {
+    resource_type: 'image',
+    folder: 'willgram'
+  });
   fs.unlink(jpegPath, () => {});
 
-  const form = new FormData();
-  form.append('key', imgbbKey);
-  form.append('image', imageBase64);
-  const response = await fetch('https://api.imgbb.com/1/upload', {
-    method: 'POST',
-    body: form,
-    headers: form.getHeaders()
-  });
-  const data = await response.json();
-  if (!data.success) throw new Error('imgbb アップロード失敗: ' + JSON.stringify(data));
-  return data.data.url;
+  return result.secure_url;
 }
 
 app.post('/api/upload', requireAuth, upload.array('images', 10), async (req, res) => {
   const files = req.files?.length ? req.files : (req.file ? [req.file] : []);
   if (!files.length) return res.status(400).json({ error: '画像ファイルが必要です' });
   try {
-    const urls = await Promise.all(files.map(f => uploadToImgbb(f.path)));
+    const urls = await Promise.all(files.map(f => uploadToCloud(f.path)));
     urls.forEach(u => console.log(`📸 [UPLOAD] → ${u}`));
     res.json({ ok: true, urls, url: urls[0] });
   } catch (e) {

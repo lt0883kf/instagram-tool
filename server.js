@@ -586,10 +586,10 @@ async function publishToInstagram(igAccount, image_url, caption) {
 // スケジューラー（毎分チェック）
 // ════════════════════════════════════════
 cron.schedule('* * * * *', async () => {
-  // ローカル時刻（JST）で比較
+  // ローカル時刻（JST）で比較 ※DBのscheduled_atはdatetime-local形式 "YYYY-MM-DDTHH:MM"
   const d = new Date();
   const localNow = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
-  const now = localNow.toISOString().slice(0, 16).replace('T', ' '); // YYYY-MM-DD HH:MM (JST)
+  const now = localNow.toISOString().slice(0, 16); // "YYYY-MM-DDTHH:MM" (Tあり・JST)
   const duePosts = db.prepare(`
     SELECT * FROM scheduled_posts
     WHERE status = 'scheduled'

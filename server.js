@@ -546,6 +546,12 @@ app.delete('/api/admin/users/:id', requireAdmin, (req, res) => {
   res.json({ ok: true });
 });
 
+// ── グローバルエラーハンドラー（multerエラー等をJSONで返す）──
+app.use((err, req, res, next) => {
+  console.error('❌ [EXPRESS ERROR]', err.message);
+  res.status(err.status || 500).json({ error: err.message || 'サーバーエラーが発生しました' });
+});
+
 app.listen(PORT, () => {
   console.log(`\n✅ サーバー起動: http://localhost:${PORT}`);
   console.log('   ブラウザで上記URLを開いてください\n');

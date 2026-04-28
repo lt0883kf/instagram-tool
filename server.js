@@ -7,6 +7,7 @@ const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const multer = require('multer');
 const FormData = require('form-data');
+const sharp = require('sharp');
 const db = require('./db');
 
 // アップロード設定
@@ -360,7 +361,15 @@ app.get('/api/hashtag', requireAuth, async (req, res) => {
 async function uploadToImgbb(filePath) {
   const imgbbKey = process.env.IMGBB_API_KEY;
   if (!imgbbKey) throw new Error('IMGBB_API_KEY が設定されていません');
-  const imageBase64 = fs.readFileSync(filePath, { encoding: 'base64' });
+
+  // JPEGに変換（HEIC・WebP・PNG等すべて対応）
+  const jpegPath = filePath + '.jpg';
+  await sharp(filePath).jpeg({ quality: 90 }).toFile(jpegPath);
+  fs.unlink(filePath, () => {});
+
+  const imageBase64 = fs.readFileSync(jpegPath, { encoding: 'base64' });
+  fs.unlink(jpegPath, () => {});
+
   const form = new FormData();
   form.append('key', imgbbKey);
   form.append('image', imageBase64);
@@ -371,7 +380,6 @@ async function uploadToImgbb(filePath) {
   });
   const data = await response.json();
   if (!data.success) throw new Error('imgbb アップロード失敗: ' + JSON.stringify(data));
-  fs.unlink(filePath, () => {});
   return data.data.url;
 }
 

@@ -3046,7 +3046,7 @@ async function handlePublishImage(input) {
 
   // アップロード
   const formData = new FormData();
-  formData.append('image', file);
+  formData.append('images', file);
   try {
     const res = await fetch('/api/upload', { method: 'POST', body: formData });
     const data = await res.json();

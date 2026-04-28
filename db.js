@@ -47,6 +47,9 @@ db.exec(`
 // usersテーブルにtag・is_adminカラムを追加（既存DBへのマイグレーション）
 try { db.exec(`ALTER TABLE users ADD COLUMN tag TEXT NOT NULL DEFAULT ''`); } catch {}
 
+// scheduled_postsテーブルにimage_urlカラムを追加（マイグレーション）
+try { db.exec(`ALTER TABLE scheduled_posts ADD COLUMN image_url TEXT NOT NULL DEFAULT ''`); } catch {}
+
 // スケジュール投稿
 db.exec(`
   CREATE TABLE IF NOT EXISTS scheduled_posts (

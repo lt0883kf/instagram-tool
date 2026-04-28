@@ -670,6 +670,16 @@ body { font-family: var(--font); background: var(--bg-3); color: var(--text); fo
         <label>予約日時（任意）</label>
         <input type="datetime-local" id="postModalDate">
       </div>
+      <div class="modal-field">
+        <label>投稿画像（任意）</label>
+        <div id="postModalImageArea" onclick="document.getElementById('postModalImageInput').click()"
+          style="border:1.5px dashed var(--border-2);border-radius:var(--r-md);padding:16px;text-align:center;cursor:pointer;font-size:12px;color:var(--text-3);">
+          🖼 クリックして画像を選択
+        </div>
+        <input type="file" id="postModalImageInput" accept="image/*" style="display:none;" onchange="handlePostModalImage(this)">
+        <img id="postModalImagePreview" style="display:none;width:100%;max-height:160px;object-fit:contain;border-radius:var(--r-md);margin-top:8px;">
+        <div id="postModalImageError" style="display:none;font-size:11px;color:var(--danger);margin-top:4px;"></div>
+      </div>
     </div>
     <div class="modal-footer">
       <button class="modal-btn secondary" onclick="closePostModal()">キャンセル</button>
@@ -2916,6 +2926,43 @@ function renderPostList() {
   }).join('');
 }
 
+let postModalImageUrl = '';
+
+function resetPostModalImage() {
+  postModalImageUrl = '';
+  document.getElementById('postModalImagePreview').style.display = 'none';
+  document.getElementById('postModalImageArea').style.display = '';
+  document.getElementById('postModalImageInput').value = '';
+  document.getElementById('postModalImageError').style.display = 'none';
+}
+
+async function handlePostModalImage(input) {
+  const file = input.files[0];
+  if (!file) return;
+  // プレビュー表示
+  const reader = new FileReader();
+  reader.onload = e => {
+    const prev = document.getElementById('postModalImagePreview');
+    prev.src = e.target.result;
+    prev.style.display = 'block';
+    document.getElementById('postModalImageArea').style.display = 'none';
+  };
+  reader.readAsDataURL(file);
+  // アップロード
+  document.getElementById('postModalImageError').style.display = 'none';
+  const formData = new FormData();
+  formData.append('images', file);
+  try {
+    const res = await fetch('/api/upload', { method: 'POST', body: formData });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'アップロード失敗');
+    postModalImageUrl = data.url;
+  } catch (e) {
+    document.getElementById('postModalImageError').textContent = '画像のアップロードに失敗しました: ' + e.message;
+    document.getElementById('postModalImageError').style.display = 'block';
+  }
+}
+
 function openPostModal(prefill) {
   editingPostId = null;
   document.getElementById('postModalTitle').textContent = '投稿を作成';
@@ -2923,6 +2970,7 @@ function openPostModal(prefill) {
   document.getElementById('postModalCaption').value = prefill?.caption || '';
   document.getElementById('postModalHashtags').value = prefill?.hashtags || '';
   document.getElementById('postModalDate').value = '';
+  resetPostModalImage();
   document.getElementById('postModal').style.display = 'flex';
 }
 
@@ -2935,13 +2983,21 @@ function editPost(id) {
   document.getElementById('postModalCaption').value = p.caption || '';
   document.getElementById('postModalHashtags').value = p.hashtags || '';
   if (p.scheduled_at) {
-    // datetime-local形式に変換
     const d = new Date(p.scheduled_at);
     const pad = n => String(n).padStart(2,'0');
     document.getElementById('postModalDate').value =
       `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
   } else {
     document.getElementById('postModalDate').value = '';
+  }
+  // 既存画像があれば表示
+  resetPostModalImage();
+  if (p.image_url) {
+    postModalImageUrl = p.image_url;
+    const prev = document.getElementById('postModalImagePreview');
+    prev.src = p.image_url;
+    prev.style.display = 'block';
+    document.getElementById('postModalImageArea').style.display = 'none';
   }
   document.getElementById('postModal').style.display = 'flex';
 }
@@ -2956,6 +3012,7 @@ async function savePost() {
   const caption = document.getElementById('postModalCaption').value.trim();
   const hashtags = document.getElementById('postModalHashtags').value.trim();
   const scheduled_at = document.getElementById('postModalDate').value || null;
+  const image_url = postModalImageUrl || '';
 
   if (!caption) return showToast('キャプションを入力してください');
 
@@ -2968,7 +3025,7 @@ async function savePost() {
       const res = await fetch(`/api/posts/${editingPostId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title, caption, hashtags, scheduled_at, status })
+        body: JSON.stringify({ title, caption, hashtags, scheduled_at, status, image_url })
       });
       if (!res.ok) throw new Error();
       showToast('投稿を更新しました ✓');
@@ -2976,7 +3033,7 @@ async function savePost() {
       const res = await fetch('/api/posts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title, caption, hashtags, scheduled_at })
+        body: JSON.stringify({ title, caption, hashtags, scheduled_at, image_url })
       });
       if (!res.ok) throw new Error();
       showToast('投稿を保存しました ✓');
@@ -3012,15 +3069,26 @@ function openPublishModal(id) {
   const p = allPosts.find(p => p.id === id);
   if (!p) return;
   publishingPostId = id;
-  uploadedImageUrl = null;
   document.getElementById('publishPostTitle').textContent = p.title || '無題';
   document.getElementById('publishPostCaption').textContent = [p.caption, p.hashtags].filter(Boolean).join('\n\n');
-  document.getElementById('publishImagePreview').style.display = 'none';
-  document.getElementById('publishImageArea').style.display = '';
   document.getElementById('publishImageInput').value = '';
   document.getElementById('publishError').style.display = 'none';
   document.getElementById('publishBtn').disabled = false;
   document.getElementById('publishBtn').textContent = '📤 今すぐ投稿';
+
+  // 保存済み画像があれば自動セット
+  if (p.image_url) {
+    uploadedImageUrl = p.image_url;
+    const prev = document.getElementById('publishImagePreview');
+    prev.src = p.image_url;
+    prev.style.display = 'block';
+    document.getElementById('publishImageArea').style.display = 'none';
+  } else {
+    uploadedImageUrl = null;
+    document.getElementById('publishImagePreview').style.display = 'none';
+    document.getElementById('publishImageArea').style.display = '';
+  }
+
   document.getElementById('publishModal').style.display = 'flex';
 }
 

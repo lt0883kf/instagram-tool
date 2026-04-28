@@ -303,27 +303,27 @@ app.delete('/api/captions/:id', requireAuth, (req, res) => {
 // 一覧取得
 app.get('/api/posts', requireAuth, (req, res) => {
   const rows = db.prepare(
-    'SELECT id, title, caption, hashtags, scheduled_at, status, created_at FROM scheduled_posts WHERE user_id = ? ORDER BY COALESCE(scheduled_at, created_at) ASC'
+    'SELECT id, title, caption, hashtags, scheduled_at, status, image_url, created_at FROM scheduled_posts WHERE user_id = ? ORDER BY COALESCE(scheduled_at, created_at) ASC'
   ).all(req.user.id);
   res.json(rows);
 });
 
 // 作成
 app.post('/api/posts', requireAuth, (req, res) => {
-  const { title, caption, hashtags, scheduled_at } = req.body;
+  const { title, caption, hashtags, scheduled_at, image_url } = req.body;
   if (!caption) return res.status(400).json({ error: 'captionは必須です' });
   const result = db.prepare(
-    'INSERT INTO scheduled_posts (user_id, title, caption, hashtags, scheduled_at, status) VALUES (?, ?, ?, ?, ?, ?)'
-  ).run(req.user.id, title || '', caption, hashtags || '', scheduled_at || null, scheduled_at ? 'scheduled' : 'draft');
+    'INSERT INTO scheduled_posts (user_id, title, caption, hashtags, scheduled_at, status, image_url) VALUES (?, ?, ?, ?, ?, ?, ?)'
+  ).run(req.user.id, title || '', caption, hashtags || '', scheduled_at || null, scheduled_at ? 'scheduled' : 'draft', image_url || '');
   res.json({ ok: true, id: result.lastInsertRowid });
 });
 
 // 更新
 app.put('/api/posts/:id', requireAuth, (req, res) => {
-  const { title, caption, hashtags, scheduled_at, status } = req.body;
+  const { title, caption, hashtags, scheduled_at, status, image_url } = req.body;
   db.prepare(
-    'UPDATE scheduled_posts SET title=?, caption=?, hashtags=?, scheduled_at=?, status=? WHERE id=? AND user_id=?'
-  ).run(title || '', caption || '', hashtags || '', scheduled_at || null, status || 'draft', req.params.id, req.user.id);
+    'UPDATE scheduled_posts SET title=?, caption=?, hashtags=?, scheduled_at=?, status=?, image_url=? WHERE id=? AND user_id=?'
+  ).run(title || '', caption || '', hashtags || '', scheduled_at || null, status || 'draft', image_url || '', req.params.id, req.user.id);
   res.json({ ok: true });
 });
 

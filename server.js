@@ -9,6 +9,7 @@ const multer = require('multer');
 const FormData = require('form-data');
 const sharp = require('sharp');
 const cloudinary = require('cloudinary').v2;
+const cron = require('node-cron');
 const db = require('./db');
 
 // Cloudinary設定
@@ -551,6 +552,66 @@ app.patch('/api/admin/users/:id/tag', requireAdmin, (req, res) => {
 app.delete('/api/admin/users/:id', requireAdmin, (req, res) => {
   db.prepare('DELETE FROM users WHERE id = ?').run(req.params.id);
   res.json({ ok: true });
+});
+
+// ════════════════════════════════════════
+// 共通：Instagram投稿処理
+// ════════════════════════════════════════
+async function publishToInstagram(igAccount, image_url, caption) {
+  const token = igAccount.access_token;
+  const igId  = igAccount.ig_user_id;
+
+  const containerRes = await fetch(`https://graph.instagram.com/v21.0/${igId}/media`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ image_url, caption, access_token: token })
+  });
+  const containerData = await containerRes.json();
+  if (!containerData.id) throw new Error('コンテナ作成失敗: ' + (containerData.error?.message || JSON.stringify(containerData)));
+
+  await new Promise(r => setTimeout(r, 3000));
+
+  const publishRes = await fetch(`https://graph.instagram.com/v21.0/${igId}/media_publish`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ creation_id: containerData.id, access_token: token })
+  });
+  const publishData = await publishRes.json();
+  if (!publishData.id) throw new Error('投稿失敗: ' + (publishData.error?.message || JSON.stringify(publishData)));
+
+  return publishData.id;
+}
+
+// ════════════════════════════════════════
+// スケジューラー（毎分チェック）
+// ════════════════════════════════════════
+cron.schedule('* * * * *', async () => {
+  const now = new Date().toISOString().slice(0, 16).replace('T', ' '); // YYYY-MM-DD HH:MM
+  const duePosts = db.prepare(`
+    SELECT * FROM scheduled_posts
+    WHERE status = 'scheduled'
+    AND scheduled_at <= ?
+  `).all(now);
+
+  for (const post of duePosts) {
+    try {
+      if (!post.image_url) {
+        console.warn(`⚠️ [SCHEDULER] post_id=${post.id} 画像URLなし - スキップ`);
+        continue;
+      }
+      const igAccount = db.prepare('SELECT * FROM instagram_accounts WHERE user_id = ? LIMIT 1').get(post.user_id);
+      if (!igAccount) {
+        console.warn(`⚠️ [SCHEDULER] post_id=${post.id} Instagram未連携 - スキップ`);
+        continue;
+      }
+      const caption = [post.caption, post.hashtags].filter(Boolean).join('\n\n');
+      const igPostId = await publishToInstagram(igAccount, post.image_url, caption);
+      db.prepare('UPDATE scheduled_posts SET status = ? WHERE id = ?').run('posted', post.id);
+      console.log(`✅ [SCHEDULER] post_id=${post.id} ig_post_id=${igPostId} 自動投稿完了`);
+    } catch (e) {
+      console.error(`❌ [SCHEDULER] post_id=${post.id} 失敗:`, e.message);
+    }
+  }
 });
 
 // ── グローバルエラーハンドラー（multerエラー等をJSONで返す）──

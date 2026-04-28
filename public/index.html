@@ -398,7 +398,7 @@ body { font-family: var(--font); background: var(--bg-3); color: var(--text); fo
           </div>
 
           <button class="btn-primary" id="generateCaptionBtn" onclick="generateCaption()">プレビューに反映</button>
-          <button id="saveCaptionBtn" onclick="saveCurrentCaption()" style="display:none;width:100%;margin-top:6px;padding:9px;font-size:12px;font-weight:600;border:0.5px solid var(--border-2);border-radius:var(--r-md);background:var(--bg-2);color:var(--text-2);cursor:pointer;font-family:var(--font);transition:background 0.15s;" onmouseover="this.style.background='var(--bg-3)'" onmouseout="this.style.background='var(--bg-2)'">💾 キャプションを保存する</button>
+          <button id="saveCaptionBtn" onclick="saveToSchedule()" style="display:none;width:100%;margin-top:6px;padding:9px;font-size:12px;font-weight:600;border:0.5px solid var(--border-2);border-radius:var(--r-md);background:var(--bg-2);color:var(--text-2);cursor:pointer;font-family:var(--font);transition:background 0.15s;" onmouseover="this.style.background='var(--bg-3)'" onmouseout="this.style.background='var(--bg-2)'">📅 予約投稿へ</button>
         </div>
       </div>
 
@@ -2692,25 +2692,50 @@ function appendReelMsgStructured(p) {
 // ════════════════════════════════════════
 // キャプション保存機能
 // ════════════════════════════════════════
-async function saveCurrentCaption() {
+async function saveToSchedule() {
   const cap = document.getElementById('editCap').value.trim();
   if (!cap) return showToast('保存するキャプションがありません');
+
+  const btn = document.getElementById('saveCaptionBtn');
+  btn.disabled = true;
+  btn.textContent = '保存中...';
+
   const lines = cap.split('\n');
   const hashtags = lines.filter(l => l.trim().startsWith('#')).join(' ');
   const caption = lines.filter(l => !l.trim().startsWith('#')).join('\n').trim();
   const title = (settingsTheme || caption.slice(0, 20)).trim();
 
+  // 画像があればアップロード
+  let image_url = '';
+  const imageFiles = mediaFiles.filter(f => f.type.startsWith('image/'));
+  if (imageFiles.length > 0) {
+    try {
+      btn.textContent = '画像アップロード中...';
+      const formData = new FormData();
+      imageFiles.forEach(f => formData.append('images', f));
+      const uploadRes = await fetch('/api/upload', { method: 'POST', body: formData });
+      const uploadData = await uploadRes.json();
+      if (uploadRes.ok) image_url = uploadData.url || '';
+    } catch {}
+  }
+
   try {
-    const res = await fetch('/api/captions', {
+    const res = await fetch('/api/posts', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title, caption, hashtags })
+      body: JSON.stringify({ title, caption, hashtags, image_url })
     });
     if (!res.ok) throw new Error();
-    showToast('キャプションを保存しました ✓');
+    showToast('管理タブに保存しました ✓');
+    // 管理タブに切り替え
+    const scheduleTab = document.querySelector('.tab-btn[onclick*="schedule"]');
+    if (scheduleTab) scheduleTab.click();
   } catch {
     showToast('保存に失敗しました');
   }
+
+  btn.disabled = false;
+  btn.textContent = '📅 予約投稿へ';
 }
 
 

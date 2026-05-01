@@ -1325,7 +1325,7 @@ function initProfileChat() {
   if (!msgs) return;
   msgs.innerHTML = '';
 
-  const firstMessage = `Instagramアカウント設計をはじめます。\nまずはSTEP①のヒアリングから始めましょう。\n「あなたがInstagramで発信したいことは何ですか？具体的に教えてください。」`;
+  const firstMessage = `こんにちは。\n一緒にInstagramアカウントの軸を作っていきましょう。\n\nここで決めた内容は、キャプション・リール台本・マーケ相談など全タブのAIに自動で反映されます。\n\nまず最初に聞かせてください。\nあなたが発信したいテーマは何ですか？なぜやりたいのかも教えてもらえると助かります。\n「なんとなくこんな感じ」くらいで大丈夫です。`;
 
   // 履歴にシステムプロンプト＋初回AIメッセージをセット（API不要）
   profileChatHistory = [

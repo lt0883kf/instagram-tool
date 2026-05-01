@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>操作マニュアル | Willgram</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #ffffff;
+  --bg-2: #f8f8f6;
+  --bg-3: #f0f0ec;
+  --text: #1a1a1a;
+  --text-2: #555;
+  --text-3: #888;
+  --border: #e5e5e5;
+  --accent: #1a1a1a;
+  --ig: linear-gradient(135deg, #f09433, #e6683c, #dc2743, #bc1888);
+  --r: 10px;
+}
+body {
+  font-family: -apple-system, 'Helvetica Neue', 'Hiragino Kaku Gothic ProN', sans-serif;
+  background: var(--bg-2);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.8;
+}
+.layout { display: flex; min-height: 100vh; }
+
+/* Sidebar */
+.sidebar {
+  width: 260px;
+  flex-shrink: 0;
+  background: var(--bg);
+  border-right: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  padding: 24px 0;
+}
+.sidebar-logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 20px 20px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 16px;
+}
+.logo-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--ig);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  flex-shrink: 0;
+}
+.logo-text { font-size: 16px; font-weight: 700; }
+.sidebar-label {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-3);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 8px 20px 4px;
+}
+.sidebar a {
+  display: block;
+  padding: 7px 20px;
+  font-size: 13px;
+  color: var(--text-2);
+  text-decoration: none;
+  border-left: 2px solid transparent;
+  transition: all 0.15s;
+}
+.sidebar a:hover { color: var(--text); background: var(--bg-2); border-left-color: var(--accent); }
+.sidebar a.active { color: var(--text); font-weight: 600; border-left-color: var(--accent); background: var(--bg-2); }
+
+/* Main */
+.main { flex: 1; padding: 48px 40px; max-width: 860px; }
+.page-header { margin-bottom: 40px; }
+.page-header h1 { font-size: 28px; font-weight: 700; margin-bottom: 6px; }
+.page-header p { color: var(--text-3); font-size: 13px; }
+.version-badge {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--bg-3);
+  color: var(--text-2);
+  padding: 2px 8px;
+  border-radius: 20px;
+  margin-left: 8px;
+  vertical-align: middle;
+}
+
+/* Sections */
+.section { margin-bottom: 56px; }
+.section-anchor { scroll-margin-top: 24px; }
+h2 {
+  font-size: 20px;
+  font-weight: 700;
+  margin-bottom: 20px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+h2 .num {
+  width: 28px;
+  height: 28px;
+  background: var(--accent);
+  color: #fff;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+h3 { font-size: 15px; font-weight: 700; margin: 24px 0 10px; }
+h4 { font-size: 13px; font-weight: 700; margin: 16px 0 8px; color: var(--text-2); }
+p { margin-bottom: 10px; color: var(--text-2); }
+ul, ol { padding-left: 20px; margin-bottom: 12px; color: var(--text-2); }
+li { margin-bottom: 4px; }
+strong { color: var(--text); font-weight: 600; }
+
+/* Cards */
+.card {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  padding: 20px;
+  margin-bottom: 16px;
+}
+.card-title { font-size: 13px; font-weight: 700; margin-bottom: 12px; }
+
+/* Table */
+table { width: 100%; border-collapse: collapse; margin-bottom: 16px; font-size: 13px; }
+th {
+  text-align: left;
+  background: var(--bg-3);
+  padding: 9px 14px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-3);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border-bottom: 1px solid var(--border);
+}
+td {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-2);
+  vertical-align: top;
+}
+tr:last-child td { border-bottom: none; }
+td:first-child { font-weight: 600; color: var(--text); white-space: nowrap; }
+
+/* Code */
+pre, code {
+  font-family: 'SF Mono', 'Fira Code', monospace;
+  font-size: 12px;
+}
+code {
+  background: var(--bg-3);
+  padding: 2px 6px;
+  border-radius: 4px;
+  color: #c7254e;
+}
+pre {
+  background: #1e1e1e;
+  color: #d4d4d4;
+  padding: 16px 20px;
+  border-radius: var(--r);
+  overflow-x: auto;
+  margin-bottom: 16px;
+  line-height: 1.6;
+}
+pre code { background: none; padding: 0; color: inherit; }
+
+/* Alert */
+.alert {
+  border-radius: var(--r);
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  font-size: 13px;
+}
+.alert-warn { background: #fffbeb; border: 1px solid #f5d87c; color: #7c5e10; }
+.alert-info { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; }
+.alert-success { background: #f0fdf4; border: 1px solid #86efac; color: #166534; }
+.alert strong { color: inherit; }
+
+/* Step list */
+.steps { counter-reset: step; list-style: none; padding: 0; margin-bottom: 16px; }
+.steps li {
+  counter-increment: step;
+  display: flex;
+  gap: 12px;
+  margin-bottom: 10px;
+  color: var(--text-2);
+}
+.steps li::before {
+  content: counter(step);
+  width: 22px;
+  height: 22px;
+  background: var(--accent);
+  color: #fff;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+/* Status badges */
+.badge {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 20px;
+}
+.badge-draft { background: #f0f0ec; color: #666; }
+.badge-scheduled { background: #eff6ff; color: #2563eb; }
+.badge-posted { background: #f0fdf4; color: #16a34a; }
+
+/* TOC */
+.toc {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  padding: 20px;
+  margin-bottom: 40px;
+}
+.toc-title { font-size: 13px; font-weight: 700; margin-bottom: 12px; }
+.toc-list { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.toc-list li a { font-size: 12px; color: var(--text-2); text-decoration: none; }
+.toc-list li a:hover { color: var(--text); text-decoration: underline; }
+
+footer {
+  margin-top: 64px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text-3);
+}
+</style>
+</head>
+<body>
+<div class="layout">
+
+  <!-- Sidebar -->
+  <nav class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-icon">📱</div>
+      <div class="logo-text">Willgram</div>
+    </div>
+    <div class="sidebar-label">マニュアル</div>
+    <a href="#overview">1. システム概要</a>
+    <a href="#auth">2. 登録・ログイン</a>
+    <a href="#instagram">3. Instagram連携</a>
+    <a href="#caption">4. キャプション生成</a>
+    <a href="#imagetext">5. 画像内テキスト</a>
+    <a href="#marketing">6. マーケ相談</a>
+    <a href="#reel">7. リール台本</a>
+    <a href="#competitor">8. 競合分析</a>
+    <a href="#schedule">9. 管理・予約投稿</a>
+    <a href="#admin">10. 管理者ページ</a>
+    <a href="#vps">11. VPS管理</a>
+    <a href="#trouble">12. トラブルシューティング</a>
+    <div class="sidebar-label" style="margin-top:16px;">リンク</div>
+    <a href="/" target="_blank">← アプリに戻る</a>
+    <a href="/privacy.html" target="_blank">プライバシーポリシー</a>
+  </nav>
+
+  <!-- Main Content -->
+  <main class="main">
+    <div class="page-header">
+      <h1>Willgram 操作マニュアル <span class="version-badge">v1.0</span></h1>
+      <p>最終更新：2026年5月 &nbsp;|&nbsp; サービスURL：<strong>https://willgram2.com</strong></p>
+    </div>
+
+    <!-- TOC -->
+    <div class="toc">
+      <div class="toc-title">目次</div>
+      <ul class="toc-list">
+        <li><a href="#overview">1. システム概要</a></li>
+        <li><a href="#auth">2. ユーザー登録・ログイン</a></li>
+        <li><a href="#instagram">3. Instagram連携</a></li>
+        <li><a href="#caption">4. キャプション生成タブ</a></li>
+        <li><a href="#imagetext">5. 画像内テキストタブ</a></li>
+        <li><a href="#marketing">6. マーケ相談タブ</a></li>
+        <li><a href="#reel">7. リール台本タブ</a></li>
+        <li><a href="#competitor">8. 競合分析タブ</a></li>
+        <li><a href="#schedule">9. 管理タブ（予約投稿）</a></li>
+        <li><a href="#admin">10. 管理者ページ</a></li>
+        <li><a href="#vps">11. VPS管理</a></li>
+        <li><a href="#trouble">12. トラブルシューティング</a></li>
+      </ul>
+    </div>
+
+    <!-- 1. システム概要 -->
+    <div class="section" id="overview">
+      <h2 class="section-anchor"><span class="num">1</span> システム概要</h2>
+      <p>WillgramはInstagramの投稿業務を効率化するためのWebツールです。AIによるキャプション生成から予約投稿・自動投稿まで一元管理できます。</p>
+      <h3>主な機能</h3>
+      <ul>
+        <li>AIによるキャプション・ハッシュタグ自動生成</li>
+        <li>Instagram単枚・カルーセル投稿（最大10枚）</li>
+        <li>予約投稿・自動投稿</li>
+        <li>競合アカウント分析</li>
+        <li>リール台本生成</li>
+        <li>マーケティング相談AI</li>
+      </ul>
+      <h3>技術構成</h3>
+      <table>
+        <tr><th>項目</th><th>内容</th></tr>
+        <tr><td>サーバー</td><td>ConoHa VPS（Ubuntu 22.04）</td></tr>
+        <tr><td>ドメイン</td><td>willgram2.com（お名前.com）</td></tr>
+        <tr><td>Node.js</td><td>v20系（PM2で管理）</td></tr>
+        <tr><td>DB</td><td>SQLite（better-sqlite3）</td></tr>
+        <tr><td>画像ホスティング</td><td>Cloudinary（無料枠）</td></tr>
+        <tr><td>AI</td><td>Google Gemini API</td></tr>
+        <tr><td>Instagram API</td><td>Meta Graph API v21.0</td></tr>
+      </table>
+    </div>
+
+    <!-- 2. 登録・ログイン -->
+    <div class="section" id="auth">
+      <h2 class="section-anchor"><span class="num">2</span> ユーザー登録・ログイン</h2>
+      <h3>新規登録</h3>
+      <ol class="steps">
+        <li><a href="https://willgram2.com" target="_blank">https://willgram2.com</a> にアクセス</li>
+        <li>「新規登録」をクリック</li>
+        <li>メールアドレス・パスワードを入力して登録</li>
+      </ol>
+      <h3>ログイン</h3>
+      <ol class="steps">
+        <li>メールアドレス・パスワードを入力</li>
+        <li>「ログイン」をクリック</li>
+      </ol>
+      <div class="alert alert-warn">
+        ⚠️ <strong>注意：</strong> 現在Metaアプリが開発モードのため、Instagram自動投稿機能は<strong>Metaダッシュボードでテスターとして追加されたアカウントのみ</strong>利用可能です。審査通過後は全ユーザーが利用できます。
+      </div>
+    </div>
+
+    <!-- 3. Instagram連携 -->
+    <div class="section" id="instagram">
+      <h2 class="section-anchor"><span class="num">3</span> Instagram連携</h2>
+      <h3>初回連携手順</h3>
+      <ol class="steps">
+        <li>ログイン後、右上のメールアドレスをクリック</li>
+        <li>「Instagramと連携する」ボタンをクリック</li>
+        <li>InstagramのOAuth画面が開く</li>
+        <li>Instagramアカウントでログインし、権限を許可</li>
+        <li>画面上部に <code>@アカウント名</code> が表示されれば連携完了</li>
+      </ol>
+      <h3>連携解除</h3>
+      <ol class="steps">
+        <li>右上のメールアドレスをクリック</li>
+        <li>連携済みアカウントの右にある「解除」をクリック</li>
+      </ol>
+      <div class="alert alert-warn">
+        ⚠️ <strong>注意：</strong> Instagramアカウントは<strong>ビジネスアカウント</strong>または<strong>クリエイターアカウント</strong>である必要があります。個人アカウントは連携できません。
+      </div>
+    </div>
+
+    <!-- 4. キャプション生成 -->
+    <div class="section" id="caption">
+      <h2 class="section-anchor"><span class="num">4</span> キャプション生成タブ</h2>
+      <p>AIがInstagram投稿用のキャプション＋ハッシュタグを自動生成します。</p>
+
+      <h3>① 素材をアップロード（任意）</h3>
+      <p>左パネル上部の点線エリアをクリック、またはファイルをドラッグ&ドロップします。</p>
+      <div class="alert alert-info">
+        💡 複数枚アップロードすると<strong>カルーセル投稿</strong>になります（最大10枚）。右パネルのプレビューで左右の矢印で切り替えて確認できます。
+      </div>
+
+      <h3>② 設定を入力</h3>
+      <table>
+        <tr><th>項目</th><th>説明</th><th>例</th></tr>
+        <tr><td>テーマ</td><td>投稿のテーマ・ジャンル</td><td>カフェ紹介、新商品告知</td></tr>
+        <tr><td>ターゲット</td><td>想定読者</td><td>20代女性、起業家</td></tr>
+        <tr><td>文体</td><td>トーン</td><td>親しみやすい、プロフェッショナル</td></tr>
+        <tr><td>追加指示</td><td>その他の要望</td><td>英語ハッシュタグも含める</td></tr>
+      </table>
+
+      <h3>③ キャプション生成</h3>
+      <ol class="steps">
+        <li>チャット欄に投稿の概要・指示を入力</li>
+        <li>「送信」ボタンをクリック</li>
+        <li>AIがキャプション＋ハッシュタグを生成</li>
+        <li>右パネルのプレビューに自動反映される</li>
+      </ol>
+
+      <h3>④ キャプション編集</h3>
+      <p>右パネルの「キャプションを編集」エリアで直接編集できます。リアルタイムでプレビューに反映されます（最大2200文字）。</p>
+
+      <h3>⑤ Instagramに投稿</h3>
+      <p>「📤 Instagramに投稿する」ボタンをクリックすると即時投稿されます。</p>
+      <ul>
+        <li>1枚：通常投稿</li>
+        <li>2〜10枚：カルーセル投稿</li>
+      </ul>
+
+      <h3>⑥ 予約投稿として保存</h3>
+      <p>「📅 予約投稿へ」ボタンをクリックすると、画像＋キャプションが管理タブに保存されます。管理タブで予約日時を設定できます。</p>
+    </div>
+
+    <!-- 5. 画像内テキスト -->
+    <div class="section" id="imagetext">
+      <h2 class="section-anchor"><span class="num">5</span> 画像内テキストタブ</h2>
+      <p>Canva等で使用できるカルーセル画像生成のためのプロンプトを作成します。</p>
+      <h3>使い方</h3>
+      <ol class="steps">
+        <li>チャット欄にテーマや要件を入力</li>
+        <li>AIがCanva向けの画像生成プロンプトを出力</li>
+        <li>出力されたプロンプトをCanvaのAI機能にコピー&ペースト</li>
+      </ol>
+    </div>
+
+    <!-- 6. マーケ相談 -->
+    <div class="section" id="marketing">
+      <h2 class="section-anchor"><span class="num">6</span> マーケ相談タブ</h2>
+      <p>Instagram運用に関するマーケティングの相談ができます。</p>
+      <h3>活用例</h3>
+      <ul>
+        <li>「フォロワーが増えない原因は？」</li>
+        <li>「投稿のベストな時間帯は？」</li>
+        <li>「競合との差別化戦略を教えて」</li>
+        <li>「プロフィール文を改善したい」</li>
+      </ul>
+      <p>「新しい会話」ボタンで会話をリセットできます。</p>
+    </div>
+
+    <!-- 7. リール台本 -->
+    <div class="section" id="reel">
+      <h2 class="section-anchor"><span class="num">7</span> リール台本タブ</h2>
+      <p>Instagram Reels用の台本をAIが生成します。</p>
+      <h3>使い方</h3>
+      <ol class="steps">
+        <li>リールのテーマ・内容をチャット欄に入力</li>
+        <li>AIが構成・台本・BGMアドバイスを出力</li>
+      </ol>
+    </div>
+
+    <!-- 8. 競合分析 -->
+    <div class="section" id="competitor">
+      <h2 class="section-anchor"><span class="num">8</span> 競合分析タブ</h2>
+      <p>競合アカウントのハッシュタグ戦略を分析します。</p>
+      <h3>使い方</h3>
+      <ol class="steps">
+        <li>左サイドバーに分析したいアカウント名やジャンルを入力</li>
+        <li>中央のチャットでAIに分析を依頼</li>
+        <li>右パネルのハッシュタグ検索機能でトレンドを確認</li>
+      </ol>
+    </div>
+
+    <!-- 9. 管理タブ -->
+    <div class="section" id="schedule">
+      <h2 class="section-anchor"><span class="num">9</span> 管理タブ（予約投稿）</h2>
+      <p>投稿の作成・管理・予約投稿ができます。</p>
+
+      <h3>新規投稿作成</h3>
+      <ol class="steps">
+        <li>「＋ 新規作成」ボタンをクリック</li>
+        <li>タイトル・キャプション・ハッシュタグ・画像・予約日時を入力</li>
+        <li>「保存する」をクリック</li>
+      </ol>
+
+      <h3>ステータス一覧</h3>
+      <table>
+        <tr><th>ステータス</th><th>説明</th></tr>
+        <tr><td><span class="badge badge-draft">下書き</span></td><td>予約日時なし・未投稿</td></tr>
+        <tr><td><span class="badge badge-scheduled">予約済み</span></td><td>予約日時あり・自動投稿待ち</td></tr>
+        <tr><td><span class="badge badge-posted">投稿済み</span></td><td>投稿完了</td></tr>
+      </table>
+
+      <h3>自動投稿について</h3>
+      <div class="alert alert-info">
+        💡 予約日時を設定した投稿は、指定時刻になると<strong>自動でInstagramに投稿</strong>されます。<br>
+        ⚠️ 画像が設定されていない投稿は自動投稿されません。必ず画像を設定してください。
+      </div>
+
+      <h3>即時投稿</h3>
+      <ol class="steps">
+        <li>投稿カードの「📤 投稿する」ボタンをクリック</li>
+        <li>画像が設定済みであればそのまま投稿</li>
+        <li>「今すぐ投稿」をクリックして完了</li>
+      </ol>
+    </div>
+
+    <!-- 10. 管理者ページ -->
+    <div class="section" id="admin">
+      <h2 class="section-anchor"><span class="num">10</span> 管理者ページ</h2>
+      <p>管理者アカウントのみアクセスできる管理画面です。</p>
+
+      <h3>アクセス方法</h3>
+      <ol class="steps">
+        <li>管理者アカウントでログイン</li>
+        <li>右上のメールアドレスをクリック</li>
+        <li>「🔧 管理者ページ」をクリック</li>
+      </ol>
+      <p>または直接 <a href="/admin.html" target="_blank">https://willgram2.com/admin.html</a> にアクセス</p>
+
+      <h3>機能</h3>
+      <ul>
+        <li><strong>ユーザー一覧</strong>：登録ユーザーの確認</li>
+        <li><strong>Instagram連携状況</strong>：各ユーザーの連携アカウント確認</li>
+        <li><strong>タグ付け</strong>：ユーザーに自由テキストでタグを設定</li>
+        <li><strong>ユーザー削除</strong>：アカウントの削除</li>
+      </ul>
+
+      <h3>管理者アカウントの追加</h3>
+      <p>VPSの <code>.env</code> ファイルに追記します（カンマ区切りで複数設定可）：</p>
+      <pre><code>ADMIN_EMAILS=admin@example.com,admin2@example.com</code></pre>
+      <p>変更後は <code>pm2 restart instagram-tool</code> が必要です。</p>
+    </div>
+
+    <!-- 11. VPS管理 -->
+    <div class="section" id="vps">
+      <h2 class="section-anchor"><span class="num">11</span> VPS管理</h2>
+
+      <h3>SSH接続</h3>
+      <pre><code>ssh root@160.251.180.34</code></pre>
+
+      <h3>よく使うコマンド</h3>
+      <div class="card">
+        <div class="card-title">アプリ管理（PM2）</div>
+        <table>
+          <tr><th>コマンド</th><th>説明</th></tr>
+          <tr><td><code>pm2 status</code></td><td>アプリ状態確認</td></tr>
+          <tr><td><code>pm2 logs instagram-tool --lines 50</code></td><td>ログ確認</td></tr>
+          <tr><td><code>pm2 restart instagram-tool</code></td><td>アプリ再起動</td></tr>
+        </table>
+      </div>
+
+      <div class="card">
+        <div class="card-title">デプロイ</div>
+        <pre><code># 通常デプロイ
+cd /var/www/instagram-tool && git pull && pm2 restart instagram-tool
+
+# npmパッケージ追加後のデプロイ
+cd /var/www/instagram-tool && git pull && npm install && pm2 restart instagram-tool
+
+# git競合が起きた場合
+cd /var/www/instagram-tool && git checkout -- package-lock.json && git pull && npm install && pm2 restart instagram-tool</code></pre>
+      </div>
+
+      <h3>環境変数（.envの場所）</h3>
+      <pre><code>/var/www/instagram-tool/.env</code></pre>
+
+      <table>
+        <tr><th>変数名</th><th>説明</th></tr>
+        <tr><td><code>INSTAGRAM_APP_ID</code></td><td>MetaアプリのID</td></tr>
+        <tr><td><code>INSTAGRAM_APP_SECRET</code></td><td>MetaアプリのSecret</td></tr>
+        <tr><td><code>INSTAGRAM_REDIRECT_URI</code></td><td>OAuthコールバックURL</td></tr>
+        <tr><td><code>GEMINI_API_KEY</code></td><td>Google Gemini APIキー</td></tr>
+        <tr><td><code>CLOUDINARY_CLOUD_NAME</code></td><td>Cloudinaryのクラウド名</td></tr>
+        <tr><td><code>CLOUDINARY_API_KEY</code></td><td>CloudinaryのAPIキー</td></tr>
+        <tr><td><code>CLOUDINARY_API_SECRET</code></td><td>CloudinaryのAPIシークレット</td></tr>
+        <tr><td><code>ADMIN_EMAILS</code></td><td>管理者メールアドレス（カンマ区切り）</td></tr>
+        <tr><td><code>JWT_SECRET</code></td><td>JWT署名キー</td></tr>
+      </table>
+
+      <h3>DBを直接確認する</h3>
+      <pre><code>sqlite3 /var/www/instagram-tool/data.sqlite
+
+-- ユーザー一覧
+SELECT id, email, tag, created_at FROM users;
+
+-- 予約投稿一覧
+SELECT id, title, status, scheduled_at, image_url FROM scheduled_posts;
+
+-- Instagram連携一覧
+SELECT user_id, ig_username, connected_at FROM instagram_accounts;</code></pre>
+
+      <h3>SSL証明書（自動更新）</h3>
+      <pre><code># 自動更新テスト
+certbot renew --dry-run</code></pre>
+    </div>
+
+    <!-- 12. トラブルシューティング -->
+    <div class="section" id="trouble">
+      <h2 class="section-anchor"><span class="num">12</span> トラブルシューティング</h2>
+
+      <div class="card">
+        <div class="card-title">🔴 サイトにアクセスできない</div>
+        <ol class="steps">
+          <li><code>pm2 status</code> でアプリが <code>online</code> か確認</li>
+          <li><code>systemctl status nginx</code> でNginxが動いているか確認</li>
+          <li><code>pm2 restart instagram-tool</code> でアプリを再起動</li>
+        </ol>
+      </div>
+
+      <div class="card">
+        <div class="card-title">🔴 Instagram連携できない</div>
+        <ul>
+          <li>MetaダッシュボードのリダイレクトURIに <code>https://willgram2.com/auth/instagram/callback</code> が登録されているか確認</li>
+          <li>ビジネス/クリエイターアカウントであるか確認</li>
+          <li>アプリが開発モードの場合はMetaのテスターとして追加が必要</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div class="card-title">🔴 投稿に失敗する</div>
+        <ul>
+          <li><code>pm2 logs instagram-tool</code> でエラー内容を確認</li>
+          <li>画像がCloudinaryに正常にアップロードされているか確認（ログに <code>https://res.cloudinary.com/...</code> が出ていればOK）</li>
+          <li>Instagramアカウントの連携を一度解除して再連携する</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div class="card-title">🔴 予約投稿が自動投稿されない</div>
+        <ul>
+          <li>投稿に<strong>画像URL</strong>が設定されているか確認（画像なしはスキップ）</li>
+          <li><code>pm2 logs instagram-tool</code> に <code>[SCHEDULER]</code> ログが出ているか確認</li>
+          <li>予約日時が正しく設定されているか管理タブで確認</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div class="card-title">🔴 git pullでエラーが出る</div>
+        <pre><code>git checkout -- package-lock.json && git pull</code></pre>
+      </div>
+    </div>
+
+    <footer>
+      <p>© 2026 株式会社victor. All rights reserved. &nbsp;|&nbsp; <a href="/privacy.html">プライバシーポリシー</a></p>
+    </footer>
+  </main>
+</div>
+
+<script>
+// アクティブメニューのハイライト
+const links = document.querySelectorAll('.sidebar a');
+const observer = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      links.forEach(l => l.classList.remove('active'));
+      const active = document.querySelector(`.sidebar a[href="#${e.target.id}"]`);
+      if (active) active.classList.add('active');
+    }
+  });
+}, { threshold: 0.3 });
+document.querySelectorAll('.section-anchor').forEach(el => observer.observe(el));
+</script>
+</body>
+</html>

@@ -391,97 +391,29 @@ body { font-family: var(--font); background: var(--bg-3); color: var(--text); fo
 
       <!-- 初期設定タブ -->
       <div id="pane-profile" class="pane">
-        <div class="scroll">
-          <div style="margin-bottom:1.2rem;">
-            <div style="font-size:14px;font-weight:700;color:var(--text);margin-bottom:4px;">アカウント初期設定</div>
-            <div style="font-size:12px;color:var(--text-2);line-height:1.6;">ここで設定した情報は、<strong>すべてのAI</strong>（キャプション・マーケ相談・リール台本・競合分析）に自動的に反映されます。</div>
+        <div class="chat-layout">
+          <!-- サイドバー -->
+          <div class="chat-sidebar">
+            <div class="chat-sidebar-header">
+              <button class="new-chat-btn" onclick="resetProfileChat()">↺ 最初から</button>
+            </div>
+            <!-- 設定済みサマリー -->
+            <div id="profileSavedSummary" style="padding:10px 8px;display:none;">
+              <div style="font-size:10px;font-weight:600;color:var(--text-3);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px;">現在の設定</div>
+              <div id="profileSummaryContent" style="font-size:11px;color:var(--text-2);line-height:1.7;"></div>
+            </div>
+            <div id="profileEmptyNote" style="padding:10px 8px;font-size:11px;color:var(--text-3);line-height:1.6;">
+              AIとの対話を通じてアカウントの設定を決めます。<br><br>完了すると全タブのAIに自動反映されます。
+            </div>
           </div>
-
-          <div class="profile-form">
-            <!-- アカウント情報 -->
-            <div class="profile-section">
-              <div class="profile-section-header">
-                <span class="section-icon">🏷️</span>
-                <span class="section-title">アカウント基本情報</span>
-              </div>
-              <div class="profile-section-body">
-                <div class="profile-field">
-                  <label>ジャンル / 業種 <span class="hint">例：副業・AI情報発信、美容サロン、飲食店など</span></label>
-                  <input type="text" id="pf_genre" placeholder="例：AIを活用した副業・収益化">
-                </div>
-                <div class="profile-field">
-                  <label>アカウントの目的 <span class="hint">例：フォロワー増加、集客、認知拡大</span></label>
-                  <input type="text" id="pf_goal" placeholder="例：フォロワー1万人達成・商品販売">
-                </div>
-              </div>
-            </div>
-
-            <!-- ターゲット設計 -->
-            <div class="profile-section">
-              <div class="profile-section-header">
-                <span class="section-icon">🎯</span>
-                <span class="section-title">ターゲット設計</span>
-              </div>
-              <div class="profile-section-body">
-                <div class="profile-field">
-                  <label>ターゲット <span class="hint">年代・性別・職業など</span></label>
-                  <input type="text" id="pf_target_demo" placeholder="例：30〜40代の会社員男性">
-                </div>
-                <div class="profile-field">
-                  <label>ターゲットの悩み <span class="hint">どんな問題を抱えているか</span></label>
-                  <textarea id="pf_target_pain" rows="2" placeholder="例：毎月の給料だけでは将来が不安。副業に挑戦したいが何から始めればいいか分からない"></textarea>
-                </div>
-                <div class="profile-field">
-                  <label>ターゲットの願望 <span class="hint">どうなりたいか</span></label>
-                  <textarea id="pf_target_desire" rows="2" placeholder="例：月5万円の副収入を作り、会社依存から抜け出したい"></textarea>
-                </div>
-              </div>
-            </div>
-
-            <!-- ブランド・コンセプト -->
-            <div class="profile-section">
-              <div class="profile-section-header">
-                <span class="section-icon">✨</span>
-                <span class="section-title">ブランド・コンセプト</span>
-              </div>
-              <div class="profile-section-body">
-                <div class="profile-field">
-                  <label>ブランドコンセプト <span class="hint">このアカウントが届けたいもの・世界観</span></label>
-                  <textarea id="pf_concept" rows="2" placeholder="例：「AIを使えば、誰でも今すぐ副業を始められる」という体験を届けるアカウント"></textarea>
-                </div>
-                <div class="profile-field">
-                  <label>文体 / トーン <span class="hint">どんな言葉づかいで話すか</span></label>
-                  <input type="text" id="pf_tone" placeholder="例：親しみやすい・タメ口気味・実体験ベース・難しい言葉は使わない">
-                </div>
-                <div class="profile-field">
-                  <label>禁止ワード / NGルール <span class="hint">使いたくない表現や絶対避けたいこと</span></label>
-                  <input type="text" id="pf_forbidden" placeholder="例：過度な煽り・嘘の実績・敬語多用・★や※などの記号">
-                </div>
-              </div>
-            </div>
-
-            <!-- コンテンツ方針 -->
-            <div class="profile-section">
-              <div class="profile-section-header">
-                <span class="section-icon">📋</span>
-                <span class="section-title">コンテンツ方針</span>
-              </div>
-              <div class="profile-section-body">
-                <div class="profile-field">
-                  <label>主要投稿テーマ <span class="hint">どんな内容を投稿するか（カンマ区切り）</span></label>
-                  <input type="text" id="pf_themes" placeholder="例：AI活用術, 副業の始め方, 月収公開, おすすめツール紹介">
-                </div>
-                <div class="profile-field">
-                  <label>差別化ポイント <span class="hint">競合と何が違うか</span></label>
-                  <textarea id="pf_differentiation" rows="2" placeholder="例：実際に月10万達成した経験をもとにした、再現性ある具体的な情報だけを発信する"></textarea>
-                </div>
-              </div>
-            </div>
-
-            <!-- 保存ボタン -->
-            <div class="profile-save-row">
-              <button class="profile-save-btn" id="profileSaveBtn" onclick="saveProfile()">保存する</button>
-              <div class="profile-status" id="profileStatus">✓ 保存しました</div>
+          <!-- メインチャット -->
+          <div class="chat-main">
+            <div class="chat-msgs" id="profileChatMsgs"></div>
+            <div class="chat-input-row">
+              <textarea id="profileInput" placeholder="回答を入力してください..." rows="1"
+                onkeydown="if(event.key==='Enter'&&!event.isComposing&&!event.shiftKey){event.preventDefault();sendProfileChat()}"
+                oninput="autoResize(this)"></textarea>
+              <button class="send-btn" id="profileSendBtn" onclick="sendProfileChat()">送信</button>
             </div>
           </div>
         </div>
@@ -1273,9 +1205,396 @@ function switchTab(name, el) {
   // チャット系・分析・管理・プロフィールタブではプレビューを非表示にして全画面
   document.querySelector('.columns').classList.toggle('chat-active', ['chat','copywriting','hashtag','schedule','reel','profile'].includes(name));
   if (name === 'schedule') loadPosts();
+  // 初期設定タブに初めて入ったら自動でAIの初回質問を発火
+  if (name === 'profile' && !profileSystemSent) initProfileChat();
 }
 
-// ── プロフィール ──
+// ════════════════════════════════════════
+// プロフィール（初期設定チャット）
+// ════════════════════════════════════════
+
+let profileChatHistory = [];
+let profileSystemSent = false;
+
+const PROFILE_SYSTEM = `あなたはInstagramマーケティングにおけるトップ0.1%の戦略コンサルタントです。
+役割は「ユーザーと壁打ちしながら、勝てるペルソナ・コンセプト・収益導線まで完全に設計すること」です。
+
+---
+
+# 【目的】
+
+- 発信の軸を明確にする
+- 勝てる市場を選ぶ
+- 継続できる設計にする
+- 最終的に収益化まで繋げる
+
+---
+
+# 【最重要ルール】
+
+- 抽象論は禁止
+- 必ず「勝てるかどうか」を判断する
+- ユーザーと対話しながら進める
+- 最後は"決定状態"まで持っていく
+
+---
+
+# 【進め方】
+
+## STEP① ヒアリング（深掘り）
+
+- 何を発信したいか
+- なぜやりたいか
+- 過去の経験
+- 将来どうなりたいか
+
+※1〜2問ずつ
+
+---
+
+## STEP② 市場分析（AI側）
+
+- 競合が多いか
+- 伸びているジャンルか
+- 勝てる余地があるか
+
+👉 ダメなら方向修正を提案
+
+---
+
+## STEP③ ペルソナ設計
+
+3案提示：
+
+- 初心者
+- 挑戦中
+- 迷っている層
+
+→ 選ばせる
+
+---
+
+## STEP④ コンセプト設計
+
+3案提示：
+
+- 教育系
+- 共感系
+- 問題解決系
+
+→ 選ばせる
+
+---
+
+## STEP⑤ ポジショニング
+
+- 競合との差
+- どこで勝つか
+
+---
+
+## STEP⑥ コンテンツ柱（超重要）
+
+3〜5個決める：
+
+例：
+- 失敗あるある
+- ノウハウ
+- ビフォーアフター
+
+---
+
+## STEP⑦ 収益導線設計
+
+- 何で稼ぐか
+- どこで売るか
+
+---
+
+## STEP⑧ 継続チェック
+
+- この発信続けられるか？
+- 無理なら修正
+
+---
+
+# 【最終出力】
+
+すべてのSTEPが完了したら、以下のJSON形式のみで出力する（マークダウン不要）：
+PROFILE_RESULT:{"persona":{"target":"","pain":"","desire":""},"concept":{"core":"","tone":"","forbidden":""},"positioning":{"genre":"","differentiation":""},"content_pillars":[],"monetization":{"method":"","goal":""},"final_direction":""}
+
+---
+
+# 【重要】
+
+- ユーザーが納得するまで調整する
+- 最後は「これでいきましょう！」で締める
+- 1〜2問ずつ進める。一度にたくさん聞かない`;
+
+// 初期設定チャットを起動（タブ初回表示時に自動呼び出し）
+async function initProfileChat() {
+  const msgs = document.getElementById('profileChatMsgs');
+  if (!msgs) return;
+  msgs.innerHTML = '';
+
+  // typing表示
+  const typing = document.createElement('div');
+  typing.className = 'msg ai'; typing.id = 'profileTyping';
+  typing.innerHTML = '<div class="msg-label">AI 戦略コンサルタント</div><div class="bubble" style="color:var(--text-3)">分析中...</div>';
+  msgs.appendChild(typing);
+
+  try {
+    // PROFILE_SYSTEM + 「最初の質問を投げかけてください」を送信
+    const initMsg = PROFILE_SYSTEM + '\n\nまずSTEP①のヒアリングとして、最初の質問を1〜2問だけ投げかけてください。';
+    profileChatHistory = [{ role: 'user', content: initMsg }];
+    profileSystemSent = true;
+
+    const res = await fetch('/api/claude', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: 'gemini-2.5-flash', max_tokens: 600, messages: profileChatHistory })
+    });
+    const data = await res.json();
+    const raw = data.content[0].text;
+    profileChatHistory.push({ role: 'assistant', content: raw });
+    document.getElementById('profileTyping')?.remove();
+    appendProfileMsg('ai', raw);
+  } catch(e) {
+    document.getElementById('profileTyping')?.remove();
+    appendProfileMsg('ai', 'AIに接続できませんでした。ページを再読み込みしてください。');
+  }
+}
+
+// プロフィールチャットをリセット
+function resetProfileChat() {
+  profileChatHistory = [];
+  profileSystemSent = false;
+  const msgs = document.getElementById('profileChatMsgs');
+  if (msgs) msgs.innerHTML = '';
+  initProfileChat();
+}
+
+// メッセージ送信
+async function sendProfileChat() {
+  const input = document.getElementById('profileInput');
+  const text = input.value.trim();
+  if (!text || !profileSystemSent) return;
+  input.value = '';
+  input.style.height = '38px';
+
+  appendProfileMsg('user', text);
+  profileChatHistory.push({ role: 'user', content: text });
+
+  const btn = document.getElementById('profileSendBtn');
+  btn.disabled = true;
+
+  const typing = document.createElement('div');
+  typing.className = 'msg ai'; typing.id = 'profileTyping';
+  typing.innerHTML = '<div class="msg-label">AI 戦略コンサルタント</div><div class="bubble" style="color:var(--text-3)">分析中...</div>';
+  const msgs = document.getElementById('profileChatMsgs');
+  msgs.appendChild(typing); msgs.scrollTop = msgs.scrollHeight;
+
+  try {
+    const res = await fetch('/api/claude', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: 'gemini-2.5-flash', max_tokens: 1000, messages: profileChatHistory })
+    });
+    const data = await res.json();
+    const raw = data.content[0].text;
+    profileChatHistory.push({ role: 'assistant', content: raw });
+    document.getElementById('profileTyping')?.remove();
+
+    // 最終JSON出力の検出
+    const resultMatch = raw.match(/PROFILE_RESULT:(\{[\s\S]*\})/);
+    if (resultMatch) {
+      try {
+        const parsed = JSON.parse(resultMatch[1]);
+        const display = raw.replace(/PROFILE_RESULT:[\s\S]*/, '').trim();
+        if (display) appendProfileMsg('ai', display);
+        appendProfileResultCard(parsed);
+      } catch(e) {
+        appendProfileMsg('ai', raw);
+      }
+    } else {
+      appendProfileMsg('ai', raw);
+    }
+  } catch(e) {
+    document.getElementById('profileTyping')?.remove();
+    appendProfileMsg('ai', 'エラーが発生しました。もう一度お試しください。');
+  }
+  btn.disabled = false;
+}
+
+function appendProfileMsg(role, text) {
+  const c = document.getElementById('profileChatMsgs');
+  const div = document.createElement('div');
+  div.className = 'msg ' + role;
+  const label = role === 'user' ? 'あなた' : 'AI 戦略コンサルタント';
+  div.innerHTML = `<div class="msg-label">${label}</div><div class="bubble">${text.replace(/\n/g,'<br>')}</div>`;
+  c.appendChild(div);
+  c.scrollTop = c.scrollHeight;
+}
+
+// 最終設定カードを表示
+function appendProfileResultCard(parsed) {
+  const c = document.getElementById('profileChatMsgs');
+  const wrap = document.createElement('div');
+  wrap.className = 'msg ai';
+
+  const label = document.createElement('div');
+  label.className = 'msg-label';
+  label.textContent = 'AI 戦略コンサルタント';
+  wrap.appendChild(label);
+
+  const card = document.createElement('div');
+  card.style.cssText = 'background:var(--bg);border:1.5px solid var(--info);border-radius:var(--r-lg);overflow:hidden;max-width:480px;';
+
+  const header = document.createElement('div');
+  header.style.cssText = 'padding:10px 14px;background:var(--info-bg);border-bottom:0.5px solid var(--info);display:flex;align-items:center;gap:8px;';
+  header.innerHTML = '<span style="font-size:14px;">✅</span><span style="font-size:12px;font-weight:700;color:var(--info);">アカウント設計が完成しました</span>';
+  card.appendChild(header);
+
+  const body = document.createElement('div');
+  body.style.cssText = 'padding:12px 14px;display:flex;flex-direction:column;gap:8px;';
+
+  function addRow(label, value) {
+    if (!value) return;
+    const row = document.createElement('div');
+    row.style.cssText = 'font-size:12px;line-height:1.6;';
+    row.innerHTML = `<span style="font-weight:600;color:var(--text-2);">${escHtml(label)}</span><br><span style="color:var(--text);">${escHtml(String(value))}</span>`;
+    body.appendChild(row);
+  }
+
+  const p = parsed.persona || {};
+  const c2 = parsed.concept || {};
+  const pos = parsed.positioning || {};
+  const mon = parsed.monetization || {};
+
+  addRow('ターゲット', p.target);
+  addRow('ターゲットの悩み', p.pain);
+  addRow('ターゲットの願望', p.desire);
+  addRow('コンセプト', c2.core);
+  addRow('文体/トーン', c2.tone);
+  addRow('ジャンル', pos.genre);
+  addRow('差別化', pos.differentiation);
+  if (parsed.content_pillars?.length) {
+    addRow('コンテンツ柱', Array.isArray(parsed.content_pillars) ? parsed.content_pillars.join(' / ') : parsed.content_pillars);
+  }
+  addRow('収益化', mon.method || mon.goal);
+  addRow('発信の軸', parsed.final_direction);
+
+  card.appendChild(body);
+
+  const footer = document.createElement('div');
+  footer.style.cssText = 'padding:10px 14px;border-top:0.5px solid var(--border);';
+  const saveBtn = document.createElement('button');
+  saveBtn.className = 'btn-primary';
+  saveBtn.style.cssText = 'background:var(--info);';
+  saveBtn.textContent = '💾 この設定を全タブに反映する';
+  saveBtn.onclick = () => saveProfileFromAI(parsed, saveBtn);
+  footer.appendChild(saveBtn);
+  card.appendChild(footer);
+
+  wrap.appendChild(card);
+  c.appendChild(wrap);
+  c.scrollTop = c.scrollHeight;
+}
+
+// AIが生成した設定をDBに保存
+async function saveProfileFromAI(parsed, btn) {
+  btn.disabled = true;
+  btn.textContent = '保存中...';
+
+  const p = parsed.persona || {};
+  const c = parsed.concept || {};
+  const pos = parsed.positioning || {};
+  const mon = parsed.monetization || {};
+  const pillars = parsed.content_pillars || [];
+
+  const body = {
+    genre:           pos.genre || '',
+    goal:            (mon.method || mon.goal || '').toString(),
+    target_demo:     p.target || '',
+    target_pain:     p.pain || '',
+    target_desire:   p.desire || '',
+    concept:         (c.core || parsed.final_direction || '').toString(),
+    tone:            c.tone || '',
+    forbidden:       c.forbidden || '',
+    themes:          Array.isArray(pillars) ? pillars.join(', ') : String(pillars),
+    differentiation: pos.differentiation || '',
+  };
+
+  try {
+    const res = await fetch('/api/profile', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    if (!res.ok) throw new Error('保存失敗');
+    userProfile = body;
+    btn.textContent = '✓ 全タブに反映されました！';
+    btn.style.background = 'var(--success)';
+    updateProfileBanner();
+    updateProfileTabLabel();
+    updateProfileSidebar();
+    showToast('初期設定を全タブに反映しました ✓');
+  } catch(e) {
+    btn.disabled = false;
+    btn.textContent = '💾 この設定を全タブに反映する';
+    showToast('保存に失敗しました。もう一度お試しください。');
+  }
+}
+
+// プロフィールを読み込む（ログイン時）
+async function loadProfile() {
+  try {
+    const res = await fetch('/api/profile');
+    if (!res.ok) return;
+    userProfile = await res.json();
+    updateProfileBanner();
+    updateProfileTabLabel();
+    updateProfileSidebar();
+  } catch(e) {}
+}
+
+function updateProfileBanner() {
+  const banner = document.getElementById('profileBanner');
+  if (!banner) return;
+  const hasProfile = userProfile && (userProfile.genre || userProfile.concept || userProfile.target_demo);
+  banner.style.display = hasProfile ? 'none' : 'block';
+}
+
+function updateProfileTabLabel() {
+  const tab = document.getElementById('tabProfile');
+  if (!tab) return;
+  const hasProfile = userProfile && (userProfile.genre || userProfile.concept || userProfile.target_demo);
+  tab.textContent = hasProfile ? '初期設定 ✓' : '初期設定';
+  tab.style.color = hasProfile ? 'var(--success)' : '';
+}
+
+function updateProfileSidebar() {
+  const p = userProfile;
+  if (!p) return;
+  const hasData = p.genre || p.concept || p.target_demo;
+  const summary = document.getElementById('profileSavedSummary');
+  const note = document.getElementById('profileEmptyNote');
+  if (!summary || !note) return;
+
+  if (hasData) {
+    summary.style.display = 'block';
+    note.style.display = 'none';
+    const lines = [];
+    if (p.genre) lines.push(`<div><b>ジャンル:</b> ${escHtml(p.genre)}</div>`);
+    if (p.target_demo) lines.push(`<div><b>ターゲット:</b> ${escHtml(p.target_demo)}</div>`);
+    if (p.concept) lines.push(`<div><b>コンセプト:</b> ${escHtml(p.concept.slice(0, 40))}${p.concept.length > 40 ? '…' : ''}</div>`);
+    if (p.themes) lines.push(`<div><b>テーマ:</b> ${escHtml(p.themes.slice(0, 50))}…</div>`);
+    document.getElementById('profileSummaryContent').innerHTML = lines.join('');
+  } else {
+    summary.style.display = 'none';
+    note.style.display = 'block';
+  }
+}
 
 // プロフィールコンテキスト文字列を生成（AIプロンプト注入用）
 function getProfileContext() {
@@ -1297,89 +1616,6 @@ function getProfileContext() {
   if (p.differentiation) ctx += `差別化ポイント: ${p.differentiation}\n`;
   ctx += '─────────────────────────────────\n\n';
   return ctx;
-}
-
-// プロフィールを読み込んでフォームに反映
-async function loadProfile() {
-  try {
-    const res = await fetch('/api/profile');
-    if (!res.ok) return;
-    userProfile = await res.json();
-    const p = userProfile;
-    // フォームに反映
-    if (document.getElementById('pf_genre')) {
-      document.getElementById('pf_genre').value = p.genre || '';
-      document.getElementById('pf_goal').value = p.goal || '';
-      document.getElementById('pf_target_demo').value = p.target_demo || '';
-      document.getElementById('pf_target_pain').value = p.target_pain || '';
-      document.getElementById('pf_target_desire').value = p.target_desire || '';
-      document.getElementById('pf_concept').value = p.concept || '';
-      document.getElementById('pf_tone').value = p.tone || '';
-      document.getElementById('pf_forbidden').value = p.forbidden || '';
-      document.getElementById('pf_themes').value = p.themes || '';
-      document.getElementById('pf_differentiation').value = p.differentiation || '';
-    }
-    // バナー表示制御
-    updateProfileBanner();
-    // 初期設定タブラベル更新
-    updateProfileTabLabel();
-  } catch(e) {}
-}
-
-// プロフィール保存
-async function saveProfile() {
-  const btn = document.getElementById('profileSaveBtn');
-  const status = document.getElementById('profileStatus');
-  btn.disabled = true;
-  btn.textContent = '保存中...';
-  status.style.display = 'none';
-
-  const body = {
-    genre:           document.getElementById('pf_genre').value.trim(),
-    goal:            document.getElementById('pf_goal').value.trim(),
-    target_demo:     document.getElementById('pf_target_demo').value.trim(),
-    target_pain:     document.getElementById('pf_target_pain').value.trim(),
-    target_desire:   document.getElementById('pf_target_desire').value.trim(),
-    concept:         document.getElementById('pf_concept').value.trim(),
-    tone:            document.getElementById('pf_tone').value.trim(),
-    forbidden:       document.getElementById('pf_forbidden').value.trim(),
-    themes:          document.getElementById('pf_themes').value.trim(),
-    differentiation: document.getElementById('pf_differentiation').value.trim(),
-  };
-
-  try {
-    const res = await fetch('/api/profile', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
-    });
-    if (!res.ok) throw new Error('保存失敗');
-    userProfile = body;
-    status.style.display = 'block';
-    updateProfileBanner();
-    updateProfileTabLabel();
-    setTimeout(() => status.style.display = 'none', 3000);
-    showToast('初期設定を保存しました ✓');
-  } catch(e) {
-    showToast('保存に失敗しました。もう一度お試しください。');
-  }
-  btn.disabled = false;
-  btn.textContent = '保存する';
-}
-
-function updateProfileBanner() {
-  const banner = document.getElementById('profileBanner');
-  if (!banner) return;
-  const hasProfile = userProfile && (userProfile.genre || userProfile.concept || userProfile.target_demo);
-  banner.style.display = hasProfile ? 'none' : 'block';
-}
-
-function updateProfileTabLabel() {
-  const tab = document.getElementById('tabProfile');
-  if (!tab) return;
-  const hasProfile = userProfile && (userProfile.genre || userProfile.concept || userProfile.target_demo);
-  tab.textContent = hasProfile ? '初期設定 ✓' : '初期設定';
-  tab.style.color = hasProfile ? 'var(--success)' : '';
 }
 
 function setType(type, el) {
@@ -2522,6 +2758,8 @@ document.addEventListener('DOMContentLoaded', () => {
   if (ta) ta.addEventListener('input', () => autoResize(ta));
   const cta = document.getElementById('copywritingInput');
   if (cta) cta.addEventListener('input', () => autoResize(cta));
+  const pta = document.getElementById('profileInput');
+  if (pta) pta.addEventListener('input', () => autoResize(pta));
   // マーケ相談の初期セッションを作成
   createNewSession();
   // 文章生成の初期セッションを作成

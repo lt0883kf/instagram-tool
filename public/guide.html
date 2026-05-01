@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Willgram 使い方ガイド</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #ffffff;
+  --bg-2: #f8f8f6;
+  --bg-3: #f0f0ec;
+  --text: #1a1a1a;
+  --text-2: #555;
+  --text-3: #999;
+  --border: rgba(0,0,0,0.09);
+  --accent: #1a1a1a;
+  --blue: #185fa5;
+  --blue-bg: #e6f1fb;
+  --green: #3b6d11;
+  --green-bg: #eaf3de;
+  --warn: #854f0b;
+  --warn-bg: #faeeda;
+  --r: 10px;
+  --font: 'Helvetica Neue','Hiragino Kaku Gothic ProN','Meiryo',sans-serif;
+}
+
+body { font-family: var(--font); background: var(--bg-2); color: var(--text); font-size: 15px; line-height: 1.7; }
+
+/* Layout */
+.wrapper { display: flex; min-height: 100vh; }
+
+/* Sidebar */
+.sidebar {
+  width: 260px; flex-shrink: 0; background: var(--bg);
+  border-right: 0.5px solid var(--border);
+  position: sticky; top: 0; height: 100vh; overflow-y: auto;
+  padding: 1.5rem 0;
+}
+.sidebar-logo { padding: 0 1.5rem 1.5rem; border-bottom: 0.5px solid var(--border); margin-bottom: 1rem; }
+.sidebar-logo .logo-text { font-size: 18px; font-weight: 800; letter-spacing: -0.5px; }
+.sidebar-logo .logo-sub { font-size: 11px; color: var(--text-3); margin-top: 2px; }
+.sidebar-section { padding: 0 1rem; margin-bottom: 0.5rem; }
+.sidebar-section-label { font-size: 10px; font-weight: 700; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.1em; padding: 0 0.5rem; margin-bottom: 4px; }
+.sidebar-link {
+  display: block; padding: 6px 10px; font-size: 13px; color: var(--text-2);
+  text-decoration: none; border-radius: 6px; transition: all 0.15s;
+}
+.sidebar-link:hover { background: var(--bg-2); color: var(--text); }
+.sidebar-link.active { background: var(--accent); color: white; font-weight: 600; }
+.sidebar-link .num { display: inline-flex; width: 18px; height: 18px; align-items: center; justify-content: center; background: var(--bg-3); color: var(--text-3); border-radius: 4px; font-size: 10px; font-weight: 700; margin-right: 6px; flex-shrink: 0; }
+.sidebar-link.active .num { background: rgba(255,255,255,0.2); color: white; }
+
+/* Main */
+.main { flex: 1; max-width: 820px; padding: 3rem 3rem 6rem; }
+
+/* Hero */
+.hero { margin-bottom: 3rem; }
+.hero-badge { display: inline-flex; align-items: center; gap: 6px; background: var(--blue-bg); color: var(--blue); font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 20px; margin-bottom: 1rem; }
+.hero h1 { font-size: 32px; font-weight: 800; line-height: 1.25; letter-spacing: -0.5px; margin-bottom: 0.75rem; }
+.hero p { font-size: 16px; color: var(--text-2); max-width: 560px; }
+
+/* Section */
+.section { margin-bottom: 4rem; scroll-margin-top: 2rem; }
+.section-header { display: flex; align-items: center; gap: 12px; margin-bottom: 1.5rem; padding-bottom: 1rem; border-bottom: 0.5px solid var(--border); }
+.section-num { width: 36px; height: 36px; background: var(--accent); color: white; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 800; flex-shrink: 0; }
+.section-header h2 { font-size: 20px; font-weight: 700; }
+.section-header .section-tag { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 20px; background: var(--blue-bg); color: var(--blue); }
+
+/* Steps */
+.steps { display: flex; flex-direction: column; gap: 1rem; }
+.step { display: flex; gap: 1rem; align-items: flex-start; }
+.step-num { width: 28px; height: 28px; background: var(--accent); color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; flex-shrink: 0; margin-top: 1px; }
+.step-body { flex: 1; }
+.step-body strong { display: block; font-size: 14px; font-weight: 700; margin-bottom: 3px; }
+.step-body p { font-size: 13px; color: var(--text-2); line-height: 1.6; }
+
+/* Callout boxes */
+.callout { border-radius: var(--r); padding: 1rem 1.1rem; margin: 1.25rem 0; font-size: 13px; line-height: 1.7; }
+.callout.info { background: var(--blue-bg); color: #0d4a87; border-left: 3px solid var(--blue); }
+.callout.success { background: var(--green-bg); color: #2a5009; border-left: 3px solid var(--green); }
+.callout.warn { background: var(--warn-bg); color: var(--warn); border-left: 3px solid #c87a1e; }
+.callout-title { font-weight: 700; margin-bottom: 4px; display: flex; align-items: center; gap: 6px; }
+
+/* Feature cards */
+.feature-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 1.25rem 0; }
+.feature-card { background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--r); padding: 1rem 1.1rem; }
+.feature-card .icon { font-size: 20px; margin-bottom: 6px; }
+.feature-card h4 { font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+.feature-card p { font-size: 12px; color: var(--text-2); line-height: 1.6; }
+
+/* Video badge */
+.video-badge { display: inline-flex; align-items: center; gap: 6px; background: #fff0f0; color: #c0392b; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 20px; margin-bottom: 0.75rem; }
+
+/* Table */
+table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 1rem 0; }
+th { text-align: left; padding: 8px 12px; background: var(--bg-3); font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-2); }
+td { padding: 9px 12px; border-bottom: 0.5px solid var(--border); vertical-align: top; }
+tr:last-child td { border-bottom: none; }
+
+/* Tips */
+.tip { background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--r); padding: 0.9rem 1.1rem; margin: 1rem 0; font-size: 13px; }
+.tip::before { content: '💡 '; font-style: normal; }
+
+/* FAQ */
+.faq-item { border-bottom: 0.5px solid var(--border); padding: 1rem 0; }
+.faq-item:last-child { border-bottom: none; }
+.faq-q { font-weight: 700; font-size: 14px; margin-bottom: 6px; display: flex; gap: 8px; }
+.faq-q::before { content: 'Q.'; color: var(--blue); flex-shrink: 0; }
+.faq-a { font-size: 13px; color: var(--text-2); line-height: 1.7; padding-left: 22px; }
+
+/* Divider */
+.divider { height: 0.5px; background: var(--border); margin: 2.5rem 0; }
+
+/* Flow arrow */
+.flow { display: flex; flex-direction: column; gap: 0; }
+.flow-item { background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--r); padding: 0.85rem 1.1rem; font-size: 13px; }
+.flow-item strong { font-size: 12px; color: var(--blue); display: block; margin-bottom: 2px; }
+.flow-arrow { text-align: center; color: var(--text-3); font-size: 18px; line-height: 1.2; }
+
+@media (max-width: 900px) {
+  .sidebar { display: none; }
+  .main { padding: 2rem 1.5rem 4rem; }
+  .feature-grid { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<div class="wrapper">
+
+  <!-- Sidebar -->
+  <nav class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-text">Willgram</div>
+      <div class="logo-sub">使い方ガイド</div>
+    </div>
+    <div class="sidebar-section">
+      <div class="sidebar-section-label">はじめに</div>
+      <a href="#intro" class="sidebar-link"><span class="num">—</span>Willgramとは</a>
+      <a href="#start" class="sidebar-link"><span class="num">0</span>最初にやること</a>
+    </div>
+    <div class="sidebar-section" style="margin-top:0.5rem;">
+      <div class="sidebar-section-label">各タブの使い方</div>
+      <a href="#profile" class="sidebar-link"><span class="num">1</span>初期設定</a>
+      <a href="#caption" class="sidebar-link"><span class="num">2</span>キャプション</a>
+      <a href="#copywriting" class="sidebar-link"><span class="num">3</span>画像内テキスト</a>
+      <a href="#marketing" class="sidebar-link"><span class="num">4</span>マーケ相談</a>
+      <a href="#reel" class="sidebar-link"><span class="num">5</span>リール台本</a>
+      <a href="#analysis" class="sidebar-link"><span class="num">6</span>競合分析</a>
+      <a href="#schedule" class="sidebar-link"><span class="num">7</span>管理・予約投稿</a>
+    </div>
+    <div class="sidebar-section" style="margin-top:0.5rem;">
+      <div class="sidebar-section-label">その他</div>
+      <a href="#faq" class="sidebar-link"><span class="num">—</span>よくある質問</a>
+    </div>
+  </nav>
+
+  <!-- Main -->
+  <main class="main">
+
+    <!-- Hero -->
+    <div class="hero" id="intro">
+      <div class="hero-badge">📖 使い方ガイド</div>
+      <h1>Willgramを使って<br>Instagram運用を自動化しよう</h1>
+      <p>キャプション生成・予約投稿・リール台本・競合分析まで、Instagram運用に必要なことをAIがサポートします。</p>
+    </div>
+
+    <!-- Willgramでできること -->
+    <div class="section">
+      <div class="feature-grid">
+        <div class="feature-card">
+          <div class="icon">✍️</div>
+          <h4>AIキャプション生成</h4>
+          <p>テーマを伝えるだけで、ハッシュタグ付きのキャプションを自動生成します。</p>
+        </div>
+        <div class="feature-card">
+          <div class="icon">📅</div>
+          <h4>予約投稿</h4>
+          <p>投稿日時を設定しておくだけで、指定した時間にInstagramへ自動投稿します。</p>
+        </div>
+        <div class="feature-card">
+          <div class="icon">🎬</div>
+          <h4>リール台本生成</h4>
+          <p>テーマを入力するとCapCut対応の台本・編集指示書を自動で出力します。</p>
+        </div>
+        <div class="feature-card">
+          <div class="icon">📊</div>
+          <h4>競合分析</h4>
+          <p>ハッシュタグから競合の投稿を分析し、バズるコンテンツ戦略を提案します。</p>
+        </div>
+      </div>
+
+      <div class="callout info">
+        <div class="callout-title">💡 AIの精度は「初期設定」で大きく変わります</div>
+        最初に「初期設定」タブでアカウントのペルソナ・コンセプトを設定するだけで、すべてのAIがそれを踏まえた内容を生成するようになります。必ず最初に設定してください。
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- 最初にやること -->
+    <div class="section" id="start">
+      <div class="section-header">
+        <div class="section-num">0</div>
+        <h2>最初にやること</h2>
+        <span class="section-tag">必須</span>
+      </div>
+
+      <div class="video-badge">▶ 動画で見る（登録〜連携編）</div>
+
+      <div class="steps">
+        <div class="step">
+          <div class="step-num">1</div>
+          <div class="step-body">
+            <strong>アカウント登録</strong>
+            <p><a href="https://willgram2.com" style="color:var(--blue);">willgram2.com</a> にアクセスし、メールアドレスとパスワードで登録します。</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">2</div>
+          <div class="step-body">
+            <strong>Instagramと連携する</strong>
+            <p>右上のメールアドレス →「Instagramと連携する」をクリック。Instagramのビジネスアカウントまたはクリエイターアカウントでログインしてください。</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">3</div>
+          <div class="step-body">
+            <strong>初期設定タブを開く</strong>
+            <p>画面上部の「初期設定」タブを開き、AIとの対話でアカウントの軸を設定します。これをやるとすべてのAIの精度が大幅に上がります。</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="callout warn">
+        <div class="callout-title">⚠️ Instagramアカウントについて</div>
+        「個人アカウント」では連携できません。「プロアカウント（ビジネスまたはクリエイター）」に切り替えてから連携してください。設定方法はInstagramアプリの「設定 → アカウント → プロアカウントに切り替える」から行えます。
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- 初期設定 -->
+    <div class="section" id="profile">
+      <div class="section-header">
+        <div class="section-num">1</div>
+        <h2>初期設定タブ</h2>
+        <span class="section-tag">最重要</span>
+      </div>
+
+      <div class="video-badge">▶ 動画で見る（初期設定編）</div>
+
+      <p style="margin-bottom:1.2rem;color:var(--text-2);">AIと対話しながら、あなたのアカウントに合ったペルソナ・コンセプト・収益導線を一緒に設計するタブです。ここで設定した内容は<strong style="color:var(--text);">全タブのAIに自動反映</strong>されます。</p>
+
+      <div class="flow">
+        <div class="flow-item"><strong>STEP 1</strong>発信したいテーマ・理由をAIに話す</div>
+        <div class="flow-arrow">↓</div>
+        <div class="flow-item"><strong>STEP 2</strong>AIが市場を分析し、勝てる方向性を提案</div>
+        <div class="flow-arrow">↓</div>
+        <div class="flow-item"><strong>STEP 3</strong>ペルソナ（ターゲット像）を3案から選ぶ</div>
+        <div class="flow-arrow">↓</div>
+        <div class="flow-item"><strong>STEP 4</strong>コンセプト・ポジショニングを決める</div>
+        <div class="flow-arrow">↓</div>
+        <div class="flow-item"><strong>STEP 5</strong>コンテンツ柱・収益導線を設計</div>
+        <div class="flow-arrow">↓</div>
+        <div class="flow-item"><strong>完了</strong>「この設定を全タブに反映する」ボタンを押して完了</div>
+      </div>
+
+      <div class="tip">一度設定した内容は「↺ 最初から」ボタンで何度でもやり直せます。</div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- キャプション -->
+    <div class="section" id="caption">
+      <div class="section-header">
+        <div class="section-num">2</div>
+        <h2>キャプションタブ</h2>
+      </div>
+
+      <div class="video-badge">▶ 動画で見る（キャプション〜投稿編）</div>
+
+      <p style="margin-bottom:1.2rem;color:var(--text-2);">投稿用のキャプションとハッシュタグをAIが自動生成し、そのままInstagramに投稿できます。</p>
+
+      <div class="steps">
+        <div class="step">
+          <div class="step-num">1</div>
+          <div class="step-body">
+            <strong>画像をアップロード（任意）</strong>
+            <p>左上のエリアに投稿画像をドラッグ＆ドロップ、またはクリックして選択します。複数枚選ぶとカルーセル投稿になります（最大10枚）。</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">2</div>
+          <div class="step-body">
+            <strong>テーマをAIに伝える</strong>
+            <p>チャット欄に「今日の投稿のテーマ」を入力して送信します。AIが質問してくることもあるので、自由に答えてください。</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">3</div>
+          <div class="step-body">
+            <strong>「プレビューに反映」をクリック</strong>
+            <p>右側にInstagram風のプレビューとキャプション編集エリアが表示されます。内容を確認・編集してください。</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">4</div>
+          <div class="step-body">
+            <strong>投稿または予約</strong>
+            <p>「📤 Instagramに投稿する」で即時投稿、「📅 予約投稿へ」で管理タブに保存して後日投稿できます。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- 画像内テキスト -->
+    <div class="section" id="copywriting">
+      <div class="section-header">
+        <div class="section-num">3</div>
+        <h2>画像内テキストタブ</h2>
+      </div>
+
+      <p style="margin-bottom:1.2rem;color:var(--text-2);">カルーセル投稿の各スライドに入れるテキストをAIが設計します。Canvaなどのデザインツールにそのまま貼り付けて使えます。</p>
+
+      <div class="steps">
+        <div class="step">
+          <div class="step-num">1</div>
+          <div class="step-body">
+            <strong>投稿テーマを入力して送信</strong>
+            <p>「このテーマでカルーセルを作りたい」と伝えるだけでOKです。</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">2</div>
+          <div class="step-body">
+            <strong>スライドテキストが自動生成される</strong>
+            <p>1枚目（フック）〜最終枚（CTA）まで、スライドごとのテキストが出力されます。</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">3</div>
+          <div class="step-body">
+            <strong>「コピー」してCanvaに貼り付ける</strong>
+            <p>各カードの「コピー」ボタンでテキストをコピーし、Canvaのデザインに貼り付けて使います。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- マーケ相談 -->
+    <div class="section" id="marketing">
+      <div class="section-header">
+        <div class="section-num">4</div>
+        <h2>マーケ相談タブ</h2>
+      </div>
+
+      <p style="margin-bottom:1.2rem;color:var(--text-2);">Instagram運用に関することを何でも相談できるAIコンサルタントです。抽象的な悩みを具体的な行動に落とし込んでくれます。</p>
+
+      <table>
+        <tr><th>相談例</th></tr>
+        <tr><td>「フォロワーが全然増えない。原因と対策を教えて」</td></tr>
+        <tr><td>「投稿のベストな時間帯は？」</td></tr>
+        <tr><td>「リールとフィード、どちらを優先すればいい？」</td></tr>
+        <tr><td>「競合アカウントに勝つための差別化戦略を考えて」</td></tr>
+      </table>
+
+      <div class="tip">「＋ 新規」ボタンで会話をリセットして新しい相談を始められます。過去の会話はサイドバーに残ります。</div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- リール台本 -->
+    <div class="section" id="reel">
+      <div class="section-header">
+        <div class="section-num">5</div>
+        <h2>リール台本タブ</h2>
+      </div>
+
+      <p style="margin-bottom:1.2rem;color:var(--text-2);">バズるリール動画の台本と、CapCutで実装できる編集指示書を自動生成します。</p>
+
+      <div class="steps">
+        <div class="step">
+          <div class="step-num">1</div>
+          <div class="step-body">
+            <strong>動画のテーマを入力</strong>
+            <p>例：「AIを使った副業の始め方」「1ヶ月でフォロワー1000人増やした方法」など。</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">2</div>
+          <div class="step-body">
+            <strong>台本・編集指示書が自動生成される</strong>
+            <p>秒単位の構成・台詞・テロップ・CapCut操作手順まで出力されます。</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="callout info">
+        <div class="callout-title">📌 競合分析との連携</div>
+        先に「競合分析」タブでハッシュタグ検索を行ってから台本を生成すると、バズ傾向を踏まえた内容になります。
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- 競合分析 -->
+    <div class="section" id="analysis">
+      <div class="section-header">
+        <div class="section-num">6</div>
+        <h2>競合分析タブ</h2>
+      </div>
+
+      <p style="margin-bottom:1.2rem;color:var(--text-2);">ハッシュタグから競合の投稿データを取得し、AIがバズパターンや戦略を分析します。</p>
+
+      <div class="steps">
+        <div class="step">
+          <div class="step-num">1</div>
+          <div class="step-body">
+            <strong>右側の検索欄でハッシュタグを検索</strong>
+            <p>調べたいハッシュタグ（例：#副業）を入力して「検索」をクリックします。</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">2</div>
+          <div class="step-body">
+            <strong>投稿データが一覧表示される</strong>
+            <p>いいね数・コメント数・再生数でソートして上位投稿を確認できます。</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">3</div>
+          <div class="step-body">
+            <strong>左のチャットでAIに分析を依頼</strong>
+            <p>「このデータを分析してバズパターンを教えて」など、自由に質問します。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- 管理・予約投稿 -->
+    <div class="section" id="schedule">
+      <div class="section-header">
+        <div class="section-num">7</div>
+        <h2>管理タブ（予約投稿）</h2>
+      </div>
+
+      <div class="video-badge">▶ 動画で見る（予約投稿編）</div>
+
+      <p style="margin-bottom:1.2rem;color:var(--text-2);">作成した投稿を管理・編集し、予約日時を設定して自動投稿できます。</p>
+
+      <div class="steps">
+        <div class="step">
+          <div class="step-num">1</div>
+          <div class="step-body">
+            <strong>「＋ 新規作成」で投稿を作成</strong>
+            <p>タイトル・キャプション・ハッシュタグ・投稿画像・予約日時を入力して保存します。</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">2</div>
+          <div class="step-body">
+            <strong>予約日時を設定すると自動投稿</strong>
+            <p>設定した日時になると、自動でInstagramに投稿されます。当日の投稿忘れがなくなります。</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">3</div>
+          <div class="step-body">
+            <strong>「📤 投稿する」で即時投稿も可能</strong>
+            <p>予約せず今すぐ投稿したい場合は、投稿カードの「📤 投稿する」をクリックします。</p>
+          </div>
+        </div>
+      </div>
+
+      <table style="margin-top:1rem;">
+        <tr><th>ステータス</th><th>説明</th></tr>
+        <tr><td>下書き</td><td>予約日時なし・未投稿</td></tr>
+        <tr><td>予約済み</td><td>予約日時あり・投稿待ち</td></tr>
+        <tr><td>投稿済み</td><td>Instagramへの投稿が完了</td></tr>
+      </table>
+
+      <div class="callout warn">
+        <div class="callout-title">⚠️ 自動投稿に必要な条件</div>
+        ① Instagramと連携済みであること<br>
+        ② 投稿に画像が設定されていること（画像なしはスキップされます）
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- FAQ -->
+    <div class="section" id="faq">
+      <div class="section-header">
+        <div class="section-num" style="background:var(--bg-3);color:var(--text-2);">?</div>
+        <h2>よくある質問</h2>
+      </div>
+
+      <div class="faq-item">
+        <div class="faq-q">Instagram連携できない</div>
+        <div class="faq-a">個人アカウントは連携できません。Instagramアプリの「設定 → アカウント → プロアカウントに切り替える」からビジネスまたはクリエイターアカウントに変更してから再度お試しください。</div>
+      </div>
+      <div class="faq-item">
+        <div class="faq-q">投稿に失敗する</div>
+        <div class="faq-a">画像のファイル形式（JPEG・PNG）とサイズ（8MB以内）を確認してください。HEIC形式の場合は自動変換されますが、まれに失敗することがあります。その場合はJPEGに変換してから再度試してください。</div>
+      </div>
+      <div class="faq-item">
+        <div class="faq-q">予約投稿が自動投稿されない</div>
+        <div class="faq-a">以下を確認してください。① Instagramと連携されているか ② 投稿に画像が設定されているか ③ 予約日時が正しく設定されているか</div>
+      </div>
+      <div class="faq-item">
+        <div class="faq-q">別の端末でもログインして使える？</div>
+        <div class="faq-a">はい。メールアドレスとパスワードでどの端末からでもログインして使えます。Instagram連携も引き継がれます。</div>
+      </div>
+      <div class="faq-item">
+        <div class="faq-q">AIの回答が自分のアカウントに合っていない気がする</div>
+        <div class="faq-a">「初期設定」タブでアカウントのペルソナ・コンセプトを設定してください。設定後は全AIがその内容を踏まえた回答を生成するようになります。</div>
+      </div>
+      <div class="faq-item">
+        <div class="faq-q">初期設定はいつでも変更できる？</div>
+        <div class="faq-a">はい。「初期設定」タブの「↺ 最初から」ボタンを押せば何度でもやり直せます。変更後は次回のAI生成から反映されます。</div>
+      </div>
+    </div>
+
+    <div style="text-align:center;padding:2rem 0;font-size:12px;color:var(--text-3);">
+      © 2026 株式会社victor. Willgram
+    </div>
+
+  </main>
+</div>
+
+<script>
+// サイドバーのアクティブリンクをスクロールに追従させる
+const sections = document.querySelectorAll('.section[id], .hero[id]');
+const links = document.querySelectorAll('.sidebar-link');
+
+const observer = new IntersectionObserver(entries => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) {
+      links.forEach(l => l.classList.remove('active'));
+      const active = document.querySelector(`.sidebar-link[href="#${entry.target.id}"]`);
+      if (active) active.classList.add('active');
+    }
+  });
+}, { rootMargin: '-20% 0px -70% 0px' });
+
+sections.forEach(s => observer.observe(s));
+</script>
+
+</body>
+</html>

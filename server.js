@@ -269,6 +269,33 @@ app.post('/api/claude', requireAuth, async (req, res) => {
 });
 
 // ════════════════════════════════════════
+// プロフィール API（初期カスタマイズ）
+// ════════════════════════════════════════
+
+// プロフィール取得
+app.get('/api/profile', requireAuth, (req, res) => {
+  const profile = db.prepare('SELECT * FROM user_profiles WHERE user_id = ?').get(req.user.id);
+  res.json(profile || {});
+});
+
+// プロフィール保存（upsert）
+app.put('/api/profile', requireAuth, (req, res) => {
+  const { genre, goal, target_demo, target_pain, target_desire, concept, tone, forbidden, themes, differentiation } = req.body;
+  db.prepare(`
+    INSERT INTO user_profiles (user_id, genre, goal, target_demo, target_pain, target_desire, concept, tone, forbidden, themes, differentiation)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(user_id) DO UPDATE SET
+      genre=excluded.genre, goal=excluded.goal, target_demo=excluded.target_demo,
+      target_pain=excluded.target_pain, target_desire=excluded.target_desire,
+      concept=excluded.concept, tone=excluded.tone, forbidden=excluded.forbidden,
+      themes=excluded.themes, differentiation=excluded.differentiation,
+      updated_at=datetime('now')
+  `).run(req.user.id, genre||'', goal||'', target_demo||'', target_pain||'', target_desire||'', concept||'', tone||'', forbidden||'', themes||'', differentiation||'');
+  console.log(`✅ [PROFILE] user=${req.user.email} プロフィール保存`);
+  res.json({ ok: true });
+});
+
+// ════════════════════════════════════════
 // キャプション保存 API
 // ════════════════════════════════════════
 

@@ -317,6 +317,28 @@ body { font-family: var(--font); background: var(--bg-3); color: var(--text); fo
 .empty-state p { font-size:13px; }
 .empty-state small { font-size:11px; }
 
+/* 初期設定タブ */
+.profile-form { display: flex; flex-direction: column; gap: 1.2rem; }
+.profile-section { background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--r-lg); overflow: hidden; }
+.profile-section-header { padding: 10px 14px; border-bottom: 0.5px solid var(--border); display: flex; align-items: center; gap: 8px; background: var(--bg-2); }
+.profile-section-header span.section-icon { font-size: 14px; }
+.profile-section-header span.section-title { font-size: 12px; font-weight: 600; color: var(--text); }
+.profile-section-body { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.profile-field { display: flex; flex-direction: column; gap: 4px; }
+.profile-field label { font-size: 11px; font-weight: 600; color: var(--text-2); display: flex; align-items: center; gap: 4px; }
+.profile-field label .hint { font-size: 10px; font-weight: 400; color: var(--text-3); }
+.profile-field input, .profile-field textarea { width: 100%; padding: 7px 9px; font-size: 12px; background: var(--bg-2); border: 0.5px solid var(--border-2); border-radius: var(--r-md); color: var(--text); font-family: var(--font); outline: none; transition: border-color 0.15s; line-height: 1.5; }
+.profile-field input:focus, .profile-field textarea:focus { border-color: var(--info); background: var(--bg); }
+.profile-field textarea { resize: vertical; min-height: 54px; }
+.profile-save-row { display: flex; align-items: center; gap: 10px; padding: 0 0 0.5rem; }
+.profile-save-btn { padding: 10px 24px; font-size: 13px; font-weight: 600; background: var(--text); color: var(--bg); border: none; border-radius: var(--r-md); cursor: pointer; font-family: var(--font); transition: opacity 0.15s; }
+.profile-save-btn:hover { opacity: 0.82; }
+.profile-save-btn:disabled { opacity: 0.33; cursor: not-allowed; }
+.profile-status { font-size: 12px; color: var(--success); font-weight: 500; display: none; }
+.profile-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 600; padding: 2px 7px; border-radius: 10px; background: var(--success-bg); color: var(--success); }
+.profile-incomplete-banner { background: var(--warn-bg); color: var(--warn); padding: 9px 14px; border-radius: var(--r-md); font-size: 12px; margin-bottom: 0.9rem; display: none; cursor: pointer; }
+.profile-incomplete-banner:hover { opacity: 0.85; }
+
 @media (max-width: 720px) {
   .columns { grid-template-columns: 1fr; }
   .right { border-top: 0.5px solid var(--border); }
@@ -358,6 +380,7 @@ body { font-family: var(--font); background: var(--bg-3); color: var(--text); fo
     <!-- ===== Left ===== -->
     <div class="left">
       <div class="tabs">
+        <button class="tab-btn" onclick="switchTab('profile',this)" id="tabProfile">初期設定</button>
         <button class="tab-btn active" onclick="switchTab('settings',this)">キャプション</button>
         <button class="tab-btn" onclick="switchTab('copywriting',this)">画像内テキスト</button>
         <button class="tab-btn" onclick="switchTab('chat',this)">マーケ相談</button>
@@ -366,9 +389,110 @@ body { font-family: var(--font); background: var(--bg-3); color: var(--text); fo
         <button class="tab-btn" onclick="switchTab('schedule',this)">管理</button>
       </div>
 
+      <!-- 初期設定タブ -->
+      <div id="pane-profile" class="pane">
+        <div class="scroll">
+          <div style="margin-bottom:1.2rem;">
+            <div style="font-size:14px;font-weight:700;color:var(--text);margin-bottom:4px;">アカウント初期設定</div>
+            <div style="font-size:12px;color:var(--text-2);line-height:1.6;">ここで設定した情報は、<strong>すべてのAI</strong>（キャプション・マーケ相談・リール台本・競合分析）に自動的に反映されます。</div>
+          </div>
+
+          <div class="profile-form">
+            <!-- アカウント情報 -->
+            <div class="profile-section">
+              <div class="profile-section-header">
+                <span class="section-icon">🏷️</span>
+                <span class="section-title">アカウント基本情報</span>
+              </div>
+              <div class="profile-section-body">
+                <div class="profile-field">
+                  <label>ジャンル / 業種 <span class="hint">例：副業・AI情報発信、美容サロン、飲食店など</span></label>
+                  <input type="text" id="pf_genre" placeholder="例：AIを活用した副業・収益化">
+                </div>
+                <div class="profile-field">
+                  <label>アカウントの目的 <span class="hint">例：フォロワー増加、集客、認知拡大</span></label>
+                  <input type="text" id="pf_goal" placeholder="例：フォロワー1万人達成・商品販売">
+                </div>
+              </div>
+            </div>
+
+            <!-- ターゲット設計 -->
+            <div class="profile-section">
+              <div class="profile-section-header">
+                <span class="section-icon">🎯</span>
+                <span class="section-title">ターゲット設計</span>
+              </div>
+              <div class="profile-section-body">
+                <div class="profile-field">
+                  <label>ターゲット <span class="hint">年代・性別・職業など</span></label>
+                  <input type="text" id="pf_target_demo" placeholder="例：30〜40代の会社員男性">
+                </div>
+                <div class="profile-field">
+                  <label>ターゲットの悩み <span class="hint">どんな問題を抱えているか</span></label>
+                  <textarea id="pf_target_pain" rows="2" placeholder="例：毎月の給料だけでは将来が不安。副業に挑戦したいが何から始めればいいか分からない"></textarea>
+                </div>
+                <div class="profile-field">
+                  <label>ターゲットの願望 <span class="hint">どうなりたいか</span></label>
+                  <textarea id="pf_target_desire" rows="2" placeholder="例：月5万円の副収入を作り、会社依存から抜け出したい"></textarea>
+                </div>
+              </div>
+            </div>
+
+            <!-- ブランド・コンセプト -->
+            <div class="profile-section">
+              <div class="profile-section-header">
+                <span class="section-icon">✨</span>
+                <span class="section-title">ブランド・コンセプト</span>
+              </div>
+              <div class="profile-section-body">
+                <div class="profile-field">
+                  <label>ブランドコンセプト <span class="hint">このアカウントが届けたいもの・世界観</span></label>
+                  <textarea id="pf_concept" rows="2" placeholder="例：「AIを使えば、誰でも今すぐ副業を始められる」という体験を届けるアカウント"></textarea>
+                </div>
+                <div class="profile-field">
+                  <label>文体 / トーン <span class="hint">どんな言葉づかいで話すか</span></label>
+                  <input type="text" id="pf_tone" placeholder="例：親しみやすい・タメ口気味・実体験ベース・難しい言葉は使わない">
+                </div>
+                <div class="profile-field">
+                  <label>禁止ワード / NGルール <span class="hint">使いたくない表現や絶対避けたいこと</span></label>
+                  <input type="text" id="pf_forbidden" placeholder="例：過度な煽り・嘘の実績・敬語多用・★や※などの記号">
+                </div>
+              </div>
+            </div>
+
+            <!-- コンテンツ方針 -->
+            <div class="profile-section">
+              <div class="profile-section-header">
+                <span class="section-icon">📋</span>
+                <span class="section-title">コンテンツ方針</span>
+              </div>
+              <div class="profile-section-body">
+                <div class="profile-field">
+                  <label>主要投稿テーマ <span class="hint">どんな内容を投稿するか（カンマ区切り）</span></label>
+                  <input type="text" id="pf_themes" placeholder="例：AI活用術, 副業の始め方, 月収公開, おすすめツール紹介">
+                </div>
+                <div class="profile-field">
+                  <label>差別化ポイント <span class="hint">競合と何が違うか</span></label>
+                  <textarea id="pf_differentiation" rows="2" placeholder="例：実際に月10万達成した経験をもとにした、再現性ある具体的な情報だけを発信する"></textarea>
+                </div>
+              </div>
+            </div>
+
+            <!-- 保存ボタン -->
+            <div class="profile-save-row">
+              <button class="profile-save-btn" id="profileSaveBtn" onclick="saveProfile()">保存する</button>
+              <div class="profile-status" id="profileStatus">✓ 保存しました</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <!-- 設定タブ -->
       <div id="pane-settings" class="pane active">
         <div class="scroll">
+          <div id="profileBanner" class="profile-incomplete-banner" onclick="switchTab('profile',document.getElementById('tabProfile'))">
+            ⚙️ 初期設定が未完了です。タップしてアカウント情報を設定すると、AIの精度が大幅に向上します →
+          </div>
           <div class="sec-label">参考素材（任意）</div>
           <div class="upload-zone" onclick="document.getElementById('fileInput').click()">
             <input type="file" id="fileInput" multiple accept="image/*,video/*" onchange="handleFiles(this.files)" style="display:none">
@@ -693,6 +817,9 @@ body { font-family: var(--font); background: var(--bg-3); color: var(--text); fo
 let postType = 'feed';
 let mediaFiles = [];
 let heartFilled = false;
+
+// ユーザープロフィール（初期設定）
+let userProfile = null;
 
 // マーケ相談チャット：セッション管理
 // session: { id, title, apiHistory, displayMessages, firstSent }
@@ -1143,9 +1270,116 @@ function switchTab(name, el) {
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
   document.getElementById('pane-' + name).classList.add('active');
   el.classList.add('active');
-  // チャット系・分析・管理タブではプレビューを非表示にして全画面
-  document.querySelector('.columns').classList.toggle('chat-active', ['chat','copywriting','hashtag','schedule','reel'].includes(name));
+  // チャット系・分析・管理・プロフィールタブではプレビューを非表示にして全画面
+  document.querySelector('.columns').classList.toggle('chat-active', ['chat','copywriting','hashtag','schedule','reel','profile'].includes(name));
   if (name === 'schedule') loadPosts();
+}
+
+// ── プロフィール ──
+
+// プロフィールコンテキスト文字列を生成（AIプロンプト注入用）
+function getProfileContext() {
+  if (!userProfile) return '';
+  const p = userProfile;
+  const hasData = p.genre || p.concept || p.target_demo || p.goal;
+  if (!hasData) return '';
+
+  let ctx = '【このアカウントの設定情報（必ずこれを優先して使うこと）】\n';
+  if (p.genre)           ctx += `ジャンル/業種: ${p.genre}\n`;
+  if (p.goal)            ctx += `目的: ${p.goal}\n`;
+  if (p.target_demo)     ctx += `ターゲット: ${p.target_demo}\n`;
+  if (p.target_pain)     ctx += `ターゲットの悩み: ${p.target_pain}\n`;
+  if (p.target_desire)   ctx += `ターゲットの願望: ${p.target_desire}\n`;
+  if (p.concept)         ctx += `コンセプト: ${p.concept}\n`;
+  if (p.tone)            ctx += `文体/トーン: ${p.tone}\n`;
+  if (p.forbidden)       ctx += `禁止事項: ${p.forbidden}\n`;
+  if (p.themes)          ctx += `主要テーマ: ${p.themes}\n`;
+  if (p.differentiation) ctx += `差別化ポイント: ${p.differentiation}\n`;
+  ctx += '─────────────────────────────────\n\n';
+  return ctx;
+}
+
+// プロフィールを読み込んでフォームに反映
+async function loadProfile() {
+  try {
+    const res = await fetch('/api/profile');
+    if (!res.ok) return;
+    userProfile = await res.json();
+    const p = userProfile;
+    // フォームに反映
+    if (document.getElementById('pf_genre')) {
+      document.getElementById('pf_genre').value = p.genre || '';
+      document.getElementById('pf_goal').value = p.goal || '';
+      document.getElementById('pf_target_demo').value = p.target_demo || '';
+      document.getElementById('pf_target_pain').value = p.target_pain || '';
+      document.getElementById('pf_target_desire').value = p.target_desire || '';
+      document.getElementById('pf_concept').value = p.concept || '';
+      document.getElementById('pf_tone').value = p.tone || '';
+      document.getElementById('pf_forbidden').value = p.forbidden || '';
+      document.getElementById('pf_themes').value = p.themes || '';
+      document.getElementById('pf_differentiation').value = p.differentiation || '';
+    }
+    // バナー表示制御
+    updateProfileBanner();
+    // 初期設定タブラベル更新
+    updateProfileTabLabel();
+  } catch(e) {}
+}
+
+// プロフィール保存
+async function saveProfile() {
+  const btn = document.getElementById('profileSaveBtn');
+  const status = document.getElementById('profileStatus');
+  btn.disabled = true;
+  btn.textContent = '保存中...';
+  status.style.display = 'none';
+
+  const body = {
+    genre:           document.getElementById('pf_genre').value.trim(),
+    goal:            document.getElementById('pf_goal').value.trim(),
+    target_demo:     document.getElementById('pf_target_demo').value.trim(),
+    target_pain:     document.getElementById('pf_target_pain').value.trim(),
+    target_desire:   document.getElementById('pf_target_desire').value.trim(),
+    concept:         document.getElementById('pf_concept').value.trim(),
+    tone:            document.getElementById('pf_tone').value.trim(),
+    forbidden:       document.getElementById('pf_forbidden').value.trim(),
+    themes:          document.getElementById('pf_themes').value.trim(),
+    differentiation: document.getElementById('pf_differentiation').value.trim(),
+  };
+
+  try {
+    const res = await fetch('/api/profile', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    if (!res.ok) throw new Error('保存失敗');
+    userProfile = body;
+    status.style.display = 'block';
+    updateProfileBanner();
+    updateProfileTabLabel();
+    setTimeout(() => status.style.display = 'none', 3000);
+    showToast('初期設定を保存しました ✓');
+  } catch(e) {
+    showToast('保存に失敗しました。もう一度お試しください。');
+  }
+  btn.disabled = false;
+  btn.textContent = '保存する';
+}
+
+function updateProfileBanner() {
+  const banner = document.getElementById('profileBanner');
+  if (!banner) return;
+  const hasProfile = userProfile && (userProfile.genre || userProfile.concept || userProfile.target_demo);
+  banner.style.display = hasProfile ? 'none' : 'block';
+}
+
+function updateProfileTabLabel() {
+  const tab = document.getElementById('tabProfile');
+  if (!tab) return;
+  const hasProfile = userProfile && (userProfile.genre || userProfile.concept || userProfile.target_demo);
+  tab.textContent = hasProfile ? '初期設定 ✓' : '初期設定';
+  tab.style.color = hasProfile ? 'var(--success)' : '';
 }
 
 function setType(type, el) {
@@ -1186,7 +1420,8 @@ async function sendSettingsChat() {
 
   // 初回メッセージのみシステムプロンプトを埋め込む
   if (!settingsSystemSent) {
-    settingsChatHistory.push({ role: 'user', content: SETTINGS_SYSTEM + '\n\n' + text });
+    const profileCtx = getProfileContext();
+    settingsChatHistory.push({ role: 'user', content: profileCtx + SETTINGS_SYSTEM + '\n\n' + text });
     settingsSystemSent = true;
   } else {
     settingsChatHistory.push({ role: 'user', content: text });
@@ -1470,7 +1705,8 @@ async function sendCanvaChat() {
 
   if (!canvaSystemSent) {
     // 初回：{{テーマ}} をユーザーのメッセージで置換してプロンプト送信
-    canvaChatHistory.push({ role: 'user', content: CANVA_SYSTEM.replace('{{テーマ}}', text) });
+    const profileCtx = getProfileContext();
+    canvaChatHistory.push({ role: 'user', content: profileCtx + CANVA_SYSTEM.replace('{{テーマ}}', text) });
     canvaSystemSent = true;
   } else {
     canvaChatHistory.push({ role: 'user', content: text });
@@ -1698,7 +1934,8 @@ async function generateCaption() {
     messages = [...settingsChatHistory, { role: 'user', content: genRequest }];
   } else if (settingsTheme) {
     // 設定チャット未使用だがテーマが設定されている場合（マーケ相談で反映）
-    const prompt = MARKETER_PROMPT.replace('{{テーマ}}', settingsTheme);
+    const profileCtx = getProfileContext();
+    const prompt = profileCtx + MARKETER_PROMPT.replace('{{テーマ}}', settingsTheme);
     messages = [{ role: 'user', content: prompt }];
   } else {
     showToast('先に設定タブでテーマについて教えてください');
@@ -1931,7 +2168,8 @@ async function sendChat() {
     const igInfo = igAccountInfo ? `連携Instagramアカウント: @${igAccountInfo.ig_username}` : '（Instagram未連携）';
     const analysisHistory = getCurrentAnalysisSession()?.apiHistory
       .map(m => `${m.role === 'user' ? 'ユーザー' : 'AI'}: ${m.content}`).join('\n') || '（分析データなし）';
-    const systemPrompt = MARKETING_SYSTEM
+    const profileCtx = getProfileContext();
+    const systemPrompt = profileCtx + MARKETING_SYSTEM
       .replace('{{user_query}}', text)
       .replace('{{analysis_data}}', analysisHistory)
       .replace('{{user_info}}', igInfo);
@@ -2068,7 +2306,8 @@ async function sendCopywritingChat() {
 
   // APIメッセージ（初回のみシステムプロンプト埋め込み）
   if (!session.firstSent) {
-    session.apiHistory.push({ role: 'user', content: COPYWRITING_SYSTEM + '\n\n' + text });
+    const profileCtx = getProfileContext();
+    session.apiHistory.push({ role: 'user', content: profileCtx + COPYWRITING_SYSTEM + '\n\n' + text });
     session.firstSent = true;
   } else {
     session.apiHistory.push({ role: 'user', content: text });
@@ -2333,6 +2572,9 @@ async function checkAuth() {
         </div>`;
     }
 
+    // プロフィールを読み込む（初期設定の自動反映のため）
+    await loadProfile();
+
     // URLパラメータでInstagram連携結果を通知
     const params = new URLSearchParams(location.search);
     if (params.get('ig_connected')) {
@@ -2450,7 +2692,8 @@ async function sendAnalysisChat() {
     const pastPostData = allPosts.length > 0
       ? allPosts.map(p => `・${p.title||'無題'}: ${p.caption?.slice(0,50)||''}（${p.status}）`).join('\n')
       : '（過去投稿データなし）';
-    const systemPrompt = ANALYSIS_SYSTEM
+    const profileCtx = getProfileContext();
+    const systemPrompt = profileCtx + ANALYSIS_SYSTEM
       .replace('{{user_command}}', text)
       .replace('{{competitor_posts}}', competitorPosts)
       .replace('{{past_post_data}}', pastPostData);
@@ -2549,7 +2792,8 @@ async function sendReelChat() {
       .map(m=>`${m.role==='user'?'ユーザー':'AI'}: ${m.content}`).join('\n') || '（分析データなし）';
     const strategyCtx = getCurrentSession()?.apiHistory
       .map(m=>`${m.role==='user'?'ユーザー':'AI'}: ${m.content}`).join('\n') || '（戦略データなし）';
-    const systemPrompt = REEL_SYSTEM
+    const profileCtx = getProfileContext();
+    const systemPrompt = profileCtx + REEL_SYSTEM
       .replace('{{theme}}', text)
       .replace('{{analysis_data}}', analysisCtx)
       .replace('{{strategy_data}}', strategyCtx);

@@ -65,4 +65,23 @@ db.exec(`
   )
 `);
 
+// ユーザープロフィール（初期カスタマイズ）
+db.exec(`
+  CREATE TABLE IF NOT EXISTS user_profiles (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id          INTEGER NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+    genre            TEXT NOT NULL DEFAULT '',
+    goal             TEXT NOT NULL DEFAULT '',
+    target_demo      TEXT NOT NULL DEFAULT '',
+    target_pain      TEXT NOT NULL DEFAULT '',
+    target_desire    TEXT NOT NULL DEFAULT '',
+    concept          TEXT NOT NULL DEFAULT '',
+    tone             TEXT NOT NULL DEFAULT '',
+    forbidden        TEXT NOT NULL DEFAULT '',
+    themes           TEXT NOT NULL DEFAULT '',
+    differentiation  TEXT NOT NULL DEFAULT '',
+    updated_at       TEXT NOT NULL DEFAULT (datetime('now'))
+  )
+`);
+
 module.exports = db;

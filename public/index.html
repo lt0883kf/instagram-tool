@@ -1320,37 +1320,21 @@ PROFILE_RESULT:{"persona":{"target":"","pain":"","desire":""},"concept":{"core":
 - 1〜2問ずつ進める。一度にたくさん聞かない`;
 
 // 初期設定チャットを起動（タブ初回表示時に自動呼び出し）
-async function initProfileChat() {
+function initProfileChat() {
   const msgs = document.getElementById('profileChatMsgs');
   if (!msgs) return;
   msgs.innerHTML = '';
 
-  // typing表示
-  const typing = document.createElement('div');
-  typing.className = 'msg ai'; typing.id = 'profileTyping';
-  typing.innerHTML = '<div class="msg-label">AI 戦略コンサルタント</div><div class="bubble" style="color:var(--text-3)">分析中...</div>';
-  msgs.appendChild(typing);
+  const firstMessage = `Instagramアカウント設計をはじめます。\nまずはSTEP①のヒアリングから始めましょう。\n「あなたがInstagramで発信したいことは何ですか？具体的に教えてください。」`;
 
-  try {
-    // PROFILE_SYSTEM + 「最初の質問を投げかけてください」を送信
-    const initMsg = PROFILE_SYSTEM + '\n\nまずSTEP①のヒアリングとして、最初の質問を1〜2問だけ投げかけてください。';
-    profileChatHistory = [{ role: 'user', content: initMsg }];
-    profileSystemSent = true;
+  // 履歴にシステムプロンプト＋初回AIメッセージをセット（API不要）
+  profileChatHistory = [
+    { role: 'user', content: PROFILE_SYSTEM + '\n\nまずSTEP①の最初の質問を投げかけてください。' },
+    { role: 'assistant', content: firstMessage }
+  ];
+  profileSystemSent = true;
 
-    const res = await fetch('/api/claude', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: 'gemini-2.5-flash', max_tokens: 600, messages: profileChatHistory })
-    });
-    const data = await res.json();
-    const raw = data.content[0].text;
-    profileChatHistory.push({ role: 'assistant', content: raw });
-    document.getElementById('profileTyping')?.remove();
-    appendProfileMsg('ai', raw);
-  } catch(e) {
-    document.getElementById('profileTyping')?.remove();
-    appendProfileMsg('ai', 'AIに接続できませんでした。ページを再読み込みしてください。');
-  }
+  appendProfileMsg('ai', firstMessage);
 }
 
 // プロフィールチャットをリセット
@@ -1419,7 +1403,8 @@ function appendProfileMsg(role, text) {
   const div = document.createElement('div');
   div.className = 'msg ' + role;
   const label = role === 'user' ? 'あなた' : 'AI 戦略コンサルタント';
-  div.innerHTML = `<div class="msg-label">${label}</div><div class="bubble">${text.replace(/\n/g,'<br>')}</div>`;
+  const clean = text.replace(/※/g, '').replace(/\n{3,}/g, '\n\n').trim();
+  div.innerHTML = `<div class="msg-label">${label}</div><div class="bubble">${clean.replace(/\n/g,'<br>')}</div>`;
   c.appendChild(div);
   c.scrollTop = c.scrollHeight;
 }

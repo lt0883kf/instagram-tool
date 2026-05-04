@@ -1016,48 +1016,25 @@ score = like + comment×3 + share×5 + play×0.1
 
 ---
 
-# 【出力】
+# 【出力ルール】
+コードブロック・JSON・マークダウン記号（#、**、※、★）は一切使わない。
+プレーンテキストで、以下の順番で出力すること。
 
-## ① 結論（1行）
-→ 今攻めるべきテーマ
+結論
+今攻めるべきテーマを1〜2文で書く。
 
-## ② 投稿アイデア（3〜5個）
+投稿アイデア（3〜5個）
+各アイデアを以下の形式で書く：
 
-各アイデア：
-- title（タイトル）
-- hook（フック）
-- core_message（伝えたい内容）
-- target_emotion（感情：共感・驚きなど）
-- format（"feed" or "reel"）
-- reason（なぜ伸びるか）
+タイトル: （投稿タイトル）
+フック: （冒頭1〜2文）
+伝えたい内容: （本文のポイント）
+狙う感情: （共感・驚き・など）
+投稿形式: （フィード or リール）
+伸びる理由: （なぜ伸びるか）
 
-## ③ 共通プロンプト（最重要）
-
-以下の形式で出力：
-
----
-
-### ▼ 投稿生成用プロンプト
-
-\`\`\`text
-テーマ：
-{{title}}
-
-フック：
-{{hook}}
-
-伝えたい内容：
-{{core_message}}
-
-ターゲットの感情：
-{{target_emotion}}
-
-投稿形式：
-{{format}}
-
-補足：
-競合分析と過去データを元に最適化された内容
-\`\`\``;
+戦略まとめ
+今後の投稿で意識すべきポイントを箇条書きで書く。`;
 
 // リール台本用
 const REEL_SYSTEM = `あなたはInstagramリールで数百万再生を量産しているトップ動画ディレクター兼マーケターです。
@@ -2942,7 +2919,17 @@ function buildAnalysisMsgEl(role, text) {
   const div = document.createElement('div');
   div.className = 'msg ' + role;
   const label = role === 'user' ? 'あなた' : 'AI 分析アドバイザー';
-  div.innerHTML = `<div class="msg-label">${label}</div><div class="bubble">${text.replace(/\n/g,'<br>')}</div>`;
+  const clean = role === 'ai'
+    ? text
+        .replace(/```[\s\S]*?```/g, '')
+        .replace(/\*\*(.+?)\*\*/g, '$1')
+        .replace(/\*(.+?)\*/g, '$1')
+        .replace(/^#{1,3}\s+/gm, '')
+        .replace(/※/g, '')
+        .replace(/\n{4,}/g, '\n\n\n')
+        .trim()
+    : text;
+  div.innerHTML = `<div class="msg-label">${label}</div><div class="bubble" style="white-space:pre-wrap;">${escHtml(clean)}</div>`;
   return div;
 }
 function formatHashtagDataForContext() {

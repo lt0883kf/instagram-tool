@@ -1970,6 +1970,19 @@ function escHtml(str) {
   return d.innerHTML;
 }
 
+// fetchレスポンスを安全にJSONパース（HTMLが返ってきた場合もエラーメッセージを出す）
+async function safeJson(res) {
+  const ct = res.headers.get('content-type') || '';
+  if (!ct.includes('application/json')) {
+    const status = res.status;
+    if (status === 413) throw new Error('ファイルサイズが大きすぎます（上限20MB）');
+    if (status === 401) throw new Error('セッションが切れました。再ログインしてください');
+    if (status === 502 || status === 503) throw new Error('サーバーに接続できません。しばらく待って再試行してください');
+    throw new Error(`サーバーエラー (${status})`);
+  }
+  return res.json();
+}
+
 async function sendCanvaChat() {
   const input = document.getElementById('canvaInput');
   const text = input.value.trim();
@@ -2285,7 +2298,7 @@ async function handlePost() {
     const formData = new FormData();
     imageFiles.forEach(f => formData.append('images', f));
     const uploadRes = await fetch('/api/upload', { method: 'POST', body: formData });
-    const uploadData = await uploadRes.json();
+    const uploadData = await safeJson(uploadRes);
     if (!uploadRes.ok) throw new Error(uploadData.error || 'アップロード失敗');
 
     btn.textContent = imageFiles.length > 1 ? 'カルーセル投稿中...' : '投稿中...';
@@ -2296,7 +2309,7 @@ async function handlePost() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ image_urls: uploadData.urls, caption: capEl.value.trim() })
     });
-    const data = await res.json();
+    const data = await safeJson(res);
     if (!res.ok) throw new Error(data.error || '投稿失敗');
 
     showToast(imageFiles.length > 1 ? `Instagramに${imageFiles.length}枚投稿しました ✓` : 'Instagramに投稿しました ✓');
@@ -2335,7 +2348,7 @@ async function publishPost() {
         body: JSON.stringify({ image_url: uploadedImageUrl, caption })
       });
     }
-    data = await res.json();
+    data = await safeJson(res);
     if (!res.ok) throw new Error(data.error || '投稿失敗');
 
     showToast('Instagramに投稿しました ✓');
@@ -3231,7 +3244,7 @@ async function saveToSchedule() {
       const formData = new FormData();
       imageFiles.forEach(f => formData.append('images', f));
       const uploadRes = await fetch('/api/upload', { method: 'POST', body: formData });
-      const uploadData = await uploadRes.json();
+      const uploadData = await safeJson(uploadRes);
       if (uploadRes.ok) image_url = uploadData.url || '';
     } catch {}
   }
@@ -3496,7 +3509,7 @@ async function handlePostModalImage(input) {
   formData.append('images', file);
   try {
     const res = await fetch('/api/upload', { method: 'POST', body: formData });
-    const data = await res.json();
+    const data = await safeJson(res);
     if (!res.ok) throw new Error(data.error || 'アップロード失敗');
     postModalImageUrl = data.url;
   } catch (e) {
@@ -3659,7 +3672,7 @@ async function handlePublishImage(input) {
   formData.append('images', file);
   try {
     const res = await fetch('/api/upload', { method: 'POST', body: formData });
-    const data = await res.json();
+    const data = await safeJson(res);
     if (!res.ok) throw new Error(data.error || 'アップロード失敗');
     uploadedImageUrl = data.url;
   } catch (e) {

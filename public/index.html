@@ -1349,43 +1349,36 @@ function initProfileChat() {
   appendProfileMsg('ai', firstMessage);
 }
 
-// 保存済みプロファイルをチャットに表示
+// 保存済みプロファイルをチャットに表示（サイドバークリック時）
 function showSavedProfileInChat() {
+  if (!userProfile) return;
   const msgs = document.getElementById('profileChatMsgs');
   if (!msgs) return;
 
-  // チャットにすでに内容があればそのまま末尾にスクロール
-  if (msgs.children.length > 0) {
-    msgs.scrollTop = msgs.scrollHeight;
-    return;
-  }
+  // 既存の参照カードがあれば先に除去（重複防止）
+  const existing = msgs.querySelector('[data-profile-ref]');
+  if (existing) existing.remove();
 
-  // チャットが空（ページリロード後）→ 保存済み設定をカードで再描画
-  if (!userProfile) return;
   const p = userProfile;
   const parsed = {
-    persona:        { target: p.target_demo, pain: p.target_pain, desire: p.target_desire },
-    concept:        { core: p.concept, tone: p.tone, forbidden: p.forbidden },
-    positioning:    { genre: p.genre, differentiation: p.differentiation },
+    persona:         { target: p.target_demo, pain: p.target_pain, desire: p.target_desire },
+    concept:         { core: p.concept, tone: p.tone, forbidden: p.forbidden },
+    positioning:     { genre: p.genre, differentiation: p.differentiation },
     content_pillars: p.themes ? p.themes.split(',').map(s => s.trim()).filter(Boolean) : [],
-    monetization:   { method: p.goal, goal: '' },
+    monetization:    { method: p.goal, goal: '' },
     final_direction: p.concept,
   };
 
-  // 導入メッセージ
-  const intro = document.createElement('div');
-  intro.className = 'msg ai';
-  intro.innerHTML = '<div class="msg-label">AI 戦略コンサルタント</div><div class="bubble">前回の設定内容です。変更したい場合は「↺ 最初から」を押してください。</div>';
-  msgs.appendChild(intro);
+  // チャットが空なら初期化してからカード表示
+  if (!profileSystemSent) {
+    profileChatHistory = [
+      { role: 'user', content: PROFILE_SYSTEM + '\n\nまずSTEP①の最初の質問を投げかけてください。' },
+      { role: 'assistant', content: '現在の設定内容です。変更したい場合は「↺ 最初から」を押してください。' },
+    ];
+    profileSystemSent = true;
+  }
 
-  appendProfileResultCard(parsed);
-
-  // チャット継続できるように履歴を最低限セット
-  profileChatHistory = [
-    { role: 'user', content: PROFILE_SYSTEM + '\n\nまずSTEP①の最初の質問を投げかけてください。' },
-    { role: 'assistant', content: '前回の設定内容です。変更したい場合は「↺ 最初から」を押してください。' },
-  ];
-  profileSystemSent = true;
+  appendProfileResultCard(parsed, true, true); // readOnly=true, withRef=true
 }
 
 // プロフィールチャットをリセット
@@ -1483,11 +1476,12 @@ function appendProfileMsg(role, text) {
   c.scrollTop = c.scrollHeight;
 }
 
-// 最終設定カードを表示（readOnly=true のときは反映ボタンなし・参照のみ）
-function appendProfileResultCard(parsed, readOnly = false) {
+// 最終設定カードを表示（readOnly=true: 反映ボタンなし / withRef=true: data-profile-ref付与）
+function appendProfileResultCard(parsed, readOnly = false, withRef = false) {
   const c = document.getElementById('profileChatMsgs');
   const wrap = document.createElement('div');
   wrap.className = 'msg ai';
+  if (withRef) wrap.setAttribute('data-profile-ref', '1');
 
   const label = document.createElement('div');
   label.className = 'msg-label';

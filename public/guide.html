@@ -68,6 +68,37 @@ body { font-family: var(--font); background: var(--bg-2); color: var(--text); fo
 .section-header h2 { font-size: 20px; font-weight: 700; }
 .section-header .section-tag { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 20px; background: var(--blue-bg); color: var(--blue); }
 
+/* ── Video embed ── */
+.video-block { margin-bottom: 1.75rem; }
+.video-label {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 11px; font-weight: 700; color: #c0392b;
+  background: #fff0f0; padding: 3px 10px; border-radius: 20px;
+  margin-bottom: 8px;
+}
+/* 16:9 responsive wrapper */
+.video-wrap {
+  position: relative; width: 100%; padding-top: 56.25%;
+  background: var(--bg-3); border-radius: var(--r);
+  border: 0.5px solid var(--border); overflow: hidden;
+}
+.video-wrap iframe {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  border: none;
+}
+/* 動画未設定時のプレースホルダー */
+.video-placeholder {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  color: var(--text-3); font-size: 13px;
+}
+.video-placeholder .play-icon {
+  width: 48px; height: 48px; border-radius: 50%;
+  background: var(--bg); border: 0.5px solid var(--border);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px; color: var(--text-3);
+}
+
 /* Steps */
 .steps { display: flex; flex-direction: column; gap: 1rem; }
 .step { display: flex; gap: 1rem; align-items: flex-start; }
@@ -89,9 +120,6 @@ body { font-family: var(--font); background: var(--bg-2); color: var(--text); fo
 .feature-card .icon { font-size: 20px; margin-bottom: 6px; }
 .feature-card h4 { font-size: 13px; font-weight: 700; margin-bottom: 4px; }
 .feature-card p { font-size: 12px; color: var(--text-2); line-height: 1.6; }
-
-/* Video badge */
-.video-badge { display: inline-flex; align-items: center; gap: 6px; background: #fff0f0; color: #c0392b; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 20px; margin-bottom: 0.75rem; }
 
 /* Table */
 table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 1rem 0; }
@@ -200,7 +228,7 @@ tr:last-child td { border-bottom: none; }
 
     <div class="divider"></div>
 
-    <!-- 最初にやること -->
+    <!-- ── STEP 0: 最初にやること ── -->
     <div class="section" id="start">
       <div class="section-header">
         <div class="section-num">0</div>
@@ -208,7 +236,18 @@ tr:last-child td { border-bottom: none; }
         <span class="section-tag">必須</span>
       </div>
 
-      <div class="video-badge">▶ 動画で見る（登録〜連携編）</div>
+      <!-- 動画エリア 0 -->
+      <!-- YouTube動画を挿入する場合: src を https://www.youtube.com/embed/[動画ID] に変更し、video-placeholder を削除してください -->
+      <div class="video-block">
+        <div class="video-label">▶ 動画で見る（登録〜連携編）</div>
+        <div class="video-wrap">
+          <!-- <iframe src="https://www.youtube.com/embed/VIDEO_ID_0" title="登録〜連携編" allowfullscreen></iframe> -->
+          <div class="video-placeholder">
+            <div class="play-icon">▶</div>
+            <span>動画準備中</span>
+          </div>
+        </div>
+      </div>
 
       <div class="steps">
         <div class="step">
@@ -242,7 +281,7 @@ tr:last-child td { border-bottom: none; }
 
     <div class="divider"></div>
 
-    <!-- 初期設定 -->
+    <!-- ── STEP 1: 初期設定 ── -->
     <div class="section" id="profile">
       <div class="section-header">
         <div class="section-num">1</div>
@@ -250,7 +289,17 @@ tr:last-child td { border-bottom: none; }
         <span class="section-tag">最重要</span>
       </div>
 
-      <div class="video-badge">▶ 動画で見る（初期設定編）</div>
+      <!-- 動画エリア 1 -->
+      <div class="video-block">
+        <div class="video-label">▶ 動画で見る（初期設定編）</div>
+        <div class="video-wrap">
+          <!-- <iframe src="https://www.youtube.com/embed/VIDEO_ID_1" title="初期設定編" allowfullscreen></iframe> -->
+          <div class="video-placeholder">
+            <div class="play-icon">▶</div>
+            <span>動画準備中</span>
+          </div>
+        </div>
+      </div>
 
       <p style="margin-bottom:1.2rem;color:var(--text-2);">AIと対話しながら、あなたのアカウントに合ったペルソナ・コンセプト・収益導線を一緒に設計するタブです。ここで設定した内容は<strong style="color:var(--text);">全タブのAIに自動反映</strong>されます。</p>
 
@@ -273,14 +322,24 @@ tr:last-child td { border-bottom: none; }
 
     <div class="divider"></div>
 
-    <!-- キャプション -->
+    <!-- ── STEP 2: キャプション ── -->
     <div class="section" id="caption">
       <div class="section-header">
         <div class="section-num">2</div>
         <h2>キャプションタブ</h2>
       </div>
 
-      <div class="video-badge">▶ 動画で見る（キャプション〜投稿編）</div>
+      <!-- 動画エリア 2 -->
+      <div class="video-block">
+        <div class="video-label">▶ 動画で見る（キャプション〜投稿編）</div>
+        <div class="video-wrap">
+          <!-- <iframe src="https://www.youtube.com/embed/VIDEO_ID_2" title="キャプション〜投稿編" allowfullscreen></iframe> -->
+          <div class="video-placeholder">
+            <div class="play-icon">▶</div>
+            <span>動画準備中</span>
+          </div>
+        </div>
+      </div>
 
       <p style="margin-bottom:1.2rem;color:var(--text-2);">投稿用のキャプションとハッシュタグをAIが自動生成し、そのままInstagramに投稿できます。</p>
 
@@ -318,11 +377,23 @@ tr:last-child td { border-bottom: none; }
 
     <div class="divider"></div>
 
-    <!-- 画像内テキスト -->
+    <!-- ── STEP 3: 画像内テキスト ── -->
     <div class="section" id="copywriting">
       <div class="section-header">
         <div class="section-num">3</div>
         <h2>画像内テキストタブ</h2>
+      </div>
+
+      <!-- 動画エリア 3 -->
+      <div class="video-block">
+        <div class="video-label">▶ 動画で見る（画像内テキスト編）</div>
+        <div class="video-wrap">
+          <!-- <iframe src="https://www.youtube.com/embed/VIDEO_ID_3" title="画像内テキスト編" allowfullscreen></iframe> -->
+          <div class="video-placeholder">
+            <div class="play-icon">▶</div>
+            <span>動画準備中</span>
+          </div>
+        </div>
       </div>
 
       <p style="margin-bottom:1.2rem;color:var(--text-2);">カルーセル投稿の各スライドに入れるテキストをAIが設計します。Canvaなどのデザインツールにそのまま貼り付けて使えます。</p>
@@ -354,11 +425,23 @@ tr:last-child td { border-bottom: none; }
 
     <div class="divider"></div>
 
-    <!-- マーケ相談 -->
+    <!-- ── STEP 4: マーケ相談 ── -->
     <div class="section" id="marketing">
       <div class="section-header">
         <div class="section-num">4</div>
         <h2>マーケ相談タブ</h2>
+      </div>
+
+      <!-- 動画エリア 4 -->
+      <div class="video-block">
+        <div class="video-label">▶ 動画で見る（マーケ相談編）</div>
+        <div class="video-wrap">
+          <!-- <iframe src="https://www.youtube.com/embed/VIDEO_ID_4" title="マーケ相談編" allowfullscreen></iframe> -->
+          <div class="video-placeholder">
+            <div class="play-icon">▶</div>
+            <span>動画準備中</span>
+          </div>
+        </div>
       </div>
 
       <p style="margin-bottom:1.2rem;color:var(--text-2);">Instagram運用に関することを何でも相談できるAIコンサルタントです。抽象的な悩みを具体的な行動に落とし込んでくれます。</p>
@@ -376,11 +459,23 @@ tr:last-child td { border-bottom: none; }
 
     <div class="divider"></div>
 
-    <!-- リール台本 -->
+    <!-- ── STEP 5: リール台本 ── -->
     <div class="section" id="reel">
       <div class="section-header">
         <div class="section-num">5</div>
         <h2>リール台本タブ</h2>
+      </div>
+
+      <!-- 動画エリア 5 -->
+      <div class="video-block">
+        <div class="video-label">▶ 動画で見る（リール台本編）</div>
+        <div class="video-wrap">
+          <!-- <iframe src="https://www.youtube.com/embed/VIDEO_ID_5" title="リール台本編" allowfullscreen></iframe> -->
+          <div class="video-placeholder">
+            <div class="play-icon">▶</div>
+            <span>動画準備中</span>
+          </div>
+        </div>
       </div>
 
       <p style="margin-bottom:1.2rem;color:var(--text-2);">バズるリール動画の台本と、CapCutで実装できる編集指示書を自動生成します。</p>
@@ -410,11 +505,23 @@ tr:last-child td { border-bottom: none; }
 
     <div class="divider"></div>
 
-    <!-- 競合分析 -->
+    <!-- ── STEP 6: 競合分析 ── -->
     <div class="section" id="analysis">
       <div class="section-header">
         <div class="section-num">6</div>
         <h2>競合分析タブ</h2>
+      </div>
+
+      <!-- 動画エリア 6 -->
+      <div class="video-block">
+        <div class="video-label">▶ 動画で見る（競合分析編）</div>
+        <div class="video-wrap">
+          <!-- <iframe src="https://www.youtube.com/embed/VIDEO_ID_6" title="競合分析編" allowfullscreen></iframe> -->
+          <div class="video-placeholder">
+            <div class="play-icon">▶</div>
+            <span>動画準備中</span>
+          </div>
+        </div>
       </div>
 
       <p style="margin-bottom:1.2rem;color:var(--text-2);">ハッシュタグから競合の投稿データを取得し、AIがバズパターンや戦略を分析します。</p>
@@ -446,14 +553,24 @@ tr:last-child td { border-bottom: none; }
 
     <div class="divider"></div>
 
-    <!-- 管理・予約投稿 -->
+    <!-- ── STEP 7: 管理・予約投稿 ── -->
     <div class="section" id="schedule">
       <div class="section-header">
         <div class="section-num">7</div>
         <h2>管理タブ（予約投稿）</h2>
       </div>
 
-      <div class="video-badge">▶ 動画で見る（予約投稿編）</div>
+      <!-- 動画エリア 7 -->
+      <div class="video-block">
+        <div class="video-label">▶ 動画で見る（予約投稿編）</div>
+        <div class="video-wrap">
+          <!-- <iframe src="https://www.youtube.com/embed/VIDEO_ID_7" title="予約投稿編" allowfullscreen></iframe> -->
+          <div class="video-placeholder">
+            <div class="play-icon">▶</div>
+            <span>動画準備中</span>
+          </div>
+        </div>
+      </div>
 
       <p style="margin-bottom:1.2rem;color:var(--text-2);">作成した投稿を管理・編集し、予約日時を設定して自動投稿できます。</p>
 

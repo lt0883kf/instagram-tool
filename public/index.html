@@ -1237,7 +1237,7 @@ const PROFILE_SYSTEM = `あなたはInstagramマーケティングにおける�
 - 過去の経験
 - 将来どうなりたいか
 
-※1〜2問ずつ
+（1〜2問ずつ）
 
 ---
 
@@ -1318,7 +1318,8 @@ PROFILE_RESULT:{"persona":{"target":"","pain":"","desire":""},"concept":{"core":
 
 - ユーザーが納得するまで調整する
 - 最後は「これでいきましょう！」で締める
-- 1〜2問ずつ進める。一度にたくさん聞かない`;
+- 1〜2問ずつ進める。一度にたくさん聞かない
+- ※、★、【】などの記号は絶対に使わない`;
 
 // 初期設定チャットを起動（タブ初回表示時に自動呼び出し）
 function initProfileChat() {
@@ -1378,16 +1379,17 @@ async function sendProfileChat() {
     profileChatHistory.push({ role: 'assistant', content: raw });
     document.getElementById('profileTyping')?.remove();
 
-    // 最終JSON出力の検出
-    const resultMatch = raw.match(/PROFILE_RESULT:(\{[\s\S]*\})/);
+    // 最終JSON出力の検出（コードブロック・空白・改行を吸収）
+    const stripped = raw.replace(/```(?:json)?/gi, '').replace(/```/g, '');
+    const resultMatch = stripped.match(/PROFILE_RESULT:\s*(\{[\s\S]*\})/);
     if (resultMatch) {
       try {
         const parsed = JSON.parse(resultMatch[1]);
-        const display = raw.replace(/PROFILE_RESULT:[\s\S]*/, '').trim();
+        const display = stripped.replace(/PROFILE_RESULT:\s*\{[\s\S]*\}/, '').trim();
         if (display) appendProfileMsg('ai', display);
         appendProfileResultCard(parsed);
       } catch(e) {
-        appendProfileMsg('ai', raw);
+        appendProfileMsg('ai', raw.replace(/PROFILE_RESULT:[\s\S]*/s, '').trim() || raw);
       }
     } else {
       appendProfileMsg('ai', raw);
@@ -1434,9 +1436,11 @@ function appendProfileResultCard(parsed) {
 
   function addRow(label, value) {
     if (!value) return;
+    const val = String(value).replace(/※/g, '').trim();
+    if (!val) return;
     const row = document.createElement('div');
     row.style.cssText = 'font-size:12px;line-height:1.6;';
-    row.innerHTML = `<span style="font-weight:600;color:var(--text-2);">${escHtml(label)}</span><br><span style="color:var(--text);">${escHtml(String(value))}</span>`;
+    row.innerHTML = `<span style="font-weight:600;color:var(--text-2);">${escHtml(label)}</span><br><span style="color:var(--text);">${escHtml(val)}</span>`;
     body.appendChild(row);
   }
 

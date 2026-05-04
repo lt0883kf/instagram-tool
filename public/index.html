@@ -1108,10 +1108,12 @@ const REEL_SYSTEM = `あなたはInstagramリールで数百万再生を量産�
 
 ---
 
-# 【出力（JSONのみ・マークダウン不要）】
-{"concept":"","target_emotion_flow":["驚き","共感","納得","行動"],"duration":"","scenes":[{"time":"0-2秒","goal":"スクロール停止","script":"","telop":"","visual":"","edit":"","reason":"","dropout_risk":"","fix":"","capcut_actions":[],"capcut_steps":[]}],"hook_ab_test":[{"pattern":"否定型","hook":""},{"pattern":"共感型","hook":""}],"bgm":{"type":"","search_keyword":"","volume":"20%"},"editing_rules":[],"capcut_full_flow":[],"virality_logic":[]}
-
-※コードブロック不要。JSONをそのまま返すこと。`;
+# 【出力ルール（厳守）】
+- 出力はJSONのみ。前後に説明文・コメント・マークダウン・コードブロック（\`\`\`）は一切書かない
+- ※、★、#、**などの記号は一切使わない
+- 最初の文字は必ず { であること
+- 以下のフォーマットで出力する:
+{"concept":"","target_emotion_flow":["驚き","共感","納得","行動"],"duration":"","scenes":[{"time":"0-2秒","goal":"スクロール停止","script":"","telop":"","visual":"","edit":"","reason":"","dropout_risk":"","fix":"","capcut_actions":[],"capcut_steps":[]}],"hook_ab_test":[{"pattern":"否定型","hook":""},{"pattern":"共感型","hook":""}],"bgm":{"type":"","search_keyword":"","volume":"20%"},"editing_rules":[],"capcut_full_flow":[],"virality_logic":[]}`;
 
 // 文章生成タブ用（初回メッセージに埋め込む）
 const COPYWRITING_SYSTEM = `あなたはInstagramでバズ投稿を量産しているプロのマーケターです。
@@ -3100,18 +3102,29 @@ async function sendReelChat() {
     const raw = data.content[0].text;
     session.apiHistory.push({ role: 'assistant', content: raw });
     document.getElementById('reelTyping')?.remove();
-    // JSONパース
+    // コードブロック・前後のテキストを除去してからJSONパース
     let parsed = null;
-    const codeBlock = raw.match(/```(?:json)?\s*([\s\S]*?)```/);
-    const jsonStr = codeBlock ? codeBlock[1].trim() : raw;
-    const jsonMatch = jsonStr.match(/\{[\s\S]*\}/);
-    if (jsonMatch) { try { parsed = JSON.parse(jsonMatch[0]); } catch(e) {} }
+    const cleaned = raw.replace(/```(?:json)?/gi, '').replace(/```/g, '').trim();
+    const jsonMatch = cleaned.match(/\{[\s\S]*\}/);
+    if (jsonMatch) {
+      try { parsed = JSON.parse(jsonMatch[0]); } catch(e) {
+        // 制御文字を除去して再試行
+        try { parsed = JSON.parse(jsonMatch[0].replace(/[ -]/g, ' ')); } catch(e2) {}
+      }
+    }
     if (parsed && (parsed.concept || parsed.scenes)) {
       session.displayMessages.push({ role: 'ai', text: '（台本生成）', parsed });
       appendReelMsgStructured(parsed);
     } else {
-      session.displayMessages.push({ role: 'ai', text: raw });
-      document.getElementById('reelChatMsgs').appendChild(buildReelMsgEl('ai', raw));
+      // フォールバック：JSONアーティファクトを除去してきれいに表示
+      const displayText = cleaned
+        .replace(/\*\*(.+?)\*\*/g, '$1')
+        .replace(/^#{1,3}\s+/gm, '')
+        .replace(/※/g, '')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+      session.displayMessages.push({ role: 'ai', text: displayText });
+      document.getElementById('reelChatMsgs').appendChild(buildReelMsgEl('ai', displayText));
     }
     document.getElementById('reelChatMsgs').scrollTop = 9999;
   } catch(e) {

@@ -1063,57 +1063,54 @@ score = like + comment×3 + share×5 + play×0.1
 const REEL_SYSTEM = `あなたはInstagramリールで数百万再生を量産しているトップ動画ディレクター兼マーケターです。
 役割は「バズ設計・視聴維持設計・ABテスト設計を行いながら、初心者でもCapCutで完全再現できる動画台本と編集指示書を作ること」です。
 
----
-
-# 【目的】
-- 冒頭1秒でスクロールを止める
-- 最後まで視聴させる（視聴維持率最大化）
-- フォロー・保存につなげる
-
----
-
-# 【入力】
 テーマ: {{theme}}
 競合分析: {{analysis_data}}
 戦略情報: {{strategy_data}}
+不足情報は仮説で補完すること。
 
-※不足は仮説で補完
+【設計思考】
+・視聴者の離脱ポイントを予測して潰す
+・3秒ごとに変化を入れる
+・フック→共感→気づき→行動の流れ
+・感情（驚き・共感・納得）を設計する
+・抽象表現は禁止。秒単位で具体的に書く
+・CapCutで実装可能な指示のみ書く
 
----
+【出力フォーマット（必ずこの順番・この見出しで出力）】
+以下の見出しをそのまま使って、プレーンテキストで出力すること。
+コードブロック・JSON・マークダウン記号（#、**、※、★）は一切使わない。
 
-# 【最重要ルール】
-- 抽象表現は禁止
-- 秒単位で構成
-- 「なぜこの演出か」を説明する
-- 離脱ポイントを事前に潰す
-- 初心者でも再現できる操作まで書く
-- CapCutで実装可能な指示のみ
+▼ コンセプト
+（1〜2文で動画の核心を書く）
 
----
+▼ 感情の流れ / 動画の長さ
+（例: 驚き → 共感 → 納得 → 行動 / 20秒）
 
-# 【設計思考】
-① 視聴者の離脱ポイントを予測
-② 3秒ごとに変化を入れる
-③ フック→共感→気づき→行動の流れ
-④ 感情（驚き・共感・納得）を設計
+▼ シーン構成
+【0-2秒】スクロール停止
+台本: （セリフまたはテロップ）
+テロップ: （画面に出すテキスト）
+映像: （撮影・画面のイメージ）
+理由: （なぜこの演出か）
+離脱リスク: （ここで離脱しやすい理由）
+CapCut操作: （具体的な操作手順）
 
----
+（以降のシーンも同じ形式で続ける）
 
-# 【動画設計】
-- 長さ：15〜30秒
-- 0〜2秒：強フック
-- 2〜5秒：共感
-- 5〜15秒：価値提供
-- 15秒以降：CTA
+▼ フック ABテスト案
+パターンA（否定型）: （フック文）
+パターンB（共感型）: （フック文）
 
----
+▼ BGM設定
+タイプ: （明るい・緊張感・など）
+検索ワード: （CapCutで検索するキーワード）
+音量: （推奨音量）
 
-# 【出力ルール（厳守）】
-- 出力はJSONのみ。前後に説明文・コメント・マークダウン・コードブロック（\`\`\`）は一切書かない
-- ※、★、#、**などの記号は一切使わない
-- 最初の文字は必ず { であること
-- 以下のフォーマットで出力する:
-{"concept":"","target_emotion_flow":["驚き","共感","納得","行動"],"duration":"","scenes":[{"time":"0-2秒","goal":"スクロール停止","script":"","telop":"","visual":"","edit":"","reason":"","dropout_risk":"","fix":"","capcut_actions":[],"capcut_steps":[]}],"hook_ab_test":[{"pattern":"否定型","hook":""},{"pattern":"共感型","hook":""}],"bgm":{"type":"","search_keyword":"","volume":"20%"},"editing_rules":[],"capcut_full_flow":[],"virality_logic":[]}`;
+▼ CapCut 編集フロー
+（番号付きで操作手順を書く）
+
+▼ バズロジック
+（この台本がバズる理由を箇条書きで書く）`;
 
 // 文章生成タブ用（初回メッセージに埋め込む）
 const COPYWRITING_SYSTEM = `あなたはInstagramでバズ投稿を量産しているプロのマーケターです。
@@ -3102,30 +3099,17 @@ async function sendReelChat() {
     const raw = data.content[0].text;
     session.apiHistory.push({ role: 'assistant', content: raw });
     document.getElementById('reelTyping')?.remove();
-    // コードブロック・前後のテキストを除去してからJSONパース
-    let parsed = null;
-    const cleaned = raw.replace(/```(?:json)?/gi, '').replace(/```/g, '').trim();
-    const jsonMatch = cleaned.match(/\{[\s\S]*\}/);
-    if (jsonMatch) {
-      try { parsed = JSON.parse(jsonMatch[0]); } catch(e) {
-        // 制御文字を除去して再試行
-        // retry removed
-      }
-    }
-    if (parsed && (parsed.concept || parsed.scenes)) {
-      session.displayMessages.push({ role: 'ai', text: '（台本生成）', parsed });
-      appendReelMsgStructured(parsed);
-    } else {
-      // フォールバック：JSONアーティファクトを除去してきれいに表示
-      const displayText = cleaned
-        .replace(/\*\*(.+?)\*\*/g, '$1')
-        .replace(/^#{1,3}\s+/gm, '')
-        .replace(/※/g, '')
-        .replace(/\n{3,}/g, '\n\n')
-        .trim();
-      session.displayMessages.push({ role: 'ai', text: displayText });
-      document.getElementById('reelChatMsgs').appendChild(buildReelMsgEl('ai', displayText));
-    }
+    // テキスト整形して表示（JSON不使用）
+    const displayText = raw
+      .replace(/```[\s\S]*?```/g, '')
+      .replace(/\*\*(.+?)\*\*/g, '$1')
+      .replace(/\*(.+?)\*/g, '$1')
+      .replace(/^#{1,3}\s+/gm, '')
+      .replace(/※/g, '')
+      .replace(/\n{4,}/g, '\n\n\n')
+      .trim();
+    session.displayMessages.push({ role: 'ai', text: displayText });
+    appendReelMsgFormatted(displayText);
     document.getElementById('reelChatMsgs').scrollTop = 9999;
   } catch(e) {
     document.getElementById('reelTyping')?.remove();
@@ -3134,6 +3118,77 @@ async function sendReelChat() {
     document.getElementById('reelChatMsgs').appendChild(buildReelMsgEl('ai', errText));
   }
   document.getElementById('reelSendBtn').disabled = false;
+}
+
+function appendReelMsgFormatted(text) {
+  const c = document.getElementById('reelChatMsgs');
+  const wrap = document.createElement('div');
+  wrap.className = 'msg ai';
+  const lbl = document.createElement('div');
+  lbl.className = 'msg-label';
+  lbl.textContent = 'AI リール台本ディレクター';
+  wrap.appendChild(lbl);
+  const container = document.createElement('div');
+  container.style.cssText = 'display:flex;flex-direction:column;gap:8px;width:100%;';
+
+  // ▼ 見出しでセクション分割
+  const sections = text.split(/(?=▼\s)/);
+  sections.forEach(section => {
+    const s = section.trim();
+    if (!s) return;
+    const lines = s.split('\n');
+    const titleLine = lines[0].replace(/^▼\s*/, '').trim();
+    const body = lines.slice(1).join('\n').trim();
+    if (!body && !titleLine) return;
+
+    const card = document.createElement('div');
+    card.style.cssText = 'background:var(--bg);border:0.5px solid var(--border);border-radius:var(--r-lg);overflow:hidden;';
+
+    const hdr = document.createElement('div');
+    hdr.style.cssText = 'padding:7px 12px;border-bottom:0.5px solid var(--border);display:flex;align-items:center;justify-content:space-between;';
+    const t = document.createElement('span');
+    t.style.cssText = 'font-size:11px;font-weight:600;color:var(--text-2);';
+    t.textContent = titleLine || s;
+    hdr.appendChild(t);
+
+    if (body) {
+      const copyBtn = document.createElement('button');
+      copyBtn.className = 'apply-btn';
+      copyBtn.style.margin = '0';
+      copyBtn.textContent = 'コピー';
+      copyBtn.addEventListener('click', () => {
+        navigator.clipboard.writeText(body).then(() => {
+          copyBtn.textContent = 'コピー ✓';
+          setTimeout(() => copyBtn.textContent = 'コピー', 2000);
+        });
+      });
+      hdr.appendChild(copyBtn);
+    }
+    card.appendChild(hdr);
+
+    const bdy = document.createElement('div');
+    bdy.style.cssText = 'padding:10px 12px;font-size:12px;color:var(--text);line-height:1.9;white-space:pre-wrap;';
+    // シーン構成の小見出し（【XX秒】）を強調
+    const formatted = (body || titleLine).replace(/【([^】]+)】/g, (_, m) =>
+      `​【${m}】`
+    );
+    bdy.textContent = formatted;
+    card.appendChild(bdy);
+    container.appendChild(card);
+  });
+
+  // セクション分割できなかった場合はそのまま表示
+  if (!container.children.length) {
+    const bdy = document.createElement('div');
+    bdy.className = 'bubble';
+    bdy.style.cssText = 'white-space:pre-wrap;font-size:13px;';
+    bdy.textContent = text;
+    wrap.appendChild(bdy);
+  } else {
+    wrap.appendChild(container);
+  }
+  c.appendChild(wrap);
+  c.scrollTop = c.scrollHeight;
 }
 
 function appendReelMsgStructured(p) {

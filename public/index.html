@@ -1394,6 +1394,21 @@ function resetProfileChat() {
   profileSystemSent = false;
   const msgs = document.getElementById('profileChatMsgs');
   if (msgs) msgs.innerHTML = '';
+
+  // 既存の設定がある場合は参照カードを先に表示
+  if (userProfile && (userProfile.genre || userProfile.concept || userProfile.target_demo)) {
+    const p = userProfile;
+    const parsed = {
+      persona:         { target: p.target_demo, pain: p.target_pain, desire: p.target_desire },
+      concept:         { core: p.concept, tone: p.tone, forbidden: p.forbidden },
+      positioning:     { genre: p.genre, differentiation: p.differentiation },
+      content_pillars: p.themes ? p.themes.split(',').map(s => s.trim()).filter(Boolean) : [],
+      monetization:    { method: p.goal, goal: '' },
+      final_direction: p.concept,
+    };
+    appendProfileResultCard(parsed, true); // readOnly=true → 反映ボタンなし
+  }
+
   initProfileChat();
 }
 
@@ -1468,8 +1483,8 @@ function appendProfileMsg(role, text) {
   c.scrollTop = c.scrollHeight;
 }
 
-// 最終設定カードを表示
-function appendProfileResultCard(parsed) {
+// 最終設定カードを表示（readOnly=true のときは反映ボタンなし・参照のみ）
+function appendProfileResultCard(parsed, readOnly = false) {
   const c = document.getElementById('profileChatMsgs');
   const wrap = document.createElement('div');
   wrap.className = 'msg ai';
@@ -1484,7 +1499,9 @@ function appendProfileResultCard(parsed) {
 
   const header = document.createElement('div');
   header.style.cssText = 'padding:10px 14px;background:var(--info-bg);border-bottom:0.5px solid var(--info);display:flex;align-items:center;gap:8px;';
-  header.innerHTML = '<span style="font-size:14px;">✅</span><span style="font-size:12px;font-weight:700;color:var(--info);">アカウント設計が完成しました</span>';
+  const headerIcon = readOnly ? '📋' : '✅';
+  const headerText = readOnly ? '前回の設定内容（参考）' : 'アカウント設計が完成しました';
+  header.innerHTML = `<span style="font-size:14px;">${headerIcon}</span><span style="font-size:12px;font-weight:700;color:var(--info);">${headerText}</span>`;
   card.appendChild(header);
 
   const body = document.createElement('div');
@@ -1520,15 +1537,17 @@ function appendProfileResultCard(parsed) {
 
   card.appendChild(body);
 
-  const footer = document.createElement('div');
-  footer.style.cssText = 'padding:10px 14px;border-top:0.5px solid var(--border);';
-  const saveBtn = document.createElement('button');
-  saveBtn.className = 'btn-primary';
-  saveBtn.style.cssText = 'background:var(--info);';
-  saveBtn.textContent = '💾 この設定を全タブに反映する';
-  saveBtn.onclick = () => saveProfileFromAI(parsed, saveBtn);
-  footer.appendChild(saveBtn);
-  card.appendChild(footer);
+  if (!readOnly) {
+    const footer = document.createElement('div');
+    footer.style.cssText = 'padding:10px 14px;border-top:0.5px solid var(--border);';
+    const saveBtn = document.createElement('button');
+    saveBtn.className = 'btn-primary';
+    saveBtn.style.cssText = 'background:var(--info);';
+    saveBtn.textContent = '💾 この設定を全タブに反映する';
+    saveBtn.onclick = () => saveProfileFromAI(parsed, saveBtn);
+    footer.appendChild(saveBtn);
+    card.appendChild(footer);
+  }
 
   wrap.appendChild(card);
   c.appendChild(wrap);

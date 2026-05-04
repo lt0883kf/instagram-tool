@@ -399,9 +399,14 @@ body { font-family: var(--font); background: var(--bg-3); color: var(--text); fo
               <button class="new-chat-btn" onclick="resetProfileChat()">↺ 最初から</button>
             </div>
             <!-- 設定済みサマリー -->
-            <div id="profileSavedSummary" style="padding:10px 8px;display:none;">
-              <div style="font-size:10px;font-weight:600;color:var(--text-3);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px;">現在の設定</div>
-              <div id="profileSummaryContent" style="font-size:11px;color:var(--text-2);line-height:1.7;"></div>
+            <div id="profileSavedSummary" style="padding:8px;display:none;">
+              <div style="font-size:10px;font-weight:600;color:var(--text-3);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px;padding:0 2px;">現在の設定</div>
+              <div id="profileSummaryContent"
+                onclick="showSavedProfileInChat()"
+                style="font-size:11px;color:var(--text-2);line-height:1.7;padding:8px 10px;border:0.5px solid var(--border);border-radius:var(--r-md);background:var(--bg);cursor:pointer;transition:background 0.15s;"
+                onmouseover="this.style.background='var(--bg-3)'"
+                onmouseout="this.style.background='var(--bg)'">
+              </div>
             </div>
             <div id="profileEmptyNote" style="padding:10px 8px;font-size:11px;color:var(--text-3);line-height:1.6;">
               AIとの対話を通じてアカウントの設定を決めます。<br><br>完了すると全タブのAIに自動反映されます。
@@ -1342,6 +1347,45 @@ function initProfileChat() {
   profileSystemSent = true;
 
   appendProfileMsg('ai', firstMessage);
+}
+
+// 保存済みプロファイルをチャットに表示
+function showSavedProfileInChat() {
+  const msgs = document.getElementById('profileChatMsgs');
+  if (!msgs) return;
+
+  // チャットにすでに内容があればそのまま末尾にスクロール
+  if (msgs.children.length > 0) {
+    msgs.scrollTop = msgs.scrollHeight;
+    return;
+  }
+
+  // チャットが空（ページリロード後）→ 保存済み設定をカードで再描画
+  if (!userProfile) return;
+  const p = userProfile;
+  const parsed = {
+    persona:        { target: p.target_demo, pain: p.target_pain, desire: p.target_desire },
+    concept:        { core: p.concept, tone: p.tone, forbidden: p.forbidden },
+    positioning:    { genre: p.genre, differentiation: p.differentiation },
+    content_pillars: p.themes ? p.themes.split(',').map(s => s.trim()).filter(Boolean) : [],
+    monetization:   { method: p.goal, goal: '' },
+    final_direction: p.concept,
+  };
+
+  // 導入メッセージ
+  const intro = document.createElement('div');
+  intro.className = 'msg ai';
+  intro.innerHTML = '<div class="msg-label">AI 戦略コンサルタント</div><div class="bubble">前回の設定内容です。変更したい場合は「↺ 最初から」を押してください。</div>';
+  msgs.appendChild(intro);
+
+  appendProfileResultCard(parsed);
+
+  // チャット継続できるように履歴を最低限セット
+  profileChatHistory = [
+    { role: 'user', content: PROFILE_SYSTEM + '\n\nまずSTEP①の最初の質問を投げかけてください。' },
+    { role: 'assistant', content: '前回の設定内容です。変更したい場合は「↺ 最初から」を押してください。' },
+  ];
+  profileSystemSent = true;
 }
 
 // プロフィールチャットをリセット

@@ -3109,7 +3109,7 @@ async function sendReelChat() {
     if (jsonMatch) {
       try { parsed = JSON.parse(jsonMatch[0]); } catch(e) {
         // 制御文字を除去して再試行
-        try { parsed = JSON.parse(jsonMatch[0].replace(/[ -]/g, ' ')); } catch(e2) {}
+        // retry removed
       }
     }
     if (parsed && (parsed.concept || parsed.scenes)) {

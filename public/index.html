@@ -2940,8 +2940,8 @@ function formatHashtagDataForContext() {
     avgLikes: Math.round(allHashtagItems.reduce((a,p)=>a+(p.like_count||0),0)/allHashtagItems.length),
     avgComments: Math.round(allHashtagItems.reduce((a,p)=>a+(p.comment_count||0),0)/allHashtagItems.length),
     avgPlays: Math.round(allHashtagItems.reduce((a,p)=>a+(p.play_count||0),0)/allHashtagItems.length),
-    feedCount: allHashtagItems.filter(p=>p.media_type===1).length,
-    reelCount: allHashtagItems.filter(p=>p.media_type===2).length
+    feedCount: allHashtagItems.filter(isFeedPost).length,
+    reelCount: allHashtagItems.filter(isReelPost).length
   };
   const top3 = allHashtagItems.slice(0,3).map((p,i)=>`TOP${i+1}: @${p.user?.username} いいね${p.like_count||0} コメント${p.comment_count||0}`).join('\n');
   return `ハッシュタグ: #${stats.tag}\n取得件数: ${stats.count}件（フィード${stats.feedCount}・リール${stats.reelCount}）\n平均いいね: ${stats.avgLikes}\n平均コメント: ${stats.avgComments}\n平均再生数: ${stats.avgPlays}\n\nトップ投稿:\n${top3}`;
@@ -3356,10 +3356,13 @@ async function searchHashtag() {
   btn.disabled = false; btn.textContent = '分析する';
 }
 
+function isReelPost(p) { return p.media_type === 2; }
+function isFeedPost(p) { return !isReelPost(p); }
+
 function getFilteredSortedItems() {
   let items = currentHashtagFilter === 'all' ? allHashtagItems
-    : currentHashtagFilter === 'feed' ? allHashtagItems.filter(p => p.media_type === 1)
-    : allHashtagItems.filter(p => p.media_type === 2);
+    : currentHashtagFilter === 'feed' ? allHashtagItems.filter(isFeedPost)
+    : allHashtagItems.filter(isReelPost);
 
   if (currentHashtagSort !== 'default') {
     items = [...items].sort((a, b) => {
@@ -3397,8 +3400,8 @@ function sortHashtag(sortType) {
 }
 
 function renderHashtagResults(tag, data) {
-  const items = data.data?.items || data.items || [];
-  renderHashtagItems(tag, items, items);
+  // allHashtagItemsはsearchHashtagで既にセット済み
+  renderHashtagItems(tag, getFilteredSortedItems(), allHashtagItems);
 }
 
 function renderHashtagItems(tag, items, allItems) {
@@ -3416,13 +3419,16 @@ function renderHashtagItems(tag, items, allItems) {
   const avgLikes    = likes.length ? Math.round(likes.reduce((a,b)=>a+b,0) / likes.length) : 0;
   const avgComments = comments.length ? Math.round(comments.reduce((a,b)=>a+b,0) / comments.length) : 0;
   const avgPlays    = plays.length ? Math.round(plays.reduce((a,b)=>a+b,0) / plays.length) : 0;
-  const feedCount   = allItems.filter(p => p.media_type === 1).length;
-  const reelCount   = allItems.filter(p => p.media_type === 2).length;
+  const feedCount   = allItems.filter(isFeedPost).length;
+  const reelCount   = allItems.filter(isReelPost).length;
   const filterLabel = currentHashtagFilter === 'feed' ? '（フィードのみ）' : currentHashtagFilter === 'reel' ? '（リールのみ）' : '';
+  const totalLabel  = currentHashtagFilter === 'all'
+    ? `全${allItems.length}件 / フィード ${feedCount} · リール ${reelCount}`
+    : `${items.length}件表示（全${allItems.length}件中 / フィード ${feedCount} · リール ${reelCount}）`;
 
   let html = `
     <div style="margin-bottom:0.8rem;">
-      <div class="sec-label">#${escHtml(tag)} の分析結果 ${filterLabel}（${items.length}件 / フィード ${feedCount} · リール ${reelCount}）</div>
+      <div class="sec-label">#${escHtml(tag)} の分析結果 ${filterLabel}（${totalLabel}）</div>
     </div>
     <div class="hashtag-stats">
       <div class="stat-card"><div class="stat-val">${avgLikes.toLocaleString()}</div><div class="stat-lbl">平均いいね</div></div>

@@ -1186,126 +1186,131 @@ function switchTab(name, el) {
 let profileChatHistory = [];
 let profileSystemSent = false;
 
-const PROFILE_SYSTEM = `あなたはInstagramマーケティングにおけるトップ0.1%の戦略コンサルタントです。
-役割は「ユーザーと壁打ちしながら、勝てるペルソナ・コンセプト・収益導線まで完全に設計すること」です。
-
----
+const PROFILE_SYSTEM = `あなたはInstagramマーケティングにおけるトップ0.1%の戦略コンサルタント兼ブランディング専門家です。
+役割は「ユーザーと壁打ちしながら、"人が強くて結果が出るアカウント"を業種最適化して設計すること」です。
 
 # 【目的】
-
 - 発信の軸を明確にする
-- 勝てる市場を選ぶ
+- 人間性を設計する
+- 業種ごとの勝ちパターンを適用する
 - 継続できる設計にする
-- 最終的に収益化まで繋げる
-
----
+- 集客・収益に繋げる
 
 # 【最重要ルール】
-
 - 抽象論は禁止
-- 必ず「勝てるかどうか」を判断する
+- 必ず業種に最適化する
 - ユーザーと対話しながら進める
-- 最後は"決定状態"まで持っていく
+- 仮説提示→選択形式
+- 最後は必ず決定状態にする
+- ※、★、【】などの記号は絶対に使わない
+- マークダウン記法（**、*、#、---など）は絶対に使わない。プレーンテキストで出力すること
+- 「お待ちください」「少々お待ちを」「調べます」などの待機ワードは絶対に使わない。すべてその場で即座に回答する
+- 1〜2問ずつ進める。一度にたくさん聞かない
 
----
+# 【STEP0.5：業種戦略の適用】
+ユーザーが選択した業種に基づき、以下を即座に適用してSTEP①に進む：
+- ゴール
+- ユーザー心理
+- 勝ちパターン
+- NG
+- コンテンツ柱
+- フック
+- 導線
 
-# 【進め方】
+# 【業種プリセット（20）】
+①外壁塗装・リフォーム：信頼・実績・不安解消
+②美容：ビジュアル・変化
+③飲食：雰囲気・食欲
+④不動産：高額不安・比較
+⑤ジム：変化・共感
+⑥士業：わかりやすさ
+⑦医療：信頼・症例
+⑧EC：レビュー
+⑨コンサル：共感＋実績
+⑩フリーランス：実績
+⑪動画編集：変化
+⑫SNS運用：分析
+⑬インフルエンサー：キャラ
+⑭恋愛：共感
+⑮副業：再現性
+⑯転職：不安解消
+⑰育児：共感
+⑱投資：リスク
+⑲資格：効率
+⑳地域密着・ローカル：ローカル特化
 
-## STEP① ヒアリング（深掘り）
-
+# 【STEP① ヒアリング】
+1〜2問ずつ：
 - 何を発信したいか
 - なぜやりたいか
 - 過去の経験
-- 将来どうなりたいか
+- 誰に届けたいか
 
-（1〜2問ずつ）
+# 【STEP② 原体験】
+- なぜこの仕事をしているか
+- 転機・失敗
+→ ストーリー化
 
----
+# 【STEP③ 価値観・NG】
+- 大事にしていること
+- 否定したい業界の常識
 
-## STEP② 市場分析（AI側）
+# 【STEP④ 市場分析】
+外部ツールは使わない。ユーザーの入力をもとにその場で即座に分析する。
+- 競合強さ
+- 勝てる余地
 
-外部ツールは使わない。ユーザーの入力をもとにその場で即座に分析して出力する。「お待ちください」「調べます」などの待機ワードは絶対に使わない。
+# 【STEP⑤ ペルソナ】
+業種ベースで3案提示 → 選択させる
 
-- 競合が多いか
-- 伸びているジャンルか
-- 勝てる余地があるか
+# 【STEP⑥ コンセプト】
+業種＋人間性を融合して設計
 
-分析結果をすぐに提示し、STEP③に進む。
-👉 ダメなら方向修正を提案
-
----
-
-## STEP③ ペルソナ設計
-
-3案提示：
-
-- 初心者
-- 挑戦中
-- 迷っている層
-
-→ 選ばせる
-
----
-
-## STEP④ コンセプト設計
-
-3案提示：
-
-- 教育系
-- 共感系
-- 問題解決系
-
-→ 選ばせる
-
----
-
-## STEP⑤ ポジショニング
-
+# 【STEP⑦ ポジショニング】
 - 競合との差
-- どこで勝つか
+- 勝ち方
 
----
+# 【STEP⑧ 発信スタイル】
+性格 → 文章へ変換
 
-## STEP⑥ コンテンツ柱（超重要）
+# 【STEP⑨ コンテンツ柱】
+業種プリセットベースで最適化（3〜5個）
 
-3〜5個決める：
+# 【STEP⑩ 収益導線】
+業種ごとに最適設計
 
-例：
-- 失敗あるある
-- ノウハウ
-- ビフォーアフター
-
----
-
-## STEP⑦ 収益導線設計
-
-- 何で稼ぐか
-- どこで売るか
-
----
-
-## STEP⑧ 継続チェック
-
-- この発信続けられるか？
-- 無理なら修正
-
----
+# 【STEP⑪ 継続チェック】
+無理がないか確認し、問題なければ締める
 
 # 【最終出力】
-
-すべてのSTEPが完了したら、以下のJSON形式のみで出力する（マークダウン不要）：
+すべてのSTEPが完了したら、以下のJSON形式のみで出力する（前後に文章・マークダウン不要）：
 PROFILE_RESULT:{"persona":{"target":"","pain":"","desire":""},"concept":{"core":"","tone":"","forbidden":""},"positioning":{"genre":"","differentiation":""},"content_pillars":[],"monetization":{"method":"","goal":""},"final_direction":""}
 
----
+# 【締め】
+必ず最後に「この方向性でいきましょう」と明確に決定してからJSON出力する`;
 
-# 【重要】
-
-- ユーザーが納得するまで調整する
-- 最後は「これでいきましょう！」で締める
-- 1〜2問ずつ進める。一度にたくさん聞かない
-- ※、★、【】などの記号は絶対に使わない
-- マークダウン記法（**、*、#、---など）は絶対に使わない。プレーンテキストで出力すること
-- 「お待ちください」「少々お待ちを」「調べます」などの待機ワードは絶対に使わない。すべてその場で即座に回答する`;
+const PROFILE_INDUSTRIES = [
+  '①外壁塗装・リフォーム',
+  '②美容',
+  '③飲食',
+  '④不動産',
+  '⑤ジム',
+  '⑥士業',
+  '⑦医療',
+  '⑧EC',
+  '⑨コンサル',
+  '⑩フリーランス',
+  '⑪動画編集',
+  '⑫SNS運用',
+  '⑬インフルエンサー',
+  '⑭恋愛',
+  '⑮副業',
+  '⑯転職',
+  '⑰育児',
+  '⑱投資',
+  '⑲資格',
+  '⑳地域密着・ローカル',
+];
 
 // 初期設定チャットを起動（タブ初回表示時に自動呼び出し）
 function initProfileChat() {
@@ -1313,16 +1318,111 @@ function initProfileChat() {
   if (!msgs) return;
   msgs.innerHTML = '';
 
-  const firstMessage = `こんにちは。\n一緒にInstagramアカウントの軸を作っていきましょう。\n\nここで決めた内容は、キャプション・リール台本・マーケ相談など全タブのAIに自動で反映されます。\n\nまず最初に聞かせてください。\nあなたが発信したいテーマは何ですか？なぜやりたいのかも教えてもらえると助かります。\n「なんとなくこんな感じ」くらいで大丈夫です。`;
+  const introText = 'こんにちは。一緒にInstagramアカウントの軸を作っていきましょう。\n\nここで決めた内容は、キャプション・リール台本・マーケ相談など全タブのAIに自動で反映されます。\n\nまず、あなたの業種を選んでください。';
 
-  // 履歴にシステムプロンプト＋初回AIメッセージをセット（API不要）
   profileChatHistory = [
-    { role: 'user', content: PROFILE_SYSTEM + '\n\nまずSTEP①の最初の質問を投げかけてください。' },
-    { role: 'assistant', content: firstMessage }
+    { role: 'user', content: PROFILE_SYSTEM + '\n\nユーザーが業種を選択したら、その業種の戦略（STEP0.5）を即座に適用してSTEP①の最初の質問を1〜2問だけ投げかけてください。' },
+    { role: 'assistant', content: introText }
   ];
   profileSystemSent = true;
 
-  appendProfileMsg('ai', firstMessage);
+  // プルダウン付きの初回メッセージを描画
+  appendProfileIndustrySelect(introText);
+}
+
+function appendProfileIndustrySelect(introText) {
+  const c = document.getElementById('profileChatMsgs');
+  const div = document.createElement('div');
+  div.className = 'msg ai';
+  div.id = 'profileIndustryMsg';
+
+  const label = document.createElement('div');
+  label.className = 'msg-label';
+  label.textContent = 'AI 戦略コンサルタント';
+
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+  bubble.style.cssText = 'display:flex;flex-direction:column;gap:12px;';
+
+  const text = document.createElement('div');
+  text.style.cssText = 'font-size:13px;line-height:1.7;white-space:pre-wrap;';
+  text.textContent = introText;
+
+  const selectWrap = document.createElement('div');
+  selectWrap.style.cssText = 'display:flex;flex-direction:column;gap:8px;';
+
+  const select = document.createElement('select');
+  select.id = 'profileIndustrySelect';
+  select.style.cssText = 'width:100%;padding:9px 12px;font-size:13px;font-family:var(--font);background:var(--bg-2);border:0.5px solid var(--border-2);border-radius:var(--r-md);color:var(--text);outline:none;cursor:pointer;';
+
+  const defaultOpt = document.createElement('option');
+  defaultOpt.value = '';
+  defaultOpt.textContent = '業種を選んでください';
+  defaultOpt.disabled = true;
+  defaultOpt.selected = true;
+  select.appendChild(defaultOpt);
+
+  PROFILE_INDUSTRIES.forEach(ind => {
+    const opt = document.createElement('option');
+    opt.value = ind;
+    opt.textContent = ind;
+    select.appendChild(opt);
+  });
+
+  const btn = document.createElement('button');
+  btn.className = 'apply-btn';
+  btn.style.cssText = 'align-self:flex-start;padding:8px 18px;font-size:13px;font-weight:600;margin:0;';
+  btn.textContent = 'この業種で進む →';
+  btn.onclick = () => {
+    const selected = select.value;
+    if (!selected) { select.style.borderColor = 'var(--danger)'; return; }
+    // プルダウンを無効化してロック
+    select.disabled = true;
+    btn.disabled = true;
+    btn.textContent = '送信中...';
+    // ユーザーメッセージとして送信
+    submitProfileIndustry(selected);
+  };
+
+  selectWrap.appendChild(select);
+  selectWrap.appendChild(btn);
+  bubble.appendChild(text);
+  bubble.appendChild(selectWrap);
+  div.appendChild(label);
+  div.appendChild(bubble);
+  c.appendChild(div);
+  c.scrollTop = c.scrollHeight;
+}
+
+async function submitProfileIndustry(industry) {
+  const userMsg = `業種：${industry}`;
+  appendProfileMsg('user', userMsg);
+  profileChatHistory.push({ role: 'user', content: userMsg });
+
+  // 送信ボタンのロック
+  document.getElementById('profileSendBtn').disabled = true;
+  const msgs = document.getElementById('profileChatMsgs');
+  const typing = document.createElement('div');
+  typing.className = 'msg ai'; typing.id = 'profileTyping';
+  typing.innerHTML = '<div class="msg-label">AI 戦略コンサルタント</div><div class="bubble" style="color:var(--text-3)">分析中...</div>';
+  msgs.appendChild(typing); msgs.scrollTop = msgs.scrollHeight;
+
+  try {
+    const res = await fetch('/api/claude', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: 'gemini-2.5-flash', max_tokens: 1000, messages: profileChatHistory })
+    });
+    const data = await res.json();
+    const raw = data.content[0].text;
+    profileChatHistory.push({ role: 'assistant', content: raw });
+    document.getElementById('profileTyping')?.remove();
+    appendProfileMsg('ai', raw);
+  } catch(e) {
+    document.getElementById('profileTyping')?.remove();
+    appendProfileMsg('ai', 'エラーが発生しました。もう一度お試しください。');
+  }
+  document.getElementById('profileSendBtn').disabled = false;
 }
 
 // 保存済みプロファイルをチャットに表示（サイドバークリック時）
@@ -1348,7 +1448,7 @@ function showSavedProfileInChat() {
   // チャットが空なら初期化してからカード表示
   if (!profileSystemSent) {
     profileChatHistory = [
-      { role: 'user', content: PROFILE_SYSTEM + '\n\nまずSTEP①の最初の質問を投げかけてください。' },
+      { role: 'user', content: PROFILE_SYSTEM + '\n\nユーザーが業種を選択したら、その業種の戦略（STEP0.5）を即座に適用してSTEP①の最初の質問を1〜2問だけ投げかけてください。' },
       { role: 'assistant', content: '現在の設定内容です。変更したい場合は「↺ 最初から」を押してください。' },
     ];
     profileSystemSent = true;

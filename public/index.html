@@ -1373,19 +1373,26 @@ function appendProfileIndustrySelect(introText) {
   btn.className = 'apply-btn';
   btn.style.cssText = 'align-self:flex-start;padding:8px 18px;font-size:13px;font-weight:600;margin:0;';
   btn.textContent = 'この業種で進む →';
+  const note = document.createElement('div');
+  note.style.cssText = 'display:none;font-size:11px;color:var(--text-3);margin-top:2px;';
+  note.textContent = '業種を変更したい場合は「↺ 最初から」を押してやり直してください。';
+
   btn.onclick = () => {
     const selected = select.value;
     if (!selected) { select.style.borderColor = 'var(--danger)'; return; }
     // プルダウンを無効化してロック
     select.disabled = true;
     btn.disabled = true;
-    btn.textContent = '戦略を設計中...';
+    btn.textContent = '✓ 業種確定済み';
+    btn.style.opacity = '0.7';
+    note.style.display = 'block';
     // ユーザーメッセージとして送信
     submitProfileIndustry(selected);
   };
 
   selectWrap.appendChild(select);
   selectWrap.appendChild(btn);
+  selectWrap.appendChild(note);
   bubble.appendChild(text);
   bubble.appendChild(selectWrap);
   div.appendChild(label);

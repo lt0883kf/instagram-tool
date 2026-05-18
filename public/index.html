@@ -826,6 +826,31 @@ body { font-family: var(--font); background: var(--bg-3); color: var(--text); fo
   </div>
 </div>
 
+<!-- ハッシュタグセット編集モーダル -->
+<div id="hashtagSetModal" class="modal-overlay" style="display:none;" onclick="if(event.target===this)closeHashtagSetModal()">
+  <div class="modal-box" style="max-width:520px;">
+    <div class="modal-header">
+      <h3 id="hashtagSetModalTitle">ハッシュタグセットを作成</h3>
+      <button class="modal-close" onclick="closeHashtagSetModal()">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-field">
+        <label>セット名</label>
+        <input type="text" id="hashtagSetNameInput" placeholder="例：カフェ系">
+      </div>
+      <div class="modal-field">
+        <label>ハッシュタグ（スペース区切り）</label>
+        <textarea id="hashtagSetTagsInput" rows="6" placeholder="#カフェ #カフェ巡り #カフェ部 #おしゃれカフェ" style="font-family:monospace;" oninput="updateHashtagSetCount()"></textarea>
+        <div id="hashtagSetCountInfo" style="font-size:11px;color:var(--text-3);margin-top:4px;">0個のタグ</div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="modal-btn secondary" onclick="closeHashtagSetModal()">キャンセル</button>
+      <button class="modal-btn primary" id="hashtagSetSaveBtn" onclick="saveHashtagSetFromModal()">保存する</button>
+    </div>
+  </div>
+</div>
+
 <script>
 // ── State ──
 let postType = 'feed';
@@ -4216,33 +4241,69 @@ async function deleteHashtagSet(id) {
   }
 }
 
-async function openHashtagSetEditor(id) {
+let editingHashtagSetId = null;
+
+function openHashtagSetEditor(id) {
   const existing = id ? hashtagSets.find(s => s.id === id) : null;
-  const name = prompt('セット名', existing?.name || '');
-  if (!name?.trim()) return;
-  const hashtags = prompt('ハッシュタグ（スペース区切り）', existing?.hashtags || '');
-  if (!hashtags?.trim()) return;
+  editingHashtagSetId = id || null;
+  document.getElementById('hashtagSetModalTitle').textContent = id ? 'ハッシュタグセットを編集' : 'ハッシュタグセットを作成';
+  document.getElementById('hashtagSetNameInput').value = existing?.name || '';
+  const tagsInput = document.getElementById('hashtagSetTagsInput');
+  tagsInput.value = existing?.hashtags || '';
+  updateHashtagSetCount();
+  document.getElementById('hashtagSetModal').style.display = 'flex';
+  setTimeout(() => document.getElementById('hashtagSetNameInput').focus(), 50);
+}
+
+function closeHashtagSetModal() {
+  document.getElementById('hashtagSetModal').style.display = 'none';
+  editingHashtagSetId = null;
+}
+
+function updateHashtagSetCount() {
+  const raw = document.getElementById('hashtagSetTagsInput').value;
+  const count = raw.split(/\s+/).filter(w => w.startsWith('#')).length;
+  document.getElementById('hashtagSetCountInfo').textContent = `${count}個のタグ`;
+}
+
+async function saveHashtagSetFromModal() {
+  const name = document.getElementById('hashtagSetNameInput').value.trim();
+  const hashtagsRaw = document.getElementById('hashtagSetTagsInput').value.trim();
+  if (!name) return showToast('セット名を入力してください');
+  if (!hashtagsRaw) return showToast('ハッシュタグを入力してください');
+
+  // 自動整形：#が抜けてる単語に#を付ける、空白で区切る
+  const hashtags = hashtagsRaw
+    .split(/[\s\n、,]+/)
+    .filter(Boolean)
+    .map(w => w.startsWith('#') ? w : '#' + w.replace(/^#+/, ''))
+    .join(' ');
+
+  const btn = document.getElementById('hashtagSetSaveBtn');
+  btn.disabled = true; btn.textContent = '保存中...';
   try {
-    if (id) {
-      await fetch(`/api/hashtag-sets/${id}`, {
+    if (editingHashtagSetId) {
+      await fetch(`/api/hashtag-sets/${editingHashtagSetId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: name.trim(), hashtags: hashtags.trim() })
+        body: JSON.stringify({ name, hashtags })
       });
     } else {
       await fetch('/api/hashtag-sets', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: name.trim(), hashtags: hashtags.trim() })
+        body: JSON.stringify({ name, hashtags })
       });
     }
     await loadHashtagSets();
     renderHashtagSetList();
     refreshHashtagSetSelect();
-    showToast(id ? '更新しました ✓' : '作成しました ✓');
+    showToast(editingHashtagSetId ? '更新しました ✓' : '作成しました ✓');
+    closeHashtagSetModal();
   } catch {
     showToast('保存に失敗しました');
   }
+  btn.disabled = false; btn.textContent = '保存する';
 }
 
 // ════════════════════════════════════════
@@ -4275,26 +4336,25 @@ function insertHashtagSet(id) {
   showToast(`「${set.name}」を挿入しました`);
 }
 
-async function saveCurrentHashtags() {
+function saveCurrentHashtags() {
   const cap = document.getElementById('postModalCaption').value;
-  // キャプションから#を抽出
-  const tags = cap.split(/\s+/).filter(w => w.startsWith('#')).join(' ');
+  // キャプションとファーストコメントの両方から # を抽出
+  const fc = document.getElementById('postModalFirstComment').value;
+  const allText = cap + ' ' + fc;
+  const tags = allText.split(/\s+/).filter(w => w.startsWith('#')).join(' ');
   if (!tags) return showToast('ハッシュタグが見つかりません');
-  const name = prompt('セット名を入力してください', `セット${hashtagSets.length + 1}`);
-  if (!name?.trim()) return;
-  try {
-    const res = await fetch('/api/hashtag-sets', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: name.trim(), hashtags: tags })
-    });
-    if (!res.ok) throw new Error();
-    await loadHashtagSets();
-    refreshHashtagSetSelect();
-    showToast('ハッシュタグセットを保存しました ✓');
-  } catch {
-    showToast('保存に失敗しました');
-  }
+  // モーダルをプリフィル状態で開く
+  editingHashtagSetId = null;
+  document.getElementById('hashtagSetModalTitle').textContent = 'ハッシュタグセットを作成';
+  document.getElementById('hashtagSetNameInput').value = `セット${hashtagSets.length + 1}`;
+  document.getElementById('hashtagSetTagsInput').value = tags;
+  updateHashtagSetCount();
+  document.getElementById('hashtagSetModal').style.display = 'flex';
+  setTimeout(() => {
+    const nameEl = document.getElementById('hashtagSetNameInput');
+    nameEl.focus();
+    nameEl.select();
+  }, 50);
 }
 
 // M. ハッシュタグをファーストコメントに分離

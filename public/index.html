@@ -3870,7 +3870,7 @@ function renderMemoList() {
         <div class="post-card-actions">
           <button class="post-action-btn" onclick="copyMemoText(${p.id})">コピー</button>
           <button class="post-action-btn danger" onclick="deletePost(${p.id})">削除</button>
-          <button class="post-action-btn publish" onclick="promoteMemo(${p.id})">📤 投稿管理に追加</button>
+          <button class="post-action-btn publish" onclick="editMemo(${p.id})">✏️ タブで編集</button>
         </div>
       </div>`;
   }).join('');
@@ -3883,16 +3883,48 @@ function copyMemoText(id) {
   navigator.clipboard.writeText(text).then(() => showToast('コピーしました ✓'));
 }
 
-async function promoteMemo(id) {
-  try {
-    const res = await fetch(`/api/posts/${id}/promote`, { method: 'PATCH' });
-    if (!res.ok) throw new Error();
-    showToast('投稿管理に追加しました ✓');
-    await loadPosts();
-    // 投稿管理サブタブに切り替え
-    switchScheduleTab('post', document.getElementById('scheduleSubPost'));
-  } catch {
-    showToast('追加に失敗しました');
+function editMemo(id) {
+  const post = allPosts.find(p => p.id === id);
+  if (!post) return;
+
+  const isCopywriting = post.source === 'copywriting';
+  const tabName = isCopywriting ? 'copywriting' : 'reel';
+
+  // 対応するタブボタンを探してタブ切り替え
+  const tabBtn = Array.from(document.querySelectorAll('.tab-btn')).find(
+    b => (b.getAttribute('onclick') || '').includes(`'${tabName}'`)
+  );
+  if (tabBtn) switchTab(tabName, tabBtn);
+
+  // 保存済みコンテンツをAIメッセージとして新規セッションに読み込む
+  const fullText = [post.caption, post.hashtags].filter(Boolean).join('\n\n');
+
+  if (isCopywriting) {
+    const sessId = 'copywrite-sess-' + Date.now();
+    copywritingSessions.unshift({
+      id: sessId,
+      title: post.title || '保存済みコンテンツ',
+      apiHistory: [{ role: 'assistant', content: fullText }],
+      displayMessages: [{ role: 'ai', text: fullText }],
+      firstSent: true
+    });
+    currentCopywritingSessionId = sessId;
+    renderCopywritingChatList();
+    renderCurrentCopywritingChat();
+    document.getElementById('copywritingInput').focus();
+  } else {
+    const sessId = 'reel-sess-' + Date.now();
+    reelSessions.unshift({
+      id: sessId,
+      title: post.title || '保存済みコンテンツ',
+      apiHistory: [{ role: 'assistant', content: fullText }],
+      displayMessages: [{ role: 'ai', text: fullText }],
+      firstSent: true
+    });
+    currentReelSessionId = sessId;
+    renderReelChatList();
+    renderCurrentReelChat();
+    document.getElementById('reelInput').focus();
   }
 }
 

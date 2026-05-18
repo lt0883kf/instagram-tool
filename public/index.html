@@ -390,10 +390,6 @@ body { font-family: var(--font); background: var(--bg-3); color: var(--text); fo
         <div id="adminMenuLink" style="display:none;border-top:0.5px solid var(--border);">
           <a href="/admin.html" style="display:block;width:100%;padding:10px 14px;font-size:12px;color:var(--text);text-decoration:none;">🔧 管理者ページ</a>
         </div>
-        <a href="/pricing.html" target="_blank" style="display:flex;justify-content:space-between;align-items:center;width:100%;padding:10px 14px;font-size:12px;color:var(--text);text-decoration:none;border-top:0.5px solid var(--border);">
-          <span>💎 料金プラン</span>
-          <span id="currentPlanBadge" style="font-size:10px;font-weight:600;color:var(--text-3);"></span>
-        </a>
         <a href="/guide.html" target="_blank" style="display:block;width:100%;padding:10px 14px;font-size:12px;color:var(--text);text-decoration:none;border-top:0.5px solid var(--border);">📖 使い方ガイド</a>
         <button onclick="logout()" style="width:100%;padding:10px 14px;font-size:12px;color:var(--danger,#a32d2d);border:none;background:none;cursor:pointer;text-align:left;font-family:var(--font);">ログアウト</button>
       </div>
@@ -3109,7 +3105,7 @@ async function checkAuth() {
 
     // ハッシュタグセットを先読み
     loadHashtagSets();
-    loadCurrentPlan();
+    // loadCurrentPlan(); // アーカイブ済み（archive/phase3/ 参照）
 
     // ヘッダーにメールを表示
     document.getElementById('headerEmail').textContent = data.email;
@@ -4040,29 +4036,10 @@ function renderMemoList() {
 }
 
 // ════════════════════════════════════════
-// P4. 現在の料金プラン表示
+// P4. 料金プラン表示 ── アーカイブ済み（archive/phase3/ 参照）
 // ════════════════════════════════════════
-let currentPlan = 'free';
-async function loadCurrentPlan() {
-  try {
-    const res = await fetch('/api/me/plan');
-    if (!res.ok) return;
-    const data = await res.json();
-    currentPlan = data.plan;
-    const badge = document.getElementById('currentPlanBadge');
-    if (badge) {
-      if (data.plan === 'pro') {
-        badge.textContent = 'PRO';
-        badge.style.background = 'linear-gradient(135deg,#f09433,#bc1888)';
-        badge.style.color = '#fff';
-        badge.style.padding = '2px 8px';
-        badge.style.borderRadius = '10px';
-      } else {
-        badge.textContent = 'FREE';
-      }
-    }
-  } catch {}
-}
+// let currentPlan = 'free';
+// async function loadCurrentPlan() { ... }
 
 // ════════════════════════════════════════
 // P5. ユーザー側 使用統計ダッシュボード

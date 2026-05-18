@@ -129,10 +129,12 @@ app.post('/auth/logout', (req, res) => {
 });
 
 // ════════════════════════════════════════
-// Google OAuth（P3）
+// 【アーカイブ済み】Google OAuth（P3）
 // ════════════════════════════════════════
+// UI からの導線は archive/phase3/ に退避済み。
+// エンドポイント自体は残してあるが、.env の GOOGLE_CLIENT_ID 未設定で 503 を返す。
+// 復活させる場合は public/login.html と archive/phase3/README.md を参照。
 // .env に GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET / GOOGLE_REDIRECT_URI が必要。
-// 未設定なら /auth/google にアクセス時にエラーを返す（UI側で無効化）
 function googleOauthEnabled() {
   return !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET && process.env.GOOGLE_REDIRECT_URI);
 }
@@ -203,8 +205,11 @@ app.get('/auth/google/callback', async (req, res) => {
 });
 
 // ════════════════════════════════════════
-// パスワードリセット（P1）
+// 【アーカイブ済み】パスワードリセット（P1）
 // ════════════════════════════════════════
+// UI からの導線は archive/phase3/ に退避済み。
+// エンドポイント自体は残してあるが、UI から呼び出せないため事実上無効。
+// 復活させる場合は public/login.html と archive/phase3/README.md を参照。
 const crypto = require('crypto');
 
 // メール送信（Resend API使用、未設定時はコンソール出力フォールバック）
@@ -541,8 +546,11 @@ app.delete('/api/posts/:id', requireAuth, (req, res) => {
 });
 
 // ════════════════════════════════════════
-// 料金プラン（P4）
+// 【アーカイブ済み】料金プラン（P4）
 // ════════════════════════════════════════
+// pricing.html は archive/phase3/ に退避済み。UI からの導線も削除。
+// users.plan カラム / API エンドポイントは管理画面のプラン管理目的で残してある。
+// 公開復活は archive/phase3/README.md を参照。
 const PLAN_LIMITS = {
   free: { monthly_posts: 10, hashtag_sets: 3, multi_account: false },
   pro:  { monthly_posts: Infinity, hashtag_sets: Infinity, multi_account: true }

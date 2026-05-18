@@ -285,7 +285,9 @@ body { font-family: var(--font); background: var(--bg-3); color: var(--text); fo
 .post-status.draft { background:var(--bg-3);color:var(--text-3); }
 .post-status.scheduled { background:var(--info-bg);color:var(--info); }
 .post-status.posted { background:var(--success-bg);color:var(--success); }
-.post-card-body { padding:10px 12px;font-size:12px;color:var(--text-2);line-height:1.5;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical; }
+.post-card-body { padding:10px 12px;font-size:12px;color:var(--text-2);line-height:1.5;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;cursor:pointer;white-space:pre-wrap; }
+.post-card-body.expanded { -webkit-line-clamp:unset;display:block; }
+.post-card-body-toggle { padding:0 12px 8px;font-size:11px;color:var(--info);cursor:pointer;user-select:none; }
 .post-card-actions { padding:8px 12px;border-top:0.5px solid var(--border);display:flex;gap:6px;justify-content:flex-end; }
 .post-action-btn { padding:4px 11px;font-size:11px;font-weight:500;border:0.5px solid var(--border-2);border-radius:var(--r-md);background:var(--bg-2);color:var(--text-2);cursor:pointer;font-family:var(--font);transition:background 0.15s; }
 .post-action-btn:hover { background:var(--bg-3); }
@@ -722,10 +724,10 @@ body { font-family: var(--font); background: var(--bg-3); color: var(--text); fo
         <img id="publishImagePreview" style="display:none;width:100%;max-height:200px;object-fit:contain;border-radius:var(--r-md);margin-top:8px;">
       </div>
       <!-- 確認チェックボックス -->
-      <label style="display:flex;align-items:flex-start;gap:8px;padding:10px 12px;background:var(--warn-bg);border-radius:var(--r-md);cursor:pointer;margin-top:4px;">
-        <input type="checkbox" id="publishConfirmCheck" onchange="document.getElementById('publishBtn').disabled=!this.checked"
+      <label id="publishConfirmLabel" style="display:flex;align-items:flex-start;gap:8px;padding:10px 12px;background:var(--warn-bg);border-radius:var(--r-md);cursor:pointer;margin-top:4px;">
+        <input type="checkbox" id="publishConfirmCheck" onchange="updatePublishBtnState()"
           style="margin-top:2px;width:15px;height:15px;flex-shrink:0;cursor:pointer;">
-        <span style="font-size:12px;color:var(--warn);line-height:1.5;">キャプション・画像の内容を確認しました。この内容でInstagramに投稿します。</span>
+        <span id="publishConfirmText" style="font-size:12px;color:var(--warn);line-height:1.5;">キャプション・画像の内容を確認しました。この内容でInstagramに投稿します。</span>
       </label>
       <div id="publishError" style="display:none;background:var(--danger-bg);color:var(--danger);padding:9px 12px;border-radius:var(--r-md);font-size:12px;margin-top:4px;"></div>
     </div>
@@ -2464,9 +2466,8 @@ async function publishPost() {
     if (publishingPostId) await loadPosts();
   } catch (e) {
     showPublishError(e.message);
-    // エラー時はチェックボックスの状態に応じてボタンを戻す
-    btn.disabled = !document.getElementById('publishConfirmCheck').checked;
     btn.textContent = '📤 今すぐ投稿';
+    updatePublishBtnState();
   }
 }
 
@@ -2965,10 +2966,20 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 // ── Toast ──
-function showToast(msg) {
+function showToast(msg, action) {
   const t = document.getElementById('toast');
-  t.textContent = msg; t.classList.add('show');
-  setTimeout(() => t.classList.remove('show'), 2500);
+  t.innerHTML = '';
+  t.appendChild(document.createTextNode(msg));
+  // action = { label, onClick } を渡すとクリッカブルなボタンが付く
+  if (action) {
+    const btn = document.createElement('span');
+    btn.textContent = action.label;
+    btn.style.cssText = 'margin-left:12px;padding:2px 8px;border-radius:4px;background:rgba(255,255,255,0.2);cursor:pointer;font-weight:600;';
+    btn.onclick = () => { action.onClick(); t.classList.remove('show'); };
+    t.appendChild(btn);
+  }
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), action ? 5000 : 2500);
 }
 
 // ── 認証 ──
@@ -2995,11 +3006,9 @@ async function checkAuth() {
       document.getElementById('headerIgStatus').textContent = '@' + acc.ig_username;
 
       // トークン有効期限チェック
-      // SQLiteのdatetime('now')はUTC → 'Z'を付けてUTCとして解釈する
       let expiryHtml = '';
-      const parseSqliteJst = s => s ? new Date(s.replace(' ', 'T') + 'Z') : null;
       if (acc.token_expires_at) {
-        const expiresAt = parseSqliteJst(acc.token_expires_at);
+        const expiresAt = parseSqliteUtc(acc.token_expires_at);
         const daysLeft = Math.floor((expiresAt - Date.now()) / 86400000);
         if (daysLeft <= 7 && daysLeft >= 0) {
           expiryHtml = `<div style="margin-top:6px;padding:6px 8px;background:#fff8e1;border-radius:6px;border:1px solid #ffe082;font-size:11px;color:#e65100;">⚠️ Instagramトークンがあと${daysLeft}日で期限切れになります。再連携してください。</div>`;
@@ -3021,7 +3030,7 @@ async function checkAuth() {
 
       // 期限切れの場合はトーストでも警告
       if (acc.token_expires_at) {
-        const daysLeft = Math.floor((parseSqliteJst(acc.token_expires_at) - Date.now()) / 86400000);
+        const daysLeft = Math.floor((parseSqliteUtc(acc.token_expires_at) - Date.now()) / 86400000);
         if (daysLeft < 0) {
           showToast('⚠️ Instagramトークンが期限切れです。再連携が必要です。');
         } else if (daysLeft <= 3) {
@@ -3562,7 +3571,16 @@ async function saveContentToSchedule(text, btn, source = 'copywriting') {
     });
     if (!res.ok) throw new Error();
     btn.textContent = '保存済み ✓';
-    showToast('コンテンツメモに保存しました ✓');
+    showToast('コンテンツメモに保存しました ✓', {
+      label: '管理タブで確認 →',
+      onClick: () => {
+        const scheduleTab = document.querySelector('.tab-btn[onclick*="schedule"]');
+        if (scheduleTab) scheduleTab.click();
+        // メモサブタブに切り替え
+        const memoBtn = document.getElementById('scheduleSubMemo');
+        if (memoBtn) switchScheduleTab('memo', memoBtn);
+      }
+    });
     setTimeout(() => { btn.textContent = original; btn.disabled = false; }, 3000);
   } catch {
     showToast('保存に失敗しました');
@@ -3738,6 +3756,12 @@ let currentFilter = 'all';
 let currentMemoFilter = 'all';
 let editingPostId = null;
 
+// ── 日時パースヘルパー ──
+// SQLite created_at / token_expires_at（UTC文字列） → JSTで表示
+const parseSqliteUtc = s => s ? new Date(s.replace(' ', 'T') + 'Z') : null;
+// scheduled_at（datetime-local入力値・JSTローカル文字列） → そのまま解釈
+const parseLocalDt = s => s ? new Date(s) : null;
+
 async function loadPosts() {
   try {
     const res = await fetch('/api/posts');
@@ -3790,7 +3814,7 @@ function renderPostList() {
 
   list.innerHTML = filtered.map(p => {
     const date = p.scheduled_at
-      ? '📅 ' + new Date(p.scheduled_at).toLocaleString('ja-JP', {month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})
+      ? '📅 ' + parseLocalDt(p.scheduled_at).toLocaleString('ja-JP', {month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})
       : '下書き';
     const statusLabel = { draft:'下書き', scheduled:'予約済み', posted:'投稿済み' }[p.status] || p.status;
     // サムネイル取得（JSON配列・単URL両対応）
@@ -3818,7 +3842,8 @@ function renderPostList() {
             <span class="post-card-date">${date}</span>
           </div>
         </div>
-        <div class="post-card-body">${escHtml(p.caption)}</div>
+        <div class="post-card-body" onclick="togglePostBody(this)">${escHtml(p.caption)}</div>
+        ${(p.caption || '').length > 80 ? `<div class="post-card-body-toggle" onclick="togglePostBody(this.previousElementSibling, this)">▼ 全文を表示</div>` : ''}
         <div class="post-card-actions">
           <button class="post-action-btn" onclick="editPost(${p.id})">編集</button>
           <button class="post-action-btn danger" onclick="deletePost(${p.id})">削除</button>
@@ -3846,15 +3871,16 @@ function renderMemoList() {
 
   list.innerHTML = filtered.map(p => {
     // SQLiteのcreated_atはUTC → 'Z'を付けてUTCとして解釈し、JSTで表示
-    const date = new Date(p.created_at.replace(' ', 'T') + 'Z').toLocaleString('ja-JP', {timeZone:'Asia/Tokyo',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
+    const date = parseSqliteUtc(p.created_at).toLocaleString('ja-JP', {timeZone:'Asia/Tokyo',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
     const label = sourceLabel[p.source] || p.source;
     const color = sourceBadgeColor[p.source] || 'var(--text-3)';
-    // プレビュー：▼見出し・【N枚目】行を除いた実テキストのみ表示
+    // プレビュー：▼見出し・【N枚目】行を除いた実テキストのみ表示（全文を返してCSSで折りたたみ）
     const previewLines = p.caption.split('\n').filter(l => {
       const t = l.trim();
       return t && !t.startsWith('▼') && !/^【.+】/.test(t);
     });
-    const previewText = previewLines.join(' ').slice(0, 80) + (previewLines.join(' ').length > 80 ? '…' : '');
+    const previewFull = previewLines.join('\n');
+    const isLong = previewFull.length > 80;
     return `
       <div class="post-card">
         <div class="post-card-header" style="display:flex;align-items:center;gap:8px;">
@@ -3866,7 +3892,8 @@ function renderMemoList() {
             <span class="post-card-date">${date}</span>
           </div>
         </div>
-        <div class="post-card-body" style="white-space:pre-wrap;">${escHtml(previewText)}</div>
+        <div class="post-card-body" onclick="togglePostBody(this)">${escHtml(previewFull)}</div>
+        ${isLong ? `<div class="post-card-body-toggle" onclick="togglePostBody(this.previousElementSibling, this)">▼ 全文を表示</div>` : ''}
         <div class="post-card-actions">
           <button class="post-action-btn" onclick="copyMemoText(${p.id})">コピー</button>
           <button class="post-action-btn danger" onclick="deletePost(${p.id})">削除</button>
@@ -3876,6 +3903,16 @@ function renderMemoList() {
   }).join('');
 }
 
+// 投稿カード/メモカードの全文展開トグル
+function togglePostBody(bodyEl, toggleEl) {
+  const expanded = bodyEl.classList.toggle('expanded');
+  // toggleEl が渡されていればそれを更新、無ければ次兄弟（toggleボタン）を探す
+  const tgl = toggleEl || bodyEl.nextElementSibling;
+  if (tgl && tgl.classList?.contains('post-card-body-toggle')) {
+    tgl.textContent = expanded ? '▲ 折りたたむ' : '▼ 全文を表示';
+  }
+}
+
 function copyMemoText(id) {
   const p = allPosts.find(p => p.id === id);
   if (!p) return;
@@ -3883,9 +3920,12 @@ function copyMemoText(id) {
   navigator.clipboard.writeText(text).then(() => showToast('コピーしました ✓'));
 }
 
-function editMemo(id) {
+async function editMemo(id) {
   const post = allPosts.find(p => p.id === id);
   if (!post) return;
+
+  // 編集後に元メモを削除するか確認（編集セッションは新規セッションで開かれる）
+  const shouldDelete = confirm('編集タブを開きます。\n\n元のメモを削除しますか？\n\n「OK」＝削除（編集後は新規セッションを保存し直す）\n「キャンセル」＝メモを残したまま編集');
 
   const isCopywriting = post.source === 'copywriting';
   const tabName = isCopywriting ? 'copywriting' : 'reel';
@@ -3925,6 +3965,17 @@ function editMemo(id) {
     renderReelChatList();
     renderCurrentReelChat();
     document.getElementById('reelInput').focus();
+  }
+
+  // 元メモを削除
+  if (shouldDelete) {
+    try {
+      await fetch(`/api/posts/${id}`, { method: 'DELETE' });
+      allPosts = allPosts.filter(p => p.id !== id);
+      showToast('元のメモを削除しました');
+    } catch {
+      showToast('元メモの削除に失敗しました');
+    }
   }
 }
 
@@ -4014,7 +4065,7 @@ function editPost(id) {
   const captionParts = [p.caption || '', p.hashtags || ''].filter(Boolean);
   document.getElementById('postModalCaption').value = captionParts.join('\n\n');
   if (p.scheduled_at) {
-    const d = new Date(p.scheduled_at);
+    const d = parseLocalDt(p.scheduled_at);
     const pad = n => String(n).padStart(2,'0');
     document.getElementById('postModalDate').value =
       `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -4105,6 +4156,31 @@ async function deletePost(id) {
 let publishingPostId = null;
 let uploadedImageUrl = null;
 
+// 投稿ボタンの活性状態を更新（画像あり＋チェック済みでのみ有効）
+function updatePublishBtnState() {
+  const hasImage = !!uploadedImageUrl;
+  const checked = document.getElementById('publishConfirmCheck').checked;
+  const btn = document.getElementById('publishBtn');
+  const label = document.getElementById('publishConfirmLabel');
+  const check = document.getElementById('publishConfirmCheck');
+  const text = document.getElementById('publishConfirmText');
+  if (!hasImage) {
+    // 画像未選択：チェックボックスをグレーアウト
+    check.disabled = true;
+    check.checked = false;
+    label.style.opacity = '0.5';
+    label.style.cursor = 'not-allowed';
+    text.textContent = '画像を選択してから確認できます';
+    btn.disabled = true;
+  } else {
+    check.disabled = false;
+    label.style.opacity = '1';
+    label.style.cursor = 'pointer';
+    text.textContent = 'キャプション・画像の内容を確認しました。この内容でInstagramに投稿します。';
+    btn.disabled = !checked;
+  }
+}
+
 function openPublishModal(id) {
   const p = allPosts.find(p => p.id === id);
   if (!p) return;
@@ -4114,7 +4190,6 @@ function openPublishModal(id) {
   document.getElementById('publishImageInput').value = '';
   document.getElementById('publishError').style.display = 'none';
   document.getElementById('publishConfirmCheck').checked = false;
-  document.getElementById('publishBtn').disabled = true;
   document.getElementById('publishBtn').textContent = '📤 今すぐ投稿';
 
   // 古いカルーセルラベルがあれば削除
@@ -4142,6 +4217,7 @@ function openPublishModal(id) {
   }
 
   document.getElementById('publishModal').style.display = 'flex';
+  updatePublishBtnState();
 }
 
 function closePublishModal() {
@@ -4173,6 +4249,7 @@ async function handlePublishImage(input) {
     const data = await safeJson(res);
     if (!res.ok) throw new Error(data.error || 'アップロード失敗');
     uploadedImageUrl = data.url;
+    updatePublishBtnState();
   } catch (e) {
     showPublishError('画像のアップロードに失敗しました: ' + e.message);
   }

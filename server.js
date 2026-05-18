@@ -365,13 +365,6 @@ app.put('/api/posts/:id', requireAuth, (req, res) => {
   res.json({ ok: true });
 });
 
-// メモ→投稿管理に昇格
-app.patch('/api/posts/:id/promote', requireAuth, (req, res) => {
-  db.prepare('UPDATE scheduled_posts SET source = ? WHERE id = ? AND user_id = ?')
-    .run('caption', req.params.id, req.user.id);
-  res.json({ ok: true });
-});
-
 // 削除
 app.delete('/api/posts/:id', requireAuth, (req, res) => {
   db.prepare('DELETE FROM scheduled_posts WHERE id = ? AND user_id = ?')

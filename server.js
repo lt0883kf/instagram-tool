@@ -191,12 +191,12 @@ app.get('/auth/instagram/callback', async (req, res) => {
     // DBに保存（既存は上書き）
     db.prepare(`
       INSERT INTO instagram_accounts (user_id, ig_user_id, ig_username, access_token, token_expires_at)
-      VALUES (?, ?, ?, ?, datetime('now', '+59 days'))
+      VALUES (?, ?, ?, ?, datetime('now', '+9 hours', '+59 days'))
       ON CONFLICT(user_id, ig_user_id) DO UPDATE SET
         ig_username      = excluded.ig_username,
         access_token     = excluded.access_token,
         token_expires_at = excluded.token_expires_at,
-        connected_at     = datetime('now')
+        connected_at     = datetime('now', '+9 hours')
     `).run(userId, igUserId, igUsername, accessToken);
 
     console.log(`✅ [INSTAGRAM] @${igUsername} 連携完了 (user_id=${userId})`);
@@ -648,10 +648,10 @@ async function publishToInstagram(igAccount, image_url_or_urls, caption) {
 // スケジューラー（毎分チェック）
 // ════════════════════════════════════════
 cron.schedule('* * * * *', async () => {
-  // ローカル時刻（JST）で比較 ※DBのscheduled_atはdatetime-local形式 "YYYY-MM-DDTHH:MM"
-  const d = new Date();
-  const localNow = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
-  const now = localNow.toISOString().slice(0, 16); // "YYYY-MM-DDTHH:MM" (Tあり・JST)
+  // VPSのタイムゾーンに依存せず、常にJST（UTC+9）で比較
+  // DBのscheduled_atはブラウザのdatetime-local形式 "YYYY-MM-DDTHH:MM"（JST）
+  const jstNow = new Date(Date.now() + 9 * 60 * 60 * 1000);
+  const now = jstNow.toISOString().slice(0, 16); // "YYYY-MM-DDTHH:MM" in JST
   const duePosts = db.prepare(`
     SELECT * FROM scheduled_posts
     WHERE status = 'scheduled'

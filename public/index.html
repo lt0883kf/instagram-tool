@@ -2993,9 +2993,11 @@ async function checkAuth() {
       document.getElementById('headerIgStatus').textContent = '@' + acc.ig_username;
 
       // トークン有効期限チェック
+      // SQLiteはJST文字列 "YYYY-MM-DD HH:MM:SS" で保存→ "+09:00" を付けてISO解釈させる
       let expiryHtml = '';
+      const parseSqliteJst = s => s ? new Date(s.replace(' ', 'T') + '+09:00') : null;
       if (acc.token_expires_at) {
-        const expiresAt = new Date(acc.token_expires_at);
+        const expiresAt = parseSqliteJst(acc.token_expires_at);
         const daysLeft = Math.floor((expiresAt - Date.now()) / 86400000);
         if (daysLeft <= 7 && daysLeft >= 0) {
           expiryHtml = `<div style="margin-top:6px;padding:6px 8px;background:#fff8e1;border-radius:6px;border:1px solid #ffe082;font-size:11px;color:#e65100;">⚠️ Instagramトークンがあと${daysLeft}日で期限切れになります。再連携してください。</div>`;
@@ -3017,7 +3019,7 @@ async function checkAuth() {
 
       // 期限切れの場合はトーストでも警告
       if (acc.token_expires_at) {
-        const daysLeft = Math.floor((new Date(acc.token_expires_at) - Date.now()) / 86400000);
+        const daysLeft = Math.floor((parseSqliteJst(acc.token_expires_at) - Date.now()) / 86400000);
         if (daysLeft < 0) {
           showToast('⚠️ Instagramトークンが期限切れです。再連携が必要です。');
         } else if (daysLeft <= 3) {

@@ -332,27 +332,43 @@ app.delete('/api/captions/:id', requireAuth, (req, res) => {
 // 一覧取得
 app.get('/api/posts', requireAuth, (req, res) => {
   const rows = db.prepare(
-    'SELECT id, title, caption, hashtags, scheduled_at, status, image_url, created_at FROM scheduled_posts WHERE user_id = ? ORDER BY COALESCE(scheduled_at, created_at) ASC'
+    'SELECT id, title, caption, hashtags, scheduled_at, status, image_url, source, created_at FROM scheduled_posts WHERE user_id = ? ORDER BY COALESCE(scheduled_at, created_at) ASC'
   ).all(req.user.id);
   res.json(rows);
 });
 
 // 作成
 app.post('/api/posts', requireAuth, (req, res) => {
-  const { title, caption, hashtags, scheduled_at, image_url } = req.body;
+  const { title, caption, hashtags, scheduled_at, image_url, source } = req.body;
   if (!caption) return res.status(400).json({ error: 'captionは必須です' });
+  const src = ['caption', 'copywriting', 'reel'].includes(source) ? source : 'caption';
   const result = db.prepare(
-    'INSERT INTO scheduled_posts (user_id, title, caption, hashtags, scheduled_at, status, image_url) VALUES (?, ?, ?, ?, ?, ?, ?)'
-  ).run(req.user.id, title || '', caption, hashtags || '', scheduled_at || null, scheduled_at ? 'scheduled' : 'draft', image_url || '');
+    'INSERT INTO scheduled_posts (user_id, title, caption, hashtags, scheduled_at, status, image_url, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+  ).run(req.user.id, title || '', caption, hashtags || '', scheduled_at || null, scheduled_at ? 'scheduled' : 'draft', image_url || '', src);
   res.json({ ok: true, id: result.lastInsertRowid });
 });
 
 // 更新
 app.put('/api/posts/:id', requireAuth, (req, res) => {
-  const { title, caption, hashtags, scheduled_at, status, image_url } = req.body;
-  db.prepare(
-    'UPDATE scheduled_posts SET title=?, caption=?, hashtags=?, scheduled_at=?, status=?, image_url=? WHERE id=? AND user_id=?'
-  ).run(title || '', caption || '', hashtags || '', scheduled_at || null, status || 'draft', image_url || '', req.params.id, req.user.id);
+  const { title, caption, hashtags, scheduled_at, status, image_url, source } = req.body;
+  const src = ['caption', 'copywriting', 'reel'].includes(source) ? source : undefined;
+  // sourceが渡された場合のみ更新、なければ現状維持
+  if (src) {
+    db.prepare(
+      'UPDATE scheduled_posts SET title=?, caption=?, hashtags=?, scheduled_at=?, status=?, image_url=?, source=? WHERE id=? AND user_id=?'
+    ).run(title || '', caption || '', hashtags || '', scheduled_at || null, status || 'draft', image_url || '', src, req.params.id, req.user.id);
+  } else {
+    db.prepare(
+      'UPDATE scheduled_posts SET title=?, caption=?, hashtags=?, scheduled_at=?, status=?, image_url=? WHERE id=? AND user_id=?'
+    ).run(title || '', caption || '', hashtags || '', scheduled_at || null, status || 'draft', image_url || '', req.params.id, req.user.id);
+  }
+  res.json({ ok: true });
+});
+
+// メモ→投稿管理に昇格
+app.patch('/api/posts/:id/promote', requireAuth, (req, res) => {
+  db.prepare('UPDATE scheduled_posts SET source = ? WHERE id = ? AND user_id = ?')
+    .run('caption', req.params.id, req.user.id);
   res.json({ ok: true });
 });
 

@@ -602,7 +602,14 @@ body { font-family: var(--font); background: var(--bg-3); color: var(--text); fo
 
       <!-- スケジュール管理タブ -->
       <div id="pane-schedule" class="pane">
-        <div class="scroll">
+        <!-- サブタブ -->
+        <div style="display:flex;border-bottom:0.5px solid var(--border);flex-shrink:0;background:var(--bg);">
+          <button class="stab-btn active" id="scheduleSubPost" onclick="switchScheduleTab('post',this)" style="font-size:12px;padding:9px 16px;">📤 投稿管理</button>
+          <button class="stab-btn" id="scheduleSubMemo" onclick="switchScheduleTab('memo',this)" style="font-size:12px;padding:9px 16px;">📝 コンテンツメモ</button>
+        </div>
+
+        <!-- 投稿管理パネル -->
+        <div id="schedulePostPanel" class="scroll">
           <div class="schedule-toolbar">
             <div class="schedule-filter">
               <button class="filter-btn active" onclick="filterPosts('all',this)">すべて</button>
@@ -613,6 +620,18 @@ body { font-family: var(--font); background: var(--bg-3); color: var(--text); fo
             <button class="add-post-btn" onclick="openPostModal()">＋ 新規作成</button>
           </div>
           <div id="postList"></div>
+        </div>
+
+        <!-- コンテンツメモパネル -->
+        <div id="scheduleMemoPanel" class="scroll" style="display:none;">
+          <div class="schedule-toolbar">
+            <div class="schedule-filter">
+              <button class="filter-btn active" onclick="filterMemos('all',this)">すべて</button>
+              <button class="filter-btn" onclick="filterMemos('copywriting',this)">文章生成</button>
+              <button class="filter-btn" onclick="filterMemos('reel',this)">リール台本</button>
+            </div>
+          </div>
+          <div id="memoList"></div>
         </div>
       </div>
 
@@ -3355,7 +3374,7 @@ function appendReelMsgFormatted(text) {
   saveBtn.className = 'apply-btn';
   saveBtn.style.cssText = 'margin:0;font-size:11px;';
   saveBtn.textContent = '📅 管理へ保存';
-  saveBtn.addEventListener('click', () => saveContentToSchedule(text, saveBtn));
+  saveBtn.addEventListener('click', () => saveContentToSchedule(text, saveBtn, 'reel'));
   saveArea.appendChild(saveBtn);
   wrap.appendChild(saveArea);
 
@@ -3498,10 +3517,10 @@ async function saveToSchedule() {
     const res = await fetch('/api/posts', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title, caption, hashtags, image_url })
+      body: JSON.stringify({ title, caption, hashtags, image_url, source: 'caption' })
     });
     if (!res.ok) throw new Error();
-    showToast('管理タブに保存しました ✓');
+    showToast('投稿管理に保存しました ✓');
     // 管理タブに切り替え
     const scheduleTab = document.querySelector('.tab-btn[onclick*="schedule"]');
     if (scheduleTab) scheduleTab.click();
@@ -3517,7 +3536,7 @@ async function saveToSchedule() {
 // ────────────────────────────────────────
 // 管理タブへ保存（文章生成・リール台本共通）
 // ────────────────────────────────────────
-async function saveContentToSchedule(text, btn) {
+async function saveContentToSchedule(text, btn, source = 'copywriting') {
   if (!text?.trim()) return showToast('保存するコンテンツがありません');
   const original = btn.textContent;
   btn.disabled = true; btn.textContent = '保存中...';
@@ -3529,11 +3548,11 @@ async function saveContentToSchedule(text, btn) {
     const res = await fetch('/api/posts', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title, caption, hashtags, image_url: '' })
+      body: JSON.stringify({ title, caption, hashtags, image_url: '', source })
     });
     if (!res.ok) throw new Error();
     btn.textContent = '保存済み ✓';
-    showToast('管理タブに保存しました ✓');
+    showToast('コンテンツメモに保存しました ✓');
     setTimeout(() => { btn.textContent = original; btn.disabled = false; }, 3000);
   } catch {
     showToast('保存に失敗しました');
@@ -3706,6 +3725,7 @@ let currentHashtagSort = 'default';
 let currentHashtagTag = '';
 let allPosts = [];
 let currentFilter = 'all';
+let currentMemoFilter = 'all';
 let editingPostId = null;
 
 async function loadPosts() {
@@ -3714,24 +3734,42 @@ async function loadPosts() {
     if (!res.ok) return;
     allPosts = await res.json();
     renderPostList();
+    renderMemoList();
   } catch {}
+}
+
+// ── 投稿管理サブタブ切り替え ──
+function switchScheduleTab(tab, el) {
+  document.querySelectorAll('#pane-schedule .stab-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('schedulePostPanel').style.display = tab === 'post' ? '' : 'none';
+  document.getElementById('scheduleMemoPanel').style.display = tab === 'memo' ? '' : 'none';
 }
 
 function filterPosts(filter, el) {
   currentFilter = filter;
-  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('#schedulePostPanel .filter-btn').forEach(b => b.classList.remove('active'));
   el.classList.add('active');
   renderPostList();
+}
+
+function filterMemos(filter, el) {
+  currentMemoFilter = filter;
+  document.querySelectorAll('#scheduleMemoPanel .filter-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  renderMemoList();
 }
 
 function renderPostList() {
   const list = document.getElementById('postList');
   if (!list) return;
 
-  const filtered = currentFilter === 'all' ? allPosts : allPosts.filter(p => p.status === currentFilter);
+  // source='caption' のみ表示（既存データはsourceがnullの場合もあるのでデフォルト扱い）
+  const posts = allPosts.filter(p => !p.source || p.source === 'caption');
+  const filtered = currentFilter === 'all' ? posts : posts.filter(p => p.status === currentFilter);
 
   if (filtered.length === 0) {
-    list.innerHTML = '<div class="empty-state"><div class="empty-icon">📝</div><p>投稿がありません</p><small>「＋ 新規作成」から投稿を追加してください</small></div>';
+    list.innerHTML = '<div class="empty-state"><div class="empty-icon">📤</div><p>投稿がありません</p><small>「＋ 新規作成」から投稿を追加してください</small></div>';
     return;
   }
 
@@ -3773,6 +3811,68 @@ function renderPostList() {
         </div>
       </div>`;
   }).join('');
+}
+
+// ── コンテンツメモ一覧レンダラー ──
+function renderMemoList() {
+  const list = document.getElementById('memoList');
+  if (!list) return;
+
+  const memos = allPosts.filter(p => p.source === 'copywriting' || p.source === 'reel');
+  const filtered = currentMemoFilter === 'all' ? memos : memos.filter(p => p.source === currentMemoFilter);
+
+  if (filtered.length === 0) {
+    list.innerHTML = '<div class="empty-state"><div class="empty-icon">📝</div><p>コンテンツメモがありません</p><small>文章生成・リール台本タブの「管理へ保存」から追加できます</small></div>';
+    return;
+  }
+
+  const sourceLabel = { copywriting: '文章生成', reel: 'リール台本' };
+  const sourceBadgeColor = { copywriting: 'var(--info)', reel: '#9b59b6' };
+
+  list.innerHTML = filtered.map(p => {
+    const date = new Date(p.created_at).toLocaleString('ja-JP', {month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
+    const label = sourceLabel[p.source] || p.source;
+    const color = sourceBadgeColor[p.source] || 'var(--text-3)';
+    const previewText = p.caption.slice(0, 80) + (p.caption.length > 80 ? '…' : '');
+    return `
+      <div class="post-card">
+        <div class="post-card-header" style="display:flex;align-items:center;gap:8px;">
+          <div style="flex:1;min-width:0;">
+            <div style="display:flex;align-items:center;gap:6px;margin-bottom:3px;flex-wrap:wrap;">
+              <span class="post-card-title">${escHtml(p.title || '無題')}</span>
+              <span style="font-size:10px;font-weight:600;color:${color};background:${color}18;padding:1px 6px;border-radius:4px;">${label}</span>
+            </div>
+            <span class="post-card-date">${date}</span>
+          </div>
+        </div>
+        <div class="post-card-body" style="white-space:pre-wrap;">${escHtml(previewText)}</div>
+        <div class="post-card-actions">
+          <button class="post-action-btn" onclick="copyMemoText(${p.id})">コピー</button>
+          <button class="post-action-btn danger" onclick="deletePost(${p.id})">削除</button>
+          <button class="post-action-btn publish" onclick="promoteMemo(${p.id})">📤 投稿管理に追加</button>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function copyMemoText(id) {
+  const p = allPosts.find(p => p.id === id);
+  if (!p) return;
+  const text = [p.caption, p.hashtags].filter(Boolean).join('\n\n');
+  navigator.clipboard.writeText(text).then(() => showToast('コピーしました ✓'));
+}
+
+async function promoteMemo(id) {
+  try {
+    const res = await fetch(`/api/posts/${id}/promote`, { method: 'PATCH' });
+    if (!res.ok) throw new Error();
+    showToast('投稿管理に追加しました ✓');
+    await loadPosts();
+    // 投稿管理サブタブに切り替え
+    switchScheduleTab('post', document.getElementById('scheduleSubPost'));
+  } catch {
+    showToast('追加に失敗しました');
+  }
 }
 
 let postModalImageUrls = []; // 複数画像URL配列

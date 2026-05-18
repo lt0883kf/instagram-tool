@@ -50,6 +50,10 @@ try { db.exec(`ALTER TABLE users ADD COLUMN tag TEXT NOT NULL DEFAULT ''`); } ca
 // scheduled_postsテーブルにimage_urlカラムを追加（マイグレーション）
 try { db.exec(`ALTER TABLE scheduled_posts ADD COLUMN image_url TEXT NOT NULL DEFAULT ''`); } catch {}
 
+// scheduled_postsテーブルにsourceカラムを追加（マイグレーション）
+// source: 'caption'=投稿管理, 'copywriting'=文章生成メモ, 'reel'=リール台本メモ
+try { db.exec(`ALTER TABLE scheduled_posts ADD COLUMN source TEXT NOT NULL DEFAULT 'caption'`); } catch {}
+
 // スケジュール投稿
 db.exec(`
   CREATE TABLE IF NOT EXISTS scheduled_posts (

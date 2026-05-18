@@ -700,11 +700,17 @@ body { font-family: var(--font); background: var(--bg-3); color: var(--text); fo
         <input type="file" id="publishImageInput" accept="image/jpeg,image/png" style="display:none;" onchange="handlePublishImage(this)">
         <img id="publishImagePreview" style="display:none;width:100%;max-height:200px;object-fit:contain;border-radius:var(--r-md);margin-top:8px;">
       </div>
-      <div id="publishError" style="display:none;background:var(--danger-bg);color:var(--danger);padding:9px 12px;border-radius:var(--r-md);font-size:12px;"></div>
+      <!-- 確認チェックボックス -->
+      <label style="display:flex;align-items:flex-start;gap:8px;padding:10px 12px;background:var(--warn-bg);border-radius:var(--r-md);cursor:pointer;margin-top:4px;">
+        <input type="checkbox" id="publishConfirmCheck" onchange="document.getElementById('publishBtn').disabled=!this.checked"
+          style="margin-top:2px;width:15px;height:15px;flex-shrink:0;cursor:pointer;">
+        <span style="font-size:12px;color:var(--warn);line-height:1.5;">キャプション・画像の内容を確認しました。この内容でInstagramに投稿します。</span>
+      </label>
+      <div id="publishError" style="display:none;background:var(--danger-bg);color:var(--danger);padding:9px 12px;border-radius:var(--r-md);font-size:12px;margin-top:4px;"></div>
     </div>
     <div class="modal-footer">
       <button class="modal-btn secondary" onclick="closePublishModal()">キャンセル</button>
-      <button class="modal-btn primary" id="publishBtn" onclick="publishPost()">📤 今すぐ投稿</button>
+      <button class="modal-btn primary" id="publishBtn" onclick="publishPost()" disabled>📤 今すぐ投稿</button>
     </div>
   </div>
 </div>
@@ -2437,7 +2443,8 @@ async function publishPost() {
     if (publishingPostId) await loadPosts();
   } catch (e) {
     showPublishError(e.message);
-    btn.disabled = false;
+    // エラー時はチェックボックスの状態に応じてボタンを戻す
+    btn.disabled = !document.getElementById('publishConfirmCheck').checked;
     btn.textContent = '📤 今すぐ投稿';
   }
 }
@@ -3949,7 +3956,8 @@ function openPublishModal(id) {
   document.getElementById('publishPostCaption').textContent = [p.caption, p.hashtags].filter(Boolean).join('\n\n');
   document.getElementById('publishImageInput').value = '';
   document.getElementById('publishError').style.display = 'none';
-  document.getElementById('publishBtn').disabled = false;
+  document.getElementById('publishConfirmCheck').checked = false;
+  document.getElementById('publishBtn').disabled = true;
   document.getElementById('publishBtn').textContent = '📤 今すぐ投稿';
 
   // 古いカルーセルラベルがあれば削除

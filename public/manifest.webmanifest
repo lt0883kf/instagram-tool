@@ -1,0 +1,20 @@
+{
+  "name": "Willgram - Instagram運用ツール",
+  "short_name": "Willgram",
+  "description": "AIキャプション生成・予約投稿・カレンダー管理が一体化したInstagram運用ツール",
+  "start_url": "/index.html",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#1a1a1a",
+  "orientation": "portrait-primary",
+  "lang": "ja",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["social", "productivity", "business"]
+}

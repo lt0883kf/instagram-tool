@@ -189,6 +189,7 @@ tr:hover .save-btn { opacity: 1; }
           <tr>
             <th>ID</th>
             <th>メールアドレス</th>
+            <th>プラン</th>
             <th>Instagram</th>
             <th>トークン残</th>
             <th>投稿数</th>
@@ -293,10 +294,15 @@ function renderUsers(users) {
     const postCell = u.failed_count > 0
       ? `${u.post_count} <span style="color:#c62828;font-weight:600;font-size:11px;">(失敗${u.failed_count})</span>`
       : (u.post_count || 0);
+    const planBadge = u.plan === 'pro'
+      ? `<span style="font-size:10px;font-weight:600;color:#fff;background:linear-gradient(135deg,#f09433,#bc1888);padding:2px 8px;border-radius:10px;">PRO</span>`
+      : `<span style="font-size:10px;font-weight:600;color:#888;background:#f0f0ec;padding:2px 8px;border-radius:10px;">FREE</span>`;
+    const nextPlan = u.plan === 'pro' ? 'free' : 'pro';
     return `
     <tr>
       <td class="date-cell">${u.id}</td>
       <td class="email-cell">${u.email}</td>
+      <td>${planBadge} <button class="del-btn" style="margin-left:4px;border-color:#dfe8f5;color:#1976d2;padding:2px 6px;font-size:10px;" onclick="changePlan(${u.id},'${nextPlan}','${u.email}')">${u.plan === 'pro' ? '→ FREEに変更' : '→ PROに昇格'}</button></td>
       <td class="${u.ig_username ? 'ig-cell' : 'ig-cell none'}">${u.ig_username ? '@' + u.ig_username : '未連携'}</td>
       <td>${tokenCell}</td>
       <td class="date-cell">${postCell}</td>
@@ -313,6 +319,22 @@ function renderUsers(users) {
       </td>
     </tr>`;
   }).join('');
+}
+
+async function changePlan(userId, newPlan, email) {
+  if (!confirm(`${email} のプランを ${newPlan.toUpperCase()} に変更しますか？`)) return;
+  try {
+    const res = await fetch(`/api/admin/users/${userId}/plan`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ plan: newPlan })
+    });
+    if (!res.ok) throw new Error();
+    showToast(`✓ ${newPlan.toUpperCase()} に変更`);
+    loadUsers();
+  } catch {
+    showToast('プラン変更に失敗しました');
+  }
 }
 
 async function refreshToken(userId, username) {

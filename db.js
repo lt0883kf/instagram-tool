@@ -47,6 +47,10 @@ db.exec(`
 // usersテーブルにtag・is_adminカラムを追加（既存DBへのマイグレーション）
 try { db.exec(`ALTER TABLE users ADD COLUMN tag TEXT NOT NULL DEFAULT ''`); } catch {}
 
+// 料金プランカラム追加（P4）: 'free' | 'pro'
+try { db.exec(`ALTER TABLE users ADD COLUMN plan TEXT NOT NULL DEFAULT 'free'`); } catch {}
+try { db.exec(`ALTER TABLE users ADD COLUMN plan_started_at TEXT`); } catch {}
+
 // scheduled_postsテーブルにimage_urlカラムを追加（マイグレーション）
 try { db.exec(`ALTER TABLE scheduled_posts ADD COLUMN image_url TEXT NOT NULL DEFAULT ''`); } catch {}
 
@@ -75,6 +79,18 @@ db.exec(`
 
 // scheduled_postsに ig_post_id 追加（J: 投稿インサイト取得用）
 try { db.exec(`ALTER TABLE scheduled_posts ADD COLUMN ig_post_id TEXT NOT NULL DEFAULT ''`); } catch {}
+
+// パスワードリセットトークン（P1）
+db.exec(`
+  CREATE TABLE IF NOT EXISTS password_reset_tokens (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    token      TEXT    NOT NULL UNIQUE,
+    expires_at TEXT    NOT NULL,
+    used       INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT    NOT NULL DEFAULT (datetime('now'))
+  )
+`);
 
 // 投稿インサイトキャッシュ（J）
 db.exec(`

@@ -128,6 +128,174 @@ app.post('/auth/logout', (req, res) => {
   res.json({ ok: true });
 });
 
+// ════════════════════════════════════════
+// Google OAuth（P3）
+// ════════════════════════════════════════
+// .env に GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET / GOOGLE_REDIRECT_URI が必要。
+// 未設定なら /auth/google にアクセス時にエラーを返す（UI側で無効化）
+function googleOauthEnabled() {
+  return !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET && process.env.GOOGLE_REDIRECT_URI);
+}
+
+app.get('/auth/google/enabled', (req, res) => {
+  res.json({ enabled: googleOauthEnabled() });
+});
+
+app.get('/auth/google', (req, res) => {
+  if (!googleOauthEnabled()) return res.status(503).send('Google ログインは現在利用できません');
+  const params = new URLSearchParams({
+    client_id: process.env.GOOGLE_CLIENT_ID,
+    redirect_uri: process.env.GOOGLE_REDIRECT_URI,
+    response_type: 'code',
+    scope: 'openid email profile',
+    access_type: 'offline',
+    prompt: 'consent'
+  });
+  res.redirect(`https://accounts.google.com/o/oauth2/v2/auth?${params}`);
+});
+
+app.get('/auth/google/callback', async (req, res) => {
+  if (!googleOauthEnabled()) return res.status(503).send('Google ログインは現在利用できません');
+  const { code } = req.query;
+  if (!code) return res.status(400).send('認証コードがありません');
+
+  try {
+    // コード → アクセストークン
+    const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        code,
+        client_id: process.env.GOOGLE_CLIENT_ID,
+        client_secret: process.env.GOOGLE_CLIENT_SECRET,
+        redirect_uri: process.env.GOOGLE_REDIRECT_URI,
+        grant_type: 'authorization_code'
+      })
+    });
+    const tokenData = await tokenRes.json();
+    if (!tokenData.access_token) throw new Error('トークン取得失敗');
+
+    // プロフィール取得
+    const profRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+      headers: { 'Authorization': `Bearer ${tokenData.access_token}` }
+    });
+    const profile = await profRes.json();
+    if (!profile.email) throw new Error('メールアドレスが取得できませんでした');
+
+    const email = profile.email.toLowerCase();
+    // 既存ユーザー or 新規作成
+    let user = db.prepare('SELECT id, email FROM users WHERE email = ?').get(email);
+    if (!user) {
+      // ランダムパスワード（後で /auth/forgot-password で再設定可能）
+      const randomPw = await bcrypt.hash(crypto.randomBytes(24).toString('hex'), 10);
+      const r = db.prepare('INSERT INTO users (email, password) VALUES (?, ?)').run(email, randomPw);
+      user = { id: r.lastInsertRowid, email };
+      console.log(`✅ [GOOGLE-OAUTH] 新規ユーザー作成: ${email}`);
+    }
+    // JWT発行 & クッキー設定
+    const token = jwt.sign({ userId: user.id, email: user.email }, JWT_SECRET, { expiresIn: '30d' });
+    res.setHeader('Set-Cookie', `token=${token}; HttpOnly; Path=/; Max-Age=${30*24*3600}; SameSite=Strict`);
+    res.redirect('/index.html');
+  } catch (e) {
+    console.error('❌ [GOOGLE-OAUTH ERROR]', e.message);
+    res.redirect('/login.html?google_error=' + encodeURIComponent(e.message));
+  }
+});
+
+// ════════════════════════════════════════
+// パスワードリセット（P1）
+// ════════════════════════════════════════
+const crypto = require('crypto');
+
+// メール送信（Resend API使用、未設定時はコンソール出力フォールバック）
+async function sendEmail({ to, subject, html, text }) {
+  const apiKey = process.env.RESEND_API_KEY;
+  const fromAddr = process.env.RESEND_FROM || 'Willgram <noreply@willgram.app>';
+  if (!apiKey) {
+    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+    console.log('📧 [EMAIL FALLBACK] RESEND_API_KEY未設定 - コンソール出力のみ');
+    console.log(`   To: ${to}`);
+    console.log(`   Subject: ${subject}`);
+    console.log(`   Text:\n${text}`);
+    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+    return { ok: true, fallback: true };
+  }
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from: fromAddr, to: [to], subject, html, text })
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || 'メール送信失敗');
+  return data;
+}
+
+// リセットリクエスト（メールアドレスが存在するかは返さない＝列挙攻撃対策）
+app.post('/auth/forgot-password', async (req, res) => {
+  const { email } = req.body;
+  if (!email?.trim()) return res.status(400).json({ error: 'メールアドレスを入力してください' });
+  const user = db.prepare('SELECT id, email FROM users WHERE email = ?').get(email.trim().toLowerCase());
+
+  if (user) {
+    // 既存の未使用トークンを無効化
+    db.prepare('UPDATE password_reset_tokens SET used = 1 WHERE user_id = ? AND used = 0').run(user.id);
+    // 新トークン生成（32バイトの hex = 64文字）
+    const token = crypto.randomBytes(32).toString('hex');
+    const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString().slice(0, 19).replace('T', ' '); // 1時間有効
+    db.prepare('INSERT INTO password_reset_tokens (user_id, token, expires_at) VALUES (?, ?, ?)')
+      .run(user.id, token, expiresAt);
+    const baseUrl = process.env.APP_BASE_URL || `${req.protocol}://${req.get('host')}`;
+    const resetUrl = `${baseUrl}/reset-password.html?token=${token}`;
+    try {
+      await sendEmail({
+        to: user.email,
+        subject: '【Willgram】パスワード再設定のご案内',
+        text: `Willgramのパスワード再設定リクエストを受け付けました。\n\n以下のリンクから新しいパスワードを設定してください（有効期限：1時間）。\n\n${resetUrl}\n\nもしこのメールに心当たりがない場合は、無視してください。`,
+        html: `<p>Willgramのパスワード再設定リクエストを受け付けました。</p>
+<p>以下のボタンから新しいパスワードを設定してください（有効期限：1時間）。</p>
+<p><a href="${resetUrl}" style="display:inline-block;padding:10px 20px;background:#1a1a1a;color:#fff;text-decoration:none;border-radius:6px;">パスワードを再設定する</a></p>
+<p style="font-size:12px;color:#666;">URL直接アクセスの場合: <br>${resetUrl}</p>
+<p style="font-size:12px;color:#999;">もしこのメールに心当たりがない場合は、無視してください。</p>`
+      });
+    } catch (e) {
+      console.error('[forgot-password] メール送信失敗:', e.message);
+    }
+  }
+  // 列挙攻撃対策：ユーザー存在に関わらず同じレスポンス
+  res.json({ ok: true, message: 'メールアドレスが登録されていれば、リセット手順をお送りしました' });
+});
+
+// トークン検証（リセットページの表示前チェック）
+app.get('/auth/reset-password/verify', (req, res) => {
+  const { token } = req.query;
+  if (!token) return res.status(400).json({ error: 'トークンが指定されていません' });
+  const row = db.prepare(`
+    SELECT t.*, u.email FROM password_reset_tokens t
+    JOIN users u ON u.id = t.user_id
+    WHERE t.token = ? AND t.used = 0 AND datetime(t.expires_at) > datetime('now')
+  `).get(token);
+  if (!row) return res.status(400).json({ error: 'トークンが無効または期限切れです' });
+  res.json({ ok: true, email: row.email });
+});
+
+// パスワード更新
+app.post('/auth/reset-password', async (req, res) => {
+  const { token, password } = req.body;
+  if (!token || !password) return res.status(400).json({ error: 'トークンとパスワードが必要です' });
+  if (password.length < 8) return res.status(400).json({ error: 'パスワードは8文字以上で設定してください' });
+  const row = db.prepare(`
+    SELECT * FROM password_reset_tokens
+    WHERE token = ? AND used = 0 AND datetime(expires_at) > datetime('now')
+  `).get(token);
+  if (!row) return res.status(400).json({ error: 'トークンが無効または期限切れです' });
+
+  const hash = await bcrypt.hash(password, 10);
+  db.prepare('UPDATE users SET password = ? WHERE id = ?').run(hash, row.user_id);
+  db.prepare('UPDATE password_reset_tokens SET used = 1 WHERE id = ?').run(row.id);
+  console.log(`🔐 [PASSWORD-RESET] user_id=${row.user_id} 完了`);
+  res.json({ ok: true, message: 'パスワードを更新しました。ログイン画面からサインインしてください' });
+});
+
 // ログイン状態確認（ページ読み込み時に呼ぶ）
 app.get('/auth/me', requireAuth, (req, res) => {
   const igAccounts = db.prepare(
@@ -370,6 +538,132 @@ app.delete('/api/posts/:id', requireAuth, (req, res) => {
   db.prepare('DELETE FROM scheduled_posts WHERE id = ? AND user_id = ?')
     .run(req.params.id, req.user.id);
   res.json({ ok: true });
+});
+
+// ════════════════════════════════════════
+// 料金プラン（P4）
+// ════════════════════════════════════════
+const PLAN_LIMITS = {
+  free: { monthly_posts: 10, hashtag_sets: 3, multi_account: false },
+  pro:  { monthly_posts: Infinity, hashtag_sets: Infinity, multi_account: true }
+};
+
+function getUserPlan(userId) {
+  const u = db.prepare('SELECT plan FROM users WHERE id = ?').get(userId);
+  return u?.plan || 'free';
+}
+
+app.get('/api/me/plan', requireAuth, (req, res) => {
+  const plan = getUserPlan(req.user.id);
+  const limits = PLAN_LIMITS[plan] || PLAN_LIMITS.free;
+  // 今月の投稿済み数
+  const jstNow = new Date(Date.now() + 9 * 3600 * 1000);
+  const monthStart = `${jstNow.getUTCFullYear()}-${String(jstNow.getUTCMonth() + 1).padStart(2,'0')}-01`;
+  const usedThisMonth = db.prepare(`
+    SELECT COUNT(*) AS c FROM scheduled_posts
+    WHERE user_id = ? AND status='posted'
+      AND COALESCE(last_attempt_at, scheduled_at, created_at) >= ?
+  `).get(req.user.id, monthStart).c;
+  res.json({
+    ok: true,
+    plan,
+    limits: {
+      monthly_posts: limits.monthly_posts === Infinity ? null : limits.monthly_posts,
+      hashtag_sets: limits.hashtag_sets === Infinity ? null : limits.hashtag_sets,
+      multi_account: limits.multi_account
+    },
+    usage: { posts_this_month: usedThisMonth }
+  });
+});
+
+// 管理者用：プラン変更
+app.patch('/api/admin/users/:id/plan', requireAdmin, (req, res) => {
+  const { plan } = req.body;
+  if (!['free', 'pro'].includes(plan)) return res.status(400).json({ error: '不正なプラン名' });
+  db.prepare(`UPDATE users SET plan = ?, plan_started_at = datetime('now') WHERE id = ?`).run(plan, req.params.id);
+  res.json({ ok: true });
+});
+
+// ════════════════════════════════════════
+// ユーザー側 使用統計 API（P5）
+// ════════════════════════════════════════
+app.get('/api/me/stats', requireAuth, (req, res) => {
+  const uid = req.user.id;
+
+  const total = db.prepare('SELECT COUNT(*) AS c FROM scheduled_posts WHERE user_id = ?').get(uid).c;
+  const posted = db.prepare(`SELECT COUNT(*) AS c FROM scheduled_posts WHERE user_id = ? AND status='posted'`).get(uid).c;
+  const scheduled = db.prepare(`SELECT COUNT(*) AS c FROM scheduled_posts WHERE user_id = ? AND status='scheduled'`).get(uid).c;
+  const drafts = db.prepare(`SELECT COUNT(*) AS c FROM scheduled_posts WHERE user_id = ? AND status='draft'`).get(uid).c;
+  const failed = db.prepare(`SELECT COUNT(*) AS c FROM scheduled_posts WHERE user_id = ? AND status='failed'`).get(uid).c;
+
+  // 今月の投稿済み数（JST）
+  const jstNow = new Date(Date.now() + 9 * 3600 * 1000);
+  const monthStart = `${jstNow.getUTCFullYear()}-${String(jstNow.getUTCMonth() + 1).padStart(2,'0')}-01`;
+  const postedThisMonth = db.prepare(`
+    SELECT COUNT(*) AS c FROM scheduled_posts
+    WHERE user_id = ? AND status='posted'
+      AND COALESCE(last_attempt_at, scheduled_at, created_at) >= ?
+  `).get(uid, monthStart).c;
+
+  // 連続投稿日数（直近で連続して posted がある日数）
+  const recentDates = db.prepare(`
+    SELECT DISTINCT substr(COALESCE(last_attempt_at, scheduled_at, created_at), 1, 10) AS d
+    FROM scheduled_posts
+    WHERE user_id = ? AND status='posted'
+    ORDER BY d DESC
+    LIMIT 60
+  `).all(uid).map(r => r.d);
+  let streak = 0;
+  if (recentDates.length > 0) {
+    const todayKey = jstNow.toISOString().slice(0, 10);
+    const yesterdayKey = new Date(jstNow.getTime() - 86400000).toISOString().slice(0, 10);
+    // 今日 or 昨日からスタート
+    let cursor = recentDates[0] === todayKey ? todayKey : (recentDates[0] === yesterdayKey ? yesterdayKey : null);
+    if (cursor) {
+      for (const d of recentDates) {
+        if (d === cursor) {
+          streak++;
+          const prev = new Date(cursor + 'T00:00:00Z');
+          prev.setUTCDate(prev.getUTCDate() - 1);
+          cursor = prev.toISOString().slice(0, 10);
+        } else if (d < cursor) {
+          break;
+        }
+      }
+    }
+  }
+
+  // ハッシュタグセット数
+  const hashtagSetCount = db.prepare('SELECT COUNT(*) AS c FROM hashtag_sets WHERE user_id = ?').get(uid).c;
+
+  // インサイト平均（直近30日の posted）
+  const insightAgg = db.prepare(`
+    SELECT
+      AVG(pi.reach) AS avg_reach,
+      AVG(pi.likes) AS avg_likes,
+      AVG(pi.saved) AS avg_saved,
+      AVG(CAST(pi.likes + pi.comments + pi.saved AS REAL) / NULLIF(pi.reach, 0) * 100) AS avg_engagement,
+      COUNT(*) AS sample_size
+    FROM post_insights pi
+    JOIN scheduled_posts sp ON sp.id = pi.post_id
+    WHERE sp.user_id = ?
+      AND sp.last_attempt_at >= datetime('now', '-30 days')
+  `).get(uid);
+
+  res.json({
+    ok: true,
+    stats: {
+      total, posted, scheduled, drafts, failed,
+      posted_this_month: postedThisMonth,
+      streak,
+      hashtag_set_count: hashtagSetCount,
+      avg_reach: Math.round(insightAgg.avg_reach || 0),
+      avg_likes: Math.round(insightAgg.avg_likes || 0),
+      avg_saved: Math.round(insightAgg.avg_saved || 0),
+      avg_engagement: insightAgg.avg_engagement ? Number(insightAgg.avg_engagement).toFixed(1) : '0.0',
+      insight_sample_size: insightAgg.sample_size || 0
+    }
+  });
 });
 
 // ════════════════════════════════════════
@@ -682,7 +976,7 @@ app.get('/api/admin/check', requireAdmin, (req, res) => {
 // ユーザー一覧（トークン期限・投稿統計付き）
 app.get('/api/admin/users', requireAdmin, (req, res) => {
   const users = db.prepare(`
-    SELECT u.id, u.email, u.tag, u.created_at,
+    SELECT u.id, u.email, u.tag, u.plan, u.created_at,
            ia.ig_username, ia.connected_at, ia.token_expires_at,
            (SELECT COUNT(*) FROM scheduled_posts sp WHERE sp.user_id = u.id) AS post_count,
            (SELECT COUNT(*) FROM scheduled_posts sp WHERE sp.user_id = u.id AND sp.status = 'failed') AS failed_count

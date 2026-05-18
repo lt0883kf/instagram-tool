@@ -59,6 +59,20 @@ try { db.exec(`ALTER TABLE scheduled_posts ADD COLUMN retry_count INTEGER NOT NU
 try { db.exec(`ALTER TABLE scheduled_posts ADD COLUMN last_error TEXT NOT NULL DEFAULT ''`); } catch {}
 try { db.exec(`ALTER TABLE scheduled_posts ADD COLUMN last_attempt_at TEXT`); } catch {}
 
+// scheduled_postsテーブルにファーストコメント用カラムを追加（M）
+try { db.exec(`ALTER TABLE scheduled_posts ADD COLUMN first_comment TEXT NOT NULL DEFAULT ''`); } catch {}
+
+// ハッシュタグセット（G）
+db.exec(`
+  CREATE TABLE IF NOT EXISTS hashtag_sets (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name       TEXT    NOT NULL,
+    hashtags   TEXT    NOT NULL,
+    created_at TEXT    NOT NULL DEFAULT (datetime('now'))
+  )
+`);
+
 // スケジュール投稿
 db.exec(`
   CREATE TABLE IF NOT EXISTS scheduled_posts (

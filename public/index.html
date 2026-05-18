@@ -287,6 +287,8 @@ body { font-family: var(--font); background: var(--bg-3); color: var(--text); fo
 .post-status.posted { background:var(--success-bg);color:var(--success); }
 .post-status.failed { background:#ffeaea;color:#c62828; }
 .post-error-msg { padding:8px 12px;background:#fff5f5;border-left:3px solid #c62828;font-size:11px;color:#c62828;line-height:1.4;margin:6px 0; }
+.aspect-btn { padding:3px 9px;font-size:11px;border:0.5px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text-2);cursor:pointer;font-family:var(--font); }
+.aspect-btn.active { background:var(--text);color:var(--bg);border-color:var(--text); }
 .post-card-body { padding:10px 12px;font-size:12px;color:var(--text-2);line-height:1.5;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;cursor:pointer;white-space:pre-wrap; }
 .post-card-body.expanded { -webkit-line-clamp:unset;display:block; }
 .post-card-body-toggle { padding:0 12px 8px;font-size:11px;color:var(--info);cursor:pointer;user-select:none; }
@@ -610,8 +612,12 @@ body { font-family: var(--font); background: var(--bg-3); color: var(--text); fo
         <div style="display:flex;border-bottom:0.5px solid var(--border);flex-shrink:0;background:var(--bg);padding:0 4px;">
           <button id="scheduleSubPost" onclick="switchScheduleTab('post',this)"
             style="padding:9px 18px;font-size:12px;font-weight:600;color:var(--text);border:none;background:none;cursor:pointer;border-bottom:2px solid var(--text);font-family:var(--font);">📤 投稿管理</button>
+          <button id="scheduleSubCalendar" onclick="switchScheduleTab('calendar',this)"
+            style="padding:9px 18px;font-size:12px;font-weight:500;color:var(--text-3);border:none;background:none;cursor:pointer;border-bottom:2px solid transparent;font-family:var(--font);">📆 カレンダー</button>
           <button id="scheduleSubMemo" onclick="switchScheduleTab('memo',this)"
             style="padding:9px 18px;font-size:12px;font-weight:500;color:var(--text-3);border:none;background:none;cursor:pointer;border-bottom:2px solid transparent;font-family:var(--font);">📝 コンテンツメモ</button>
+          <button id="scheduleSubHashtags" onclick="switchScheduleTab('hashtags',this)"
+            style="padding:9px 18px;font-size:12px;font-weight:500;color:var(--text-3);border:none;background:none;cursor:pointer;border-bottom:2px solid transparent;font-family:var(--font);">🏷 ハッシュタグセット</button>
         </div>
 
         <!-- 投稿管理パネル -->
@@ -639,6 +645,29 @@ body { font-family: var(--font); background: var(--bg-3); color: var(--text); fo
             </div>
           </div>
           <div id="memoList"></div>
+        </div>
+
+        <!-- カレンダーパネル -->
+        <div id="scheduleCalendarPanel" class="scroll" style="display:none;padding:14px 16px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <button onclick="shiftCalendarMonth(-1)" style="padding:4px 10px;border:0.5px solid var(--border);border-radius:6px;background:var(--bg);cursor:pointer;font-family:var(--font);">‹</button>
+              <span id="calendarMonthLabel" style="font-size:14px;font-weight:600;min-width:120px;text-align:center;"></span>
+              <button onclick="shiftCalendarMonth(1)" style="padding:4px 10px;border:0.5px solid var(--border);border-radius:6px;background:var(--bg);cursor:pointer;font-family:var(--font);">›</button>
+              <button onclick="goToCurrentMonth()" style="padding:4px 10px;font-size:11px;border:0.5px solid var(--border);border-radius:6px;background:var(--bg);cursor:pointer;font-family:var(--font);">今月</button>
+            </div>
+            <div style="font-size:11px;color:var(--text-3);">日付クリックで投稿追加</div>
+          </div>
+          <div id="calendarGrid" style="display:grid;grid-template-columns:repeat(7,1fr);gap:1px;background:var(--border);border:0.5px solid var(--border);border-radius:8px;overflow:hidden;"></div>
+        </div>
+
+        <!-- ハッシュタグセット管理パネル -->
+        <div id="scheduleHashtagsPanel" class="scroll" style="display:none;padding:14px 16px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+            <div style="font-size:13px;color:var(--text-2);">よく使うハッシュタグのセットを管理</div>
+            <button onclick="openHashtagSetEditor()" style="padding:5px 12px;font-size:12px;font-weight:600;border:none;border-radius:6px;background:var(--text);color:var(--bg);cursor:pointer;font-family:var(--font);">＋ 新規作成</button>
+          </div>
+          <div id="hashtagSetList"></div>
         </div>
       </div>
 
@@ -756,7 +785,17 @@ body { font-family: var(--font); background: var(--bg-3); color: var(--text); fo
       <div class="modal-field">
         <label>キャプション・ハッシュタグ</label>
         <textarea id="postModalCaption" rows="7" placeholder="投稿キャプションを入力...&#10;&#10;#ハッシュタグ1 #ハッシュタグ2"></textarea>
-        <div style="font-size:11px;color:var(--text-3);margin-top:4px;">ハッシュタグはキャプション末尾にそのまま入力できます</div>
+        <div style="display:flex;gap:6px;margin-top:6px;align-items:center;flex-wrap:wrap;">
+          <select id="hashtagSetSelect" onchange="insertHashtagSet(this.value);this.value=''" style="font-size:11px;padding:4px 8px;border:0.5px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text-2);">
+            <option value="">📂 保存済みセットから挿入...</option>
+          </select>
+          <button type="button" onclick="saveCurrentHashtags()" style="font-size:11px;padding:4px 10px;border:0.5px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text-2);cursor:pointer;">💾 タグをセット保存</button>
+          <button type="button" onclick="splitHashtagsToFirstComment()" style="font-size:11px;padding:4px 10px;border:0.5px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text-2);cursor:pointer;">↓ タグを1コメに分離</button>
+        </div>
+      </div>
+      <div class="modal-field">
+        <label>ファーストコメント（任意・投稿後に自動で1stコメント投稿）</label>
+        <textarea id="postModalFirstComment" rows="3" placeholder="ハッシュタグを1stコメントに分離するとキャプションがすっきり見えます。例: #ハッシュタグ1 #ハッシュタグ2"></textarea>
       </div>
       <div class="modal-field">
         <label>予約日時（任意）</label>
@@ -771,6 +810,13 @@ body { font-family: var(--font); background: var(--bg-3); color: var(--text); fo
         <input type="file" id="postModalImageInput" accept="image/*" multiple style="display:none;" onchange="handlePostModalImage(this)">
         <div id="postModalImagePreviewGrid" style="display:none;display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;"></div>
         <div id="postModalImageError" style="display:none;font-size:11px;color:var(--danger);margin-top:4px;"></div>
+        <div id="postModalAspectRow" style="display:none;margin-top:8px;gap:6px;flex-wrap:wrap;font-size:11px;align-items:center;">
+          <span style="color:var(--text-3);">縦横比:</span>
+          <button type="button" class="aspect-btn active" data-ar="original" onclick="setImageAspect(this,'original')">元のまま</button>
+          <button type="button" class="aspect-btn" data-ar="1:1" onclick="setImageAspect(this,'1:1')">1:1 (正方形)</button>
+          <button type="button" class="aspect-btn" data-ar="4:5" onclick="setImageAspect(this,'4:5')">4:5 (縦長)</button>
+          <button type="button" class="aspect-btn" data-ar="9:16" onclick="setImageAspect(this,'9:16')">9:16 (リール)</button>
+        </div>
       </div>
     </div>
     <div class="modal-footer">
@@ -2992,6 +3038,9 @@ async function checkAuth() {
     if (res.status === 401) { location.href = '/login.html'; return; }
     const data = await res.json();
 
+    // ハッシュタグセットを先読み
+    loadHashtagSets();
+
     // ヘッダーにメールを表示
     document.getElementById('headerEmail').textContent = data.email;
 
@@ -3777,15 +3826,20 @@ async function loadPosts() {
 
 // ── 投稿管理サブタブ切り替え ──
 function switchScheduleTab(tab, el) {
-  ['scheduleSubPost', 'scheduleSubMemo'].forEach(id => {
+  ['scheduleSubPost', 'scheduleSubCalendar', 'scheduleSubMemo', 'scheduleSubHashtags'].forEach(id => {
     const btn = document.getElementById(id);
+    if (!btn) return;
     const active = btn === el;
     btn.style.color = active ? 'var(--text)' : 'var(--text-3)';
     btn.style.fontWeight = active ? '600' : '500';
     btn.style.borderBottom = active ? '2px solid var(--text)' : '2px solid transparent';
   });
   document.getElementById('schedulePostPanel').style.display = tab === 'post' ? '' : 'none';
+  document.getElementById('scheduleCalendarPanel').style.display = tab === 'calendar' ? '' : 'none';
   document.getElementById('scheduleMemoPanel').style.display = tab === 'memo' ? '' : 'none';
+  document.getElementById('scheduleHashtagsPanel').style.display = tab === 'hashtags' ? '' : 'none';
+  if (tab === 'calendar') renderCalendar();
+  if (tab === 'hashtags') renderHashtagSetList();
 }
 
 function filterPosts(filter, el) {
@@ -4003,14 +4057,313 @@ async function editMemo(id) {
 
 let postModalImageUrls = []; // 複数画像URL配列
 
+// ════════════════════════════════════════
+// H. 投稿カレンダー
+// ════════════════════════════════════════
+let calendarMonth = new Date(); // 表示中の月（任意の日付を持つDateオブジェクト）
+calendarMonth.setDate(1);
+
+function shiftCalendarMonth(diff) {
+  calendarMonth.setMonth(calendarMonth.getMonth() + diff);
+  renderCalendar();
+}
+function goToCurrentMonth() {
+  calendarMonth = new Date();
+  calendarMonth.setDate(1);
+  renderCalendar();
+}
+
+function renderCalendar() {
+  const grid = document.getElementById('calendarGrid');
+  const label = document.getElementById('calendarMonthLabel');
+  if (!grid || !label) return;
+
+  const year = calendarMonth.getFullYear();
+  const month = calendarMonth.getMonth();
+  label.textContent = `${year}年${month + 1}月`;
+
+  // 月初の曜日（0=日）と日数
+  const firstDow = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const todayKey = new Date().toISOString().slice(0, 10);
+
+  // 日付ごとに投稿をグルーピング（caption sourceのみ）
+  const postsByDate = {};
+  allPosts.filter(p => !p.source || p.source === 'caption').forEach(p => {
+    let dateKey;
+    if (p.scheduled_at) {
+      dateKey = p.scheduled_at.slice(0, 10);
+    } else if (p.status === 'posted' && p.last_attempt_at) {
+      dateKey = p.last_attempt_at.slice(0, 10);
+    } else {
+      return; // 下書き＆未予約は表示しない
+    }
+    if (!postsByDate[dateKey]) postsByDate[dateKey] = [];
+    postsByDate[dateKey].push(p);
+  });
+
+  const cells = [];
+  // 曜日ヘッダー
+  ['日','月','火','水','木','金','土'].forEach((dow, i) => {
+    const color = i === 0 ? '#c62828' : i === 6 ? '#1976d2' : 'var(--text-3)';
+    cells.push(`<div style="background:var(--bg);padding:6px 0;text-align:center;font-size:11px;font-weight:600;color:${color};">${dow}</div>`);
+  });
+  // 月初までの空セル
+  for (let i = 0; i < firstDow; i++) {
+    cells.push('<div style="background:var(--bg);min-height:80px;"></div>');
+  }
+  // 日付セル
+  for (let day = 1; day <= daysInMonth; day++) {
+    const dateKey = `${year}-${String(month + 1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+    const isToday = dateKey === todayKey;
+    const dayPosts = postsByDate[dateKey] || [];
+    const dow = new Date(year, month, day).getDay();
+    const dayColor = dow === 0 ? '#c62828' : dow === 6 ? '#1976d2' : 'var(--text)';
+
+    // サムネ最大3枚
+    const thumbs = dayPosts.slice(0, 3).map(p => {
+      let src = '';
+      try { const u = JSON.parse(p.image_url); src = Array.isArray(u) ? u[0] : u; }
+      catch { src = p.image_url; }
+      if (!src) return `<div style="width:18px;height:18px;border-radius:3px;background:var(--bg-3);font-size:9px;display:flex;align-items:center;justify-content:center;color:var(--text-3);">${p.status === 'failed' ? '⚠️' : '📝'}</div>`;
+      const border = p.status === 'failed' ? 'box-shadow:0 0 0 1px #c62828;' : '';
+      return `<div style="width:18px;height:18px;border-radius:3px;overflow:hidden;${border}"><img src="${escHtml(src)}" style="width:100%;height:100%;object-fit:cover;" loading="lazy"></div>`;
+    }).join('');
+    const moreLabel = dayPosts.length > 3 ? `<span style="font-size:10px;color:var(--text-3);">+${dayPosts.length - 3}</span>` : '';
+
+    const bg = isToday ? '#fff8e1' : 'var(--bg)';
+    cells.push(`
+      <div onclick="openCalendarDay('${dateKey}')" style="background:${bg};min-height:80px;padding:6px;cursor:pointer;display:flex;flex-direction:column;gap:4px;transition:background 0.1s;" onmouseover="this.style.background='var(--bg-3)'" onmouseout="this.style.background='${bg}'">
+        <div style="font-size:11px;font-weight:${isToday ? '700' : '500'};color:${dayColor};">${day}</div>
+        ${thumbs ? `<div style="display:flex;flex-wrap:wrap;gap:2px;align-items:center;">${thumbs}${moreLabel}</div>` : ''}
+        ${dayPosts.length > 0 ? `<div style="font-size:10px;color:var(--text-3);margin-top:auto;">${dayPosts.length}件</div>` : ''}
+      </div>
+    `);
+  }
+  grid.innerHTML = cells.join('');
+}
+
+// 日付クリック：投稿があれば一覧、なければ新規モーダル
+function openCalendarDay(dateKey) {
+  const dayPosts = allPosts.filter(p => {
+    if (!p.source || p.source === 'caption') {
+      const d = p.scheduled_at ? p.scheduled_at.slice(0,10) : (p.last_attempt_at?.slice(0,10) || '');
+      return d === dateKey;
+    }
+    return false;
+  });
+  if (dayPosts.length === 0) {
+    // 新規モーダル（日時プリセット = その日の 09:00）
+    openPostModal({});
+    document.getElementById('postModalDate').value = `${dateKey}T09:00`;
+    return;
+  }
+  // 既存投稿: 投稿管理タブに切り替え+その投稿IDをハイライト（簡易実装）
+  switchScheduleTab('post', document.getElementById('scheduleSubPost'));
+  setTimeout(() => {
+    const firstId = dayPosts[0].id;
+    const el = document.querySelector(`[onclick*="editPost(${firstId})"]`)?.closest('.post-card');
+    if (el) { el.scrollIntoView({block:'center',behavior:'smooth'}); el.style.boxShadow = '0 0 0 2px var(--info)'; setTimeout(() => el.style.boxShadow = '', 1500); }
+  }, 100);
+}
+
+// ════════════════════════════════════════
+// G. ハッシュタグセット管理（管理タブ用UI）
+// ════════════════════════════════════════
+function renderHashtagSetList() {
+  const list = document.getElementById('hashtagSetList');
+  if (!list) return;
+  if (hashtagSets.length === 0) {
+    list.innerHTML = '<div class="empty-state"><div class="empty-icon">🏷</div><p>ハッシュタグセットがありません</p><small>「＋ 新規作成」から登録、または投稿モーダルの「💾 タグをセット保存」からも追加できます</small></div>';
+    return;
+  }
+  list.innerHTML = hashtagSets.map(s => `
+    <div class="post-card">
+      <div class="post-card-header" style="display:flex;align-items:center;gap:10px;">
+        <div style="flex:1;min-width:0;">
+          <span class="post-card-title">${escHtml(s.name)}</span>
+          <div class="post-card-date">${escHtml(s.hashtags.split(/\s+/).filter(t => t.startsWith('#')).length)}個のタグ</div>
+        </div>
+      </div>
+      <div class="post-card-body" style="font-family:monospace;font-size:11px;color:var(--info);">${escHtml(s.hashtags)}</div>
+      <div class="post-card-actions">
+        <button class="post-action-btn" onclick="copyHashtagSet(${s.id})">コピー</button>
+        <button class="post-action-btn" onclick="openHashtagSetEditor(${s.id})">編集</button>
+        <button class="post-action-btn danger" onclick="deleteHashtagSet(${s.id})">削除</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function copyHashtagSet(id) {
+  const s = hashtagSets.find(x => x.id === id);
+  if (!s) return;
+  navigator.clipboard.writeText(s.hashtags).then(() => showToast('コピーしました ✓'));
+}
+
+async function deleteHashtagSet(id) {
+  const s = hashtagSets.find(x => x.id === id);
+  if (!s) return;
+  if (!confirm(`「${s.name}」を削除しますか？`)) return;
+  try {
+    await fetch(`/api/hashtag-sets/${id}`, { method: 'DELETE' });
+    await loadHashtagSets();
+    renderHashtagSetList();
+    refreshHashtagSetSelect();
+    showToast('削除しました');
+  } catch {
+    showToast('削除に失敗しました');
+  }
+}
+
+async function openHashtagSetEditor(id) {
+  const existing = id ? hashtagSets.find(s => s.id === id) : null;
+  const name = prompt('セット名', existing?.name || '');
+  if (!name?.trim()) return;
+  const hashtags = prompt('ハッシュタグ（スペース区切り）', existing?.hashtags || '');
+  if (!hashtags?.trim()) return;
+  try {
+    if (id) {
+      await fetch(`/api/hashtag-sets/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: name.trim(), hashtags: hashtags.trim() })
+      });
+    } else {
+      await fetch('/api/hashtag-sets', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: name.trim(), hashtags: hashtags.trim() })
+      });
+    }
+    await loadHashtagSets();
+    renderHashtagSetList();
+    refreshHashtagSetSelect();
+    showToast(id ? '更新しました ✓' : '作成しました ✓');
+  } catch {
+    showToast('保存に失敗しました');
+  }
+}
+
+// ════════════════════════════════════════
+// G. ハッシュタグセット管理（投稿モーダル用）
+// ════════════════════════════════════════
+let hashtagSets = [];
+
+async function loadHashtagSets() {
+  try {
+    const res = await fetch('/api/hashtag-sets');
+    if (!res.ok) return;
+    hashtagSets = await res.json();
+  } catch {}
+}
+
+function refreshHashtagSetSelect() {
+  const sel = document.getElementById('hashtagSetSelect');
+  if (!sel) return;
+  sel.innerHTML = '<option value="">📂 保存済みセットから挿入...</option>' +
+    hashtagSets.map(s => `<option value="${s.id}">${escHtml(s.name)}</option>`).join('');
+}
+
+function insertHashtagSet(id) {
+  if (!id) return;
+  const set = hashtagSets.find(s => String(s.id) === String(id));
+  if (!set) return;
+  const ta = document.getElementById('postModalCaption');
+  const cur = ta.value.trimEnd();
+  ta.value = cur + (cur ? '\n\n' : '') + set.hashtags;
+  showToast(`「${set.name}」を挿入しました`);
+}
+
+async function saveCurrentHashtags() {
+  const cap = document.getElementById('postModalCaption').value;
+  // キャプションから#を抽出
+  const tags = cap.split(/\s+/).filter(w => w.startsWith('#')).join(' ');
+  if (!tags) return showToast('ハッシュタグが見つかりません');
+  const name = prompt('セット名を入力してください', `セット${hashtagSets.length + 1}`);
+  if (!name?.trim()) return;
+  try {
+    const res = await fetch('/api/hashtag-sets', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: name.trim(), hashtags: tags })
+    });
+    if (!res.ok) throw new Error();
+    await loadHashtagSets();
+    refreshHashtagSetSelect();
+    showToast('ハッシュタグセットを保存しました ✓');
+  } catch {
+    showToast('保存に失敗しました');
+  }
+}
+
+// M. ハッシュタグをファーストコメントに分離
+function splitHashtagsToFirstComment() {
+  const ta = document.getElementById('postModalCaption');
+  const fc = document.getElementById('postModalFirstComment');
+  const lines = ta.value.split('\n');
+  // ハッシュタグだけの行と、それ以外の行を分ける
+  const tagLines = [], textLines = [];
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed) { textLines.push(line); continue; }
+    // 行内の全ての単語が # で始まっているか
+    const words = trimmed.split(/\s+/);
+    if (words.every(w => w.startsWith('#'))) {
+      tagLines.push(trimmed);
+    } else {
+      // 行末の #タグ群を分離
+      const tagMatch = line.match(/((?:\s+#\S+)+)\s*$/);
+      if (tagMatch) {
+        tagLines.push(tagMatch[1].trim());
+        textLines.push(line.slice(0, tagMatch.index).trimEnd());
+      } else {
+        textLines.push(line);
+      }
+    }
+  }
+  const allTags = tagLines.join(' ').trim();
+  if (!allTags) return showToast('ハッシュタグが見つかりません');
+  ta.value = textLines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  const existing = fc.value.trim();
+  fc.value = existing ? existing + '\n\n' + allTags : allTags;
+  showToast('ハッシュタグを1コメに移動しました ✓');
+}
+
+// 画像の縦横比設定（Cloudinary URL transformation を使う）
+let postModalAspect = 'original';
+let postModalImageUrlsOriginal = []; // 元URLを保持
+
 function resetPostModalImage() {
   postModalImageUrls = [];
+  postModalImageUrlsOriginal = [];
+  postModalAspect = 'original';
   const grid = document.getElementById('postModalImagePreviewGrid');
   grid.innerHTML = '';
   grid.style.display = 'none';
   document.getElementById('postModalImageArea').style.display = '';
   document.getElementById('postModalImageInput').value = '';
   document.getElementById('postModalImageError').style.display = 'none';
+  const ar = document.getElementById('postModalAspectRow');
+  if (ar) ar.style.display = 'none';
+  document.querySelectorAll('.aspect-btn').forEach(b => b.classList.toggle('active', b.dataset.ar === 'original'));
+}
+
+// Cloudinary URL に縦横比変換パラメータを追加
+function applyCloudinaryAspect(url, aspect) {
+  if (aspect === 'original' || !url) return url;
+  if (!/res\.cloudinary\.com/.test(url)) return url; // Cloudinary以外はそのまま
+  // 既存の変換パラメータをスキップして、新規 c_fill,ar_X:Y を挿入
+  // パターン: .../upload/[既存変換/]vXXXX/...
+  return url.replace(/(\/upload\/)(?:[^/]+\/)?(v\d+\/)/, `$1c_fill,ar_${aspect}/$2`);
+}
+
+function setImageAspect(btn, aspect) {
+  postModalAspect = aspect;
+  document.querySelectorAll('.aspect-btn').forEach(b => b.classList.toggle('active', b === btn));
+  // 表示URLを変換
+  postModalImageUrls = postModalImageUrlsOriginal.map(u => applyCloudinaryAspect(u, aspect));
+  renderPostModalPreviews();
 }
 
 function renderPostModalPreviews() {
@@ -4055,7 +4408,8 @@ async function handlePostModalImage(input) {
       const res = await fetch('/api/upload', { method: 'POST', body: formData });
       const data = await safeJson(res);
       if (!res.ok) throw new Error(data.error || 'アップロード失敗');
-      postModalImageUrls.push(data.url);
+      postModalImageUrlsOriginal.push(data.url);
+      postModalImageUrls.push(applyCloudinaryAspect(data.url, postModalAspect));
     } catch (e) {
       document.getElementById('postModalImageError').textContent = '画像のアップロードに失敗しました: ' + e.message;
       document.getElementById('postModalImageError').style.display = 'block';
@@ -4063,6 +4417,9 @@ async function handlePostModalImage(input) {
   }
   input.value = '';
   renderPostModalPreviews();
+  if (postModalImageUrls.length > 0) {
+    document.getElementById('postModalAspectRow').style.display = 'flex';
+  }
 }
 
 function openPostModal(prefill) {
@@ -4072,8 +4429,10 @@ function openPostModal(prefill) {
   // キャプション＋ハッシュタグを結合して表示
   const captionParts = [prefill?.caption || '', prefill?.hashtags || ''].filter(Boolean);
   document.getElementById('postModalCaption').value = captionParts.join('\n\n');
+  document.getElementById('postModalFirstComment').value = '';
   document.getElementById('postModalDate').value = '';
   resetPostModalImage();
+  refreshHashtagSetSelect();
   document.getElementById('postModal').style.display = 'flex';
 }
 
@@ -4086,6 +4445,8 @@ function editPost(id) {
   // キャプション＋ハッシュタグを結合して表示
   const captionParts = [p.caption || '', p.hashtags || ''].filter(Boolean);
   document.getElementById('postModalCaption').value = captionParts.join('\n\n');
+  document.getElementById('postModalFirstComment').value = p.first_comment || '';
+  refreshHashtagSetSelect();
   if (p.scheduled_at) {
     const d = parseLocalDt(p.scheduled_at);
     const pad = n => String(n).padStart(2,'0');
@@ -4103,7 +4464,12 @@ function editPost(id) {
     } catch {
       postModalImageUrls = [p.image_url];
     }
+    // 編集時は変換済みURLをそのまま元として扱う（既存挙動維持）
+    postModalImageUrlsOriginal = [...postModalImageUrls];
     renderPostModalPreviews();
+    if (postModalImageUrls.length > 0) {
+      document.getElementById('postModalAspectRow').style.display = 'flex';
+    }
   }
   document.getElementById('postModal').style.display = 'flex';
 }
@@ -4117,6 +4483,7 @@ async function savePost() {
   const title = document.getElementById('postModalTitleInput').value.trim();
   const caption = document.getElementById('postModalCaption').value.trim();
   const hashtags = ''; // ハッシュタグはキャプション欄に統合
+  const first_comment = document.getElementById('postModalFirstComment').value.trim();
   const scheduled_at = document.getElementById('postModalDate').value || null;
   // 画像URL: 1枚は文字列、複数はJSON配列
   const image_url = postModalImageUrls.length === 0 ? '' :
@@ -4134,7 +4501,7 @@ async function savePost() {
       const res = await fetch(`/api/posts/${editingPostId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title, caption, hashtags, scheduled_at, status, image_url })
+        body: JSON.stringify({ title, caption, hashtags, scheduled_at, status, image_url, first_comment })
       });
       if (!res.ok) throw new Error();
       showToast('投稿を更新しました ✓');
@@ -4142,7 +4509,7 @@ async function savePost() {
       const res = await fetch('/api/posts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title, caption, hashtags, scheduled_at, image_url })
+        body: JSON.stringify({ title, caption, hashtags, scheduled_at, image_url, first_comment })
       });
       if (!res.ok) throw new Error();
       showToast('投稿を保存しました ✓');

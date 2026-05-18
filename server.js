@@ -332,35 +332,35 @@ app.delete('/api/captions/:id', requireAuth, (req, res) => {
 // 一覧取得
 app.get('/api/posts', requireAuth, (req, res) => {
   const rows = db.prepare(
-    'SELECT id, title, caption, hashtags, scheduled_at, status, image_url, source, retry_count, last_error, last_attempt_at, created_at FROM scheduled_posts WHERE user_id = ? ORDER BY COALESCE(scheduled_at, created_at) ASC'
+    'SELECT id, title, caption, hashtags, scheduled_at, status, image_url, source, retry_count, last_error, last_attempt_at, first_comment, created_at FROM scheduled_posts WHERE user_id = ? ORDER BY COALESCE(scheduled_at, created_at) ASC'
   ).all(req.user.id);
   res.json(rows);
 });
 
 // 作成
 app.post('/api/posts', requireAuth, (req, res) => {
-  const { title, caption, hashtags, scheduled_at, image_url, source } = req.body;
+  const { title, caption, hashtags, scheduled_at, image_url, source, first_comment } = req.body;
   if (!caption) return res.status(400).json({ error: 'captionは必須です' });
   const src = ['caption', 'copywriting', 'reel'].includes(source) ? source : 'caption';
   const result = db.prepare(
-    'INSERT INTO scheduled_posts (user_id, title, caption, hashtags, scheduled_at, status, image_url, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
-  ).run(req.user.id, title || '', caption, hashtags || '', scheduled_at || null, scheduled_at ? 'scheduled' : 'draft', image_url || '', src);
+    'INSERT INTO scheduled_posts (user_id, title, caption, hashtags, scheduled_at, status, image_url, source, first_comment) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+  ).run(req.user.id, title || '', caption, hashtags || '', scheduled_at || null, scheduled_at ? 'scheduled' : 'draft', image_url || '', src, first_comment || '');
   res.json({ ok: true, id: result.lastInsertRowid });
 });
 
 // 更新
 app.put('/api/posts/:id', requireAuth, (req, res) => {
-  const { title, caption, hashtags, scheduled_at, status, image_url, source } = req.body;
+  const { title, caption, hashtags, scheduled_at, status, image_url, source, first_comment } = req.body;
   const src = ['caption', 'copywriting', 'reel'].includes(source) ? source : undefined;
   // sourceが渡された場合のみ更新、なければ現状維持
   if (src) {
     db.prepare(
-      'UPDATE scheduled_posts SET title=?, caption=?, hashtags=?, scheduled_at=?, status=?, image_url=?, source=? WHERE id=? AND user_id=?'
-    ).run(title || '', caption || '', hashtags || '', scheduled_at || null, status || 'draft', image_url || '', src, req.params.id, req.user.id);
+      'UPDATE scheduled_posts SET title=?, caption=?, hashtags=?, scheduled_at=?, status=?, image_url=?, source=?, first_comment=? WHERE id=? AND user_id=?'
+    ).run(title || '', caption || '', hashtags || '', scheduled_at || null, status || 'draft', image_url || '', src, first_comment || '', req.params.id, req.user.id);
   } else {
     db.prepare(
-      'UPDATE scheduled_posts SET title=?, caption=?, hashtags=?, scheduled_at=?, status=?, image_url=? WHERE id=? AND user_id=?'
-    ).run(title || '', caption || '', hashtags || '', scheduled_at || null, status || 'draft', image_url || '', req.params.id, req.user.id);
+      'UPDATE scheduled_posts SET title=?, caption=?, hashtags=?, scheduled_at=?, status=?, image_url=?, first_comment=? WHERE id=? AND user_id=?'
+    ).run(title || '', caption || '', hashtags || '', scheduled_at || null, status || 'draft', image_url || '', first_comment || '', req.params.id, req.user.id);
   }
   res.json({ ok: true });
 });
@@ -368,6 +368,36 @@ app.put('/api/posts/:id', requireAuth, (req, res) => {
 // 削除
 app.delete('/api/posts/:id', requireAuth, (req, res) => {
   db.prepare('DELETE FROM scheduled_posts WHERE id = ? AND user_id = ?')
+    .run(req.params.id, req.user.id);
+  res.json({ ok: true });
+});
+
+// ════════════════════════════════════════
+// ハッシュタグセット API（G）
+// ════════════════════════════════════════
+app.get('/api/hashtag-sets', requireAuth, (req, res) => {
+  const sets = db.prepare('SELECT * FROM hashtag_sets WHERE user_id = ? ORDER BY created_at DESC')
+    .all(req.user.id);
+  res.json(sets);
+});
+
+app.post('/api/hashtag-sets', requireAuth, (req, res) => {
+  const { name, hashtags } = req.body;
+  if (!name?.trim() || !hashtags?.trim()) return res.status(400).json({ error: '名前とハッシュタグは必須です' });
+  const r = db.prepare('INSERT INTO hashtag_sets (user_id, name, hashtags) VALUES (?, ?, ?)')
+    .run(req.user.id, name.trim(), hashtags.trim());
+  res.json({ ok: true, id: r.lastInsertRowid });
+});
+
+app.put('/api/hashtag-sets/:id', requireAuth, (req, res) => {
+  const { name, hashtags } = req.body;
+  db.prepare('UPDATE hashtag_sets SET name = ?, hashtags = ? WHERE id = ? AND user_id = ?')
+    .run(name?.trim() ?? '', hashtags?.trim() ?? '', req.params.id, req.user.id);
+  res.json({ ok: true });
+});
+
+app.delete('/api/hashtag-sets/:id', requireAuth, (req, res) => {
+  db.prepare('DELETE FROM hashtag_sets WHERE id = ? AND user_id = ?')
     .run(req.params.id, req.user.id);
   res.json({ ok: true });
 });
@@ -530,7 +560,12 @@ app.post('/api/posts/:id/publish', requireAuth, async (req, res) => {
 
   const attemptAt = new Date().toISOString().slice(0, 19).replace('T', ' ');
   try {
-    const igPostId = await publishToInstagram(igAccount, image_url, caption);
+    // ファーストコメントを取得（body優先、なければDB値）
+    const firstComment = (req.body.first_comment ?? post.first_comment ?? '').trim();
+    if (req.body.first_comment !== undefined && req.body.first_comment !== post.first_comment) {
+      db.prepare('UPDATE scheduled_posts SET first_comment = ? WHERE id = ?').run(firstComment, post.id);
+    }
+    const igPostId = await publishToInstagram(igAccount, image_url, caption, firstComment);
     // 成功：ステータス更新＋エラー情報クリア
     db.prepare(`UPDATE scheduled_posts SET status='posted', last_error='', last_attempt_at=? WHERE id=?`)
       .run(attemptAt, post.id);
@@ -651,7 +686,7 @@ app.delete('/api/admin/users/:id', requireAdmin, (req, res) => {
 // ════════════════════════════════════════
 // 共通：Instagram投稿処理
 // ════════════════════════════════════════
-async function publishToInstagram(igAccount, image_url_or_urls, caption) {
+async function publishToInstagram(igAccount, image_url_or_urls, caption, firstComment) {
   const token = igAccount.access_token;
   const igId  = igAccount.ig_user_id;
 
@@ -707,6 +742,25 @@ async function publishToInstagram(igAccount, image_url_or_urls, caption) {
   });
   const publishData = await publishRes.json();
   if (!publishData.id) throw new Error('投稿失敗: ' + (publishData.error?.message || JSON.stringify(publishData)));
+
+  // ファーストコメント自動投稿（失敗してもメイン投稿は成功扱い）
+  if (firstComment?.trim()) {
+    try {
+      const commentRes = await fetch(`https://graph.instagram.com/v21.0/${publishData.id}/comments`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: firstComment.trim(), access_token: token })
+      });
+      const commentData = await commentRes.json();
+      if (!commentData.id) {
+        console.warn(`⚠️ [FIRST-COMMENT] media_id=${publishData.id} 失敗:`, commentData.error?.message || JSON.stringify(commentData));
+      } else {
+        console.log(`💬 [FIRST-COMMENT] media_id=${publishData.id} comment_id=${commentData.id}`);
+      }
+    } catch (e) {
+      console.warn(`⚠️ [FIRST-COMMENT] media_id=${publishData.id} 例外:`, e.message);
+    }
+  }
 
   return publishData.id;
 }
@@ -858,7 +912,7 @@ cron.schedule('* * * * *', async () => {
         continue;
       }
       const caption = [post.caption, post.hashtags].filter(Boolean).join('\n\n');
-      const igPostId = await publishToInstagram(igAccount, post.image_url, caption);
+      const igPostId = await publishToInstagram(igAccount, post.image_url, caption, post.first_comment);
       db.prepare(`UPDATE scheduled_posts SET status='posted', last_error='', last_attempt_at=? WHERE id=?`)
         .run(attemptAt, post.id);
       console.log(`✅ [SCHEDULER] post_id=${post.id} ig_post_id=${igPostId} 自動投稿完了`);

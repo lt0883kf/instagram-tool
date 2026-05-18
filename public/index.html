@@ -2885,7 +2885,20 @@ function appendCopywritingMsgStructured(parsed) {
   saveBtn.className = 'apply-btn';
   saveBtn.style.cssText = 'margin:0;font-size:11px;';
   saveBtn.textContent = '📅 管理へ保存';
-  const saveText = [parsed.caption, parsed.hashtags?.map(h => h.startsWith('#') ? h : '#'+h).join(' ')].filter(Boolean).join('\n\n');
+  // 保存テキスト：caption + slides + hashtags をすべて結合
+  const saveParts = [];
+  if (parsed.caption) saveParts.push(parsed.caption);
+  if (parsed.slides?.length > 0) {
+    saveParts.push(parsed.slides.map((s, i) => {
+      const num = s.slide ?? (i + 1);
+      const content = s.text || s.body || '';
+      return `【${num}枚目】\n${content}`;
+    }).join('\n\n'));
+  }
+  if (parsed.hashtags?.length > 0) {
+    saveParts.push(parsed.hashtags.map(h => h.startsWith('#') ? h : '#' + h).join(' '));
+  }
+  const saveText = saveParts.join('\n\n');
   saveBtn.addEventListener('click', () => saveContentToSchedule(saveText, saveBtn));
   saveArea.appendChild(saveBtn);
   container.appendChild(saveArea);

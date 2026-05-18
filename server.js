@@ -131,7 +131,7 @@ app.post('/auth/logout', (req, res) => {
 // ログイン状態確認（ページ読み込み時に呼ぶ）
 app.get('/auth/me', requireAuth, (req, res) => {
   const igAccounts = db.prepare(
-    'SELECT ig_user_id, ig_username, connected_at FROM instagram_accounts WHERE user_id = ?'
+    'SELECT ig_user_id, ig_username, connected_at, token_expires_at FROM instagram_accounts WHERE user_id = ?'
   ).all(req.user.id);
   res.json({ email: req.user.email, igAccounts });
 });
@@ -190,12 +190,13 @@ app.get('/auth/instagram/callback', async (req, res) => {
 
     // DBに保存（既存は上書き）
     db.prepare(`
-      INSERT INTO instagram_accounts (user_id, ig_user_id, ig_username, access_token)
-      VALUES (?, ?, ?, ?)
+      INSERT INTO instagram_accounts (user_id, ig_user_id, ig_username, access_token, token_expires_at)
+      VALUES (?, ?, ?, ?, datetime('now', '+59 days'))
       ON CONFLICT(user_id, ig_user_id) DO UPDATE SET
-        ig_username  = excluded.ig_username,
-        access_token = excluded.access_token,
-        connected_at = datetime('now')
+        ig_username      = excluded.ig_username,
+        access_token     = excluded.access_token,
+        token_expires_at = excluded.token_expires_at,
+        connected_at     = datetime('now')
     `).run(userId, igUserId, igUsername, accessToken);
 
     console.log(`✅ [INSTAGRAM] @${igUsername} 連携完了 (user_id=${userId})`);
@@ -508,39 +509,16 @@ app.post('/api/posts/:id/publish', requireAuth, async (req, res) => {
   const igAccount = db.prepare('SELECT * FROM instagram_accounts WHERE user_id = ? LIMIT 1').get(req.user.id);
   if (!igAccount) return res.status(400).json({ error: 'Instagramが連携されていません' });
 
-  const { image_url } = req.body;
+  const caption = [post.caption, post.hashtags].filter(Boolean).join('\n\n');
+  const image_url = post.image_url;
   if (!image_url) return res.status(400).json({ error: '画像URLが必要です' });
 
-  const caption = [post.caption, post.hashtags].filter(Boolean).join('\n\n');
-
   try {
-    // ① メディアコンテナ作成
-    const containerRes = await fetch(`https://graph.instagram.com/v21.0/${igAccount.ig_user_id}/media`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ image_url, caption, access_token: igAccount.access_token })
-    });
-    const containerData = await containerRes.json();
-    console.log(`📦 [CONTAINER]`, JSON.stringify(containerData));
-    if (!containerData.id) throw new Error('コンテナ作成失敗: ' + (containerData.error?.message || JSON.stringify(containerData)));
-
-    // ② 少し待機（Instagram推奨）
-    await new Promise(r => setTimeout(r, 3000));
-
-    // ③ 投稿公開
-    const publishRes = await fetch(`https://graph.instagram.com/v21.0/${igAccount.ig_user_id}/media_publish`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ creation_id: containerData.id, access_token: igAccount.access_token })
-    });
-    const publishData = await publishRes.json();
-    console.log(`🚀 [PUBLISH]`, JSON.stringify(publishData));
-    if (!publishData.id) throw new Error('投稿失敗: ' + (publishData.error?.message || JSON.stringify(publishData)));
-
-    // ④ ステータス更新
+    const igPostId = await publishToInstagram(igAccount, image_url, caption);
+    // ステータス更新
     db.prepare('UPDATE scheduled_posts SET status = ? WHERE id = ?').run('posted', post.id);
-    console.log(`✅ [POSTED] post_id=${post.id} ig_post_id=${publishData.id}`);
-    res.json({ ok: true, ig_post_id: publishData.id });
+    console.log(`✅ [POSTED] post_id=${post.id} ig_post_id=${igPostId}`);
+    res.json({ ok: true, ig_post_id: igPostId });
   } catch (e) {
     console.error('❌ [PUBLISH ERROR]', e.message);
     res.status(500).json({ error: e.message });
@@ -584,24 +562,59 @@ app.delete('/api/admin/users/:id', requireAdmin, (req, res) => {
 // ════════════════════════════════════════
 // 共通：Instagram投稿処理
 // ════════════════════════════════════════
-async function publishToInstagram(igAccount, image_url, caption) {
+async function publishToInstagram(igAccount, image_url_or_urls, caption) {
   const token = igAccount.access_token;
   const igId  = igAccount.ig_user_id;
 
-  const containerRes = await fetch(`https://graph.instagram.com/v21.0/${igId}/media`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ image_url, caption, access_token: token })
-  });
-  const containerData = await containerRes.json();
-  if (!containerData.id) throw new Error('コンテナ作成失敗: ' + (containerData.error?.message || JSON.stringify(containerData)));
+  // image_url_or_urls は文字列（単画像）またはJSON文字列/配列（カルーセル）
+  let urls = image_url_or_urls;
+  if (typeof urls === 'string') {
+    try { urls = JSON.parse(urls); } catch { urls = [urls]; }
+  }
+  if (!Array.isArray(urls)) urls = [urls];
+  urls = urls.filter(Boolean);
+
+  let creationId;
+
+  if (urls.length === 1) {
+    // 単画像
+    const containerRes = await fetch(`https://graph.instagram.com/v21.0/${igId}/media`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ image_url: urls[0], caption, access_token: token })
+    });
+    const containerData = await containerRes.json();
+    if (!containerData.id) throw new Error('コンテナ作成失敗: ' + (containerData.error?.message || JSON.stringify(containerData)));
+    creationId = containerData.id;
+  } else {
+    // カルーセル
+    const childIds = [];
+    for (const url of urls) {
+      const childRes = await fetch(`https://graph.instagram.com/v21.0/${igId}/media`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ image_url: url, is_carousel_item: true, access_token: token })
+      });
+      const childData = await childRes.json();
+      if (!childData.id) throw new Error('カルーセル子コンテナ作成失敗: ' + (childData.error?.message || JSON.stringify(childData)));
+      childIds.push(childData.id);
+    }
+    const carouselRes = await fetch(`https://graph.instagram.com/v21.0/${igId}/media`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ media_type: 'CAROUSEL', children: childIds.join(','), caption, access_token: token })
+    });
+    const carouselData = await carouselRes.json();
+    if (!carouselData.id) throw new Error('カルーセルコンテナ作成失敗: ' + (carouselData.error?.message || JSON.stringify(carouselData)));
+    creationId = carouselData.id;
+  }
 
   await new Promise(r => setTimeout(r, 3000));
 
   const publishRes = await fetch(`https://graph.instagram.com/v21.0/${igId}/media_publish`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ creation_id: containerData.id, access_token: token })
+    body: JSON.stringify({ creation_id: creationId, access_token: token })
   });
   const publishData = await publishRes.json();
   if (!publishData.id) throw new Error('投稿失敗: ' + (publishData.error?.message || JSON.stringify(publishData)));

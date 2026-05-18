@@ -721,25 +721,22 @@ body { font-family: var(--font); background: var(--bg-3); color: var(--text); fo
         <input type="text" id="postModalTitleInput" placeholder="例：カフェ紹介 vol.1">
       </div>
       <div class="modal-field">
-        <label>キャプション</label>
-        <textarea id="postModalCaption" rows="5" placeholder="投稿キャプションを入力..."></textarea>
-      </div>
-      <div class="modal-field">
-        <label>ハッシュタグ</label>
-        <input type="text" id="postModalHashtags" placeholder="#カフェ #コーヒー">
+        <label>キャプション・ハッシュタグ</label>
+        <textarea id="postModalCaption" rows="7" placeholder="投稿キャプションを入力...&#10;&#10;#ハッシュタグ1 #ハッシュタグ2"></textarea>
+        <div style="font-size:11px;color:var(--text-3);margin-top:4px;">ハッシュタグはキャプション末尾にそのまま入力できます</div>
       </div>
       <div class="modal-field">
         <label>予約日時（任意）</label>
         <input type="datetime-local" id="postModalDate">
       </div>
       <div class="modal-field">
-        <label>投稿画像（任意）</label>
+        <label>投稿画像（任意・最大10枚）</label>
         <div id="postModalImageArea" onclick="document.getElementById('postModalImageInput').click()"
           style="border:1.5px dashed var(--border-2);border-radius:var(--r-md);padding:16px;text-align:center;cursor:pointer;font-size:12px;color:var(--text-3);">
-          🖼 クリックして画像を選択
+          🖼 クリックして画像を選択（複数可）
         </div>
-        <input type="file" id="postModalImageInput" accept="image/*" style="display:none;" onchange="handlePostModalImage(this)">
-        <img id="postModalImagePreview" style="display:none;width:100%;max-height:160px;object-fit:contain;border-radius:var(--r-md);margin-top:8px;">
+        <input type="file" id="postModalImageInput" accept="image/*" multiple style="display:none;" onchange="handlePostModalImage(this)">
+        <div id="postModalImagePreviewGrid" style="display:none;display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;"></div>
         <div id="postModalImageError" style="display:none;font-size:11px;color:var(--danger);margin-top:4px;"></div>
       </div>
     </div>
@@ -2930,6 +2927,19 @@ async function checkAuth() {
     if (data.igAccounts?.length > 0) {
       const acc = data.igAccounts[0];
       document.getElementById('headerIgStatus').textContent = '@' + acc.ig_username;
+
+      // トークン有効期限チェック
+      let expiryHtml = '';
+      if (acc.token_expires_at) {
+        const expiresAt = new Date(acc.token_expires_at);
+        const daysLeft = Math.floor((expiresAt - Date.now()) / 86400000);
+        if (daysLeft <= 7 && daysLeft >= 0) {
+          expiryHtml = `<div style="margin-top:6px;padding:6px 8px;background:#fff8e1;border-radius:6px;border:1px solid #ffe082;font-size:11px;color:#e65100;">⚠️ Instagramトークンがあと${daysLeft}日で期限切れになります。再連携してください。</div>`;
+        } else if (daysLeft < 0) {
+          expiryHtml = `<div style="margin-top:6px;padding:6px 8px;background:#ffeaea;border-radius:6px;border:1px solid #ffcdd2;font-size:11px;color:#c62828;">❌ Instagramトークンが期限切れです。再連携してください。</div>`;
+        }
+      }
+
       document.getElementById('igConnectArea').innerHTML = `
         <div style="display:flex;align-items:center;gap:8px;padding:4px 0;">
           <div style="width:8px;height:8px;border-radius:50%;background:linear-gradient(135deg,#f09433,#bc1888);flex-shrink:0;"></div>
@@ -2938,7 +2948,18 @@ async function checkAuth() {
             <div style="font-size:10px;color:var(--text-3);">連携済み</div>
           </div>
           <button onclick="disconnectIg('${acc.ig_user_id}')" style="margin-left:auto;font-size:10px;color:var(--text-3);border:none;background:none;cursor:pointer;font-family:var(--font);">解除</button>
-        </div>`;
+        </div>
+        ${expiryHtml}`;
+
+      // 期限切れの場合はトーストでも警告
+      if (acc.token_expires_at) {
+        const daysLeft = Math.floor((new Date(acc.token_expires_at) - Date.now()) / 86400000);
+        if (daysLeft < 0) {
+          showToast('⚠️ Instagramトークンが期限切れです。再連携が必要です。');
+        } else if (daysLeft <= 3) {
+          showToast(`⚠️ Instagramトークンがあと${daysLeft}日で期限切れになります`);
+        }
+      }
     }
 
     // プロフィールを読み込む（初期設定の自動反映のため）
@@ -3641,6 +3662,7 @@ function renderPostList() {
         </div>
         <div class="post-card-body">${escHtml(p.caption)}</div>
         <div class="post-card-actions">
+          ${(() => { if (!p.image_url) return ''; try { const u = JSON.parse(p.image_url); return `<span style="font-size:11px;color:var(--text-3);">📸 ${Array.isArray(u)?u.length:1}枚</span>`; } catch { return '<span style="font-size:11px;color:var(--text-3);">📸 1枚</span>'; } })()}
           <button class="post-action-btn" onclick="editPost(${p.id})">編集</button>
           <button class="post-action-btn danger" onclick="deletePost(${p.id})">削除</button>
           ${p.status !== 'posted' ? `<button class="post-action-btn publish" onclick="openPublishModal(${p.id})">📤 投稿する</button>` : ''}
@@ -3649,49 +3671,77 @@ function renderPostList() {
   }).join('');
 }
 
-let postModalImageUrl = '';
+let postModalImageUrls = []; // 複数画像URL配列
 
 function resetPostModalImage() {
-  postModalImageUrl = '';
-  document.getElementById('postModalImagePreview').style.display = 'none';
+  postModalImageUrls = [];
+  const grid = document.getElementById('postModalImagePreviewGrid');
+  grid.innerHTML = '';
+  grid.style.display = 'none';
   document.getElementById('postModalImageArea').style.display = '';
   document.getElementById('postModalImageInput').value = '';
   document.getElementById('postModalImageError').style.display = 'none';
 }
 
-async function handlePostModalImage(input) {
-  const file = input.files[0];
-  if (!file) return;
-  // プレビュー表示
-  const reader = new FileReader();
-  reader.onload = e => {
-    const prev = document.getElementById('postModalImagePreview');
-    prev.src = e.target.result;
-    prev.style.display = 'block';
-    document.getElementById('postModalImageArea').style.display = 'none';
-  };
-  reader.readAsDataURL(file);
-  // アップロード
-  document.getElementById('postModalImageError').style.display = 'none';
-  const formData = new FormData();
-  formData.append('images', file);
-  try {
-    const res = await fetch('/api/upload', { method: 'POST', body: formData });
-    const data = await safeJson(res);
-    if (!res.ok) throw new Error(data.error || 'アップロード失敗');
-    postModalImageUrl = data.url;
-  } catch (e) {
-    document.getElementById('postModalImageError').textContent = '画像のアップロードに失敗しました: ' + e.message;
-    document.getElementById('postModalImageError').style.display = 'block';
+function renderPostModalPreviews() {
+  const grid = document.getElementById('postModalImagePreviewGrid');
+  grid.innerHTML = '';
+  if (postModalImageUrls.length === 0) {
+    grid.style.display = 'none';
+    document.getElementById('postModalImageArea').style.display = '';
+    return;
   }
+  grid.style.display = 'flex';
+  document.getElementById('postModalImageArea').style.display = postModalImageUrls.length < 10 ? '' : 'none';
+  postModalImageUrls.forEach((url, idx) => {
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'position:relative;width:72px;height:72px;flex-shrink:0;';
+    const img = document.createElement('img');
+    img.src = url;
+    img.style.cssText = 'width:72px;height:72px;object-fit:cover;border-radius:6px;';
+    const del = document.createElement('button');
+    del.textContent = '×';
+    del.style.cssText = 'position:absolute;top:-4px;right:-4px;width:18px;height:18px;border-radius:50%;background:#333;color:#fff;border:none;cursor:pointer;font-size:11px;line-height:1;padding:0;';
+    del.onclick = () => { postModalImageUrls.splice(idx, 1); renderPostModalPreviews(); };
+    wrap.appendChild(img);
+    wrap.appendChild(del);
+    grid.appendChild(wrap);
+  });
+  if (postModalImageUrls.length < 10) {
+    document.getElementById('postModalImageArea').textContent = `🖼 追加（${postModalImageUrls.length}/10）`;
+  }
+}
+
+async function handlePostModalImage(input) {
+  const files = Array.from(input.files);
+  if (!files.length) return;
+  document.getElementById('postModalImageError').style.display = 'none';
+
+  for (const file of files) {
+    if (postModalImageUrls.length >= 10) break;
+    const formData = new FormData();
+    formData.append('images', file);
+    try {
+      const res = await fetch('/api/upload', { method: 'POST', body: formData });
+      const data = await safeJson(res);
+      if (!res.ok) throw new Error(data.error || 'アップロード失敗');
+      postModalImageUrls.push(data.url);
+    } catch (e) {
+      document.getElementById('postModalImageError').textContent = '画像のアップロードに失敗しました: ' + e.message;
+      document.getElementById('postModalImageError').style.display = 'block';
+    }
+  }
+  input.value = '';
+  renderPostModalPreviews();
 }
 
 function openPostModal(prefill) {
   editingPostId = null;
   document.getElementById('postModalTitle').textContent = '投稿を作成';
   document.getElementById('postModalTitleInput').value = prefill?.title || '';
-  document.getElementById('postModalCaption').value = prefill?.caption || '';
-  document.getElementById('postModalHashtags').value = prefill?.hashtags || '';
+  // キャプション＋ハッシュタグを結合して表示
+  const captionParts = [prefill?.caption || '', prefill?.hashtags || ''].filter(Boolean);
+  document.getElementById('postModalCaption').value = captionParts.join('\n\n');
   document.getElementById('postModalDate').value = '';
   resetPostModalImage();
   document.getElementById('postModal').style.display = 'flex';
@@ -3703,8 +3753,9 @@ function editPost(id) {
   editingPostId = id;
   document.getElementById('postModalTitle').textContent = '投稿を編集';
   document.getElementById('postModalTitleInput').value = p.title || '';
-  document.getElementById('postModalCaption').value = p.caption || '';
-  document.getElementById('postModalHashtags').value = p.hashtags || '';
+  // キャプション＋ハッシュタグを結合して表示
+  const captionParts = [p.caption || '', p.hashtags || ''].filter(Boolean);
+  document.getElementById('postModalCaption').value = captionParts.join('\n\n');
   if (p.scheduled_at) {
     const d = new Date(p.scheduled_at);
     const pad = n => String(n).padStart(2,'0');
@@ -3713,14 +3764,16 @@ function editPost(id) {
   } else {
     document.getElementById('postModalDate').value = '';
   }
-  // 既存画像があれば表示
+  // 既存画像があれば表示（JSON配列または単URL対応）
   resetPostModalImage();
   if (p.image_url) {
-    postModalImageUrl = p.image_url;
-    const prev = document.getElementById('postModalImagePreview');
-    prev.src = p.image_url;
-    prev.style.display = 'block';
-    document.getElementById('postModalImageArea').style.display = 'none';
+    try {
+      const parsed = JSON.parse(p.image_url);
+      postModalImageUrls = Array.isArray(parsed) ? parsed : [parsed];
+    } catch {
+      postModalImageUrls = [p.image_url];
+    }
+    renderPostModalPreviews();
   }
   document.getElementById('postModal').style.display = 'flex';
 }
@@ -3733,9 +3786,12 @@ function closePostModal() {
 async function savePost() {
   const title = document.getElementById('postModalTitleInput').value.trim();
   const caption = document.getElementById('postModalCaption').value.trim();
-  const hashtags = document.getElementById('postModalHashtags').value.trim();
+  const hashtags = ''; // ハッシュタグはキャプション欄に統合
   const scheduled_at = document.getElementById('postModalDate').value || null;
-  const image_url = postModalImageUrl || '';
+  // 画像URL: 1枚は文字列、複数はJSON配列
+  const image_url = postModalImageUrls.length === 0 ? '' :
+    postModalImageUrls.length === 1 ? postModalImageUrls[0] :
+    JSON.stringify(postModalImageUrls);
 
   if (!caption) return showToast('キャプションを入力してください');
 
@@ -3799,13 +3855,24 @@ function openPublishModal(id) {
   document.getElementById('publishBtn').disabled = false;
   document.getElementById('publishBtn').textContent = '📤 今すぐ投稿';
 
-  // 保存済み画像があれば自動セット
+  // 古いカルーセルラベルがあれば削除
+  document.getElementById('publishCarouselLabel')?.remove();
+  // 保存済み画像があれば自動セット（JSON配列または単URL対応）
   if (p.image_url) {
-    uploadedImageUrl = p.image_url;
+    uploadedImageUrl = p.image_url; // JSON文字列そのまま保持
+    let urls = [];
+    try { const parsed = JSON.parse(p.image_url); urls = Array.isArray(parsed) ? parsed : [parsed]; } catch { urls = [p.image_url]; }
     const prev = document.getElementById('publishImagePreview');
-    prev.src = p.image_url;
+    prev.src = urls[0]; // 先頭画像をプレビュー
     prev.style.display = 'block';
     document.getElementById('publishImageArea').style.display = 'none';
+    if (urls.length > 1) {
+      const label = document.createElement('div');
+      label.id = 'publishCarouselLabel';
+      label.style.cssText = 'font-size:11px;color:var(--text-3);margin-top:4px;';
+      label.textContent = `📸 ${urls.length}枚のカルーセル投稿`;
+      prev.insertAdjacentElement('afterend', label);
+    }
   } else {
     uploadedImageUrl = null;
     document.getElementById('publishImagePreview').style.display = 'none';

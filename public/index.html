@@ -603,9 +603,11 @@ body { font-family: var(--font); background: var(--bg-3); color: var(--text); fo
       <!-- スケジュール管理タブ -->
       <div id="pane-schedule" class="pane">
         <!-- サブタブ -->
-        <div style="display:flex;border-bottom:0.5px solid var(--border);flex-shrink:0;background:var(--bg);">
-          <button class="stab-btn active" id="scheduleSubPost" onclick="switchScheduleTab('post',this)" style="font-size:12px;padding:9px 16px;">📤 投稿管理</button>
-          <button class="stab-btn" id="scheduleSubMemo" onclick="switchScheduleTab('memo',this)" style="font-size:12px;padding:9px 16px;">📝 コンテンツメモ</button>
+        <div style="display:flex;border-bottom:0.5px solid var(--border);flex-shrink:0;background:var(--bg);padding:0 4px;">
+          <button id="scheduleSubPost" onclick="switchScheduleTab('post',this)"
+            style="padding:9px 18px;font-size:12px;font-weight:600;color:var(--text);border:none;background:none;cursor:pointer;border-bottom:2px solid var(--text);font-family:var(--font);">📤 投稿管理</button>
+          <button id="scheduleSubMemo" onclick="switchScheduleTab('memo',this)"
+            style="padding:9px 18px;font-size:12px;font-weight:500;color:var(--text-3);border:none;background:none;cursor:pointer;border-bottom:2px solid transparent;font-family:var(--font);">📝 コンテンツメモ</button>
         </div>
 
         <!-- 投稿管理パネル -->
@@ -3545,7 +3547,13 @@ async function saveContentToSchedule(text, btn, source = 'copywriting') {
   const lines = text.split('\n');
   const hashtags = lines.filter(l => l.trim().startsWith('#')).join(' ');
   const caption = lines.filter(l => !l.trim().startsWith('#')).join('\n').trim();
-  const title = caption.slice(0, 20).trim() + (caption.length > 20 ? '…' : '');
+  // タイトル用：▼見出し・【N枚目】・空行を除いた最初の実テキスト行
+  const cleanLines = lines.filter(l => {
+    const t = l.trim();
+    return t && !t.startsWith('#') && !t.startsWith('▼') && !/^【.+】/.test(t);
+  });
+  const titleBase = cleanLines[0] || caption;
+  const title = titleBase.slice(0, 20).trim() + (titleBase.length > 20 ? '…' : '');
   try {
     const res = await fetch('/api/posts', {
       method: 'POST',
@@ -3742,8 +3750,13 @@ async function loadPosts() {
 
 // ── 投稿管理サブタブ切り替え ──
 function switchScheduleTab(tab, el) {
-  document.querySelectorAll('#pane-schedule .stab-btn').forEach(b => b.classList.remove('active'));
-  el.classList.add('active');
+  ['scheduleSubPost', 'scheduleSubMemo'].forEach(id => {
+    const btn = document.getElementById(id);
+    const active = btn === el;
+    btn.style.color = active ? 'var(--text)' : 'var(--text-3)';
+    btn.style.fontWeight = active ? '600' : '500';
+    btn.style.borderBottom = active ? '2px solid var(--text)' : '2px solid transparent';
+  });
   document.getElementById('schedulePostPanel').style.display = tab === 'post' ? '' : 'none';
   document.getElementById('scheduleMemoPanel').style.display = tab === 'memo' ? '' : 'none';
 }
@@ -3836,7 +3849,12 @@ function renderMemoList() {
     const date = new Date(p.created_at.replace(' ', 'T') + 'Z').toLocaleString('ja-JP', {timeZone:'Asia/Tokyo',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
     const label = sourceLabel[p.source] || p.source;
     const color = sourceBadgeColor[p.source] || 'var(--text-3)';
-    const previewText = p.caption.slice(0, 80) + (p.caption.length > 80 ? '…' : '');
+    // プレビュー：▼見出し・【N枚目】行を除いた実テキストのみ表示
+    const previewLines = p.caption.split('\n').filter(l => {
+      const t = l.trim();
+      return t && !t.startsWith('▼') && !/^【.+】/.test(t);
+    });
+    const previewText = previewLines.join(' ').slice(0, 80) + (previewLines.join(' ').length > 80 ? '…' : '');
     return `
       <div class="post-card">
         <div class="post-card-header" style="display:flex;align-items:center;gap:8px;">
@@ -4033,11 +4051,15 @@ async function savePost() {
 }
 
 async function deletePost(id) {
-  if (!confirm('この投稿を削除しますか？')) return;
+  const post = allPosts.find(p => p.id === id);
+  const isPosted = post?.status === 'posted';
+  const msg = isPosted ? '投稿済みのデータを削除しますか？（Instagramの投稿自体は残ります）' : 'この投稿を削除しますか？';
+  if (!confirm(msg)) return;
   try {
     await fetch(`/api/posts/${id}`, { method: 'DELETE' });
     allPosts = allPosts.filter(p => p.id !== id);
     renderPostList();
+    renderMemoList();
     showToast('削除しました');
   } catch {
     showToast('削除に失敗しました');

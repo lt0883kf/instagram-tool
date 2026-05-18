@@ -73,6 +73,27 @@ db.exec(`
   )
 `);
 
+// scheduled_postsに ig_post_id 追加（J: 投稿インサイト取得用）
+try { db.exec(`ALTER TABLE scheduled_posts ADD COLUMN ig_post_id TEXT NOT NULL DEFAULT ''`); } catch {}
+
+// 投稿インサイトキャッシュ（J）
+db.exec(`
+  CREATE TABLE IF NOT EXISTS post_insights (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    post_id       INTEGER NOT NULL UNIQUE REFERENCES scheduled_posts(id) ON DELETE CASCADE,
+    impressions   INTEGER NOT NULL DEFAULT 0,
+    reach         INTEGER NOT NULL DEFAULT 0,
+    saved         INTEGER NOT NULL DEFAULT 0,
+    likes         INTEGER NOT NULL DEFAULT 0,
+    comments      INTEGER NOT NULL DEFAULT 0,
+    shares        INTEGER NOT NULL DEFAULT 0,
+    profile_visits INTEGER NOT NULL DEFAULT 0,
+    follows       INTEGER NOT NULL DEFAULT 0,
+    is_mock       INTEGER NOT NULL DEFAULT 0,
+    fetched_at    TEXT    NOT NULL DEFAULT (datetime('now'))
+  )
+`);
+
 // スケジュール投稿
 db.exec(`
   CREATE TABLE IF NOT EXISTS scheduled_posts (

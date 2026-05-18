@@ -289,6 +289,13 @@ body { font-family: var(--font); background: var(--bg-3); color: var(--text); fo
 .post-error-msg { padding:8px 12px;background:#fff5f5;border-left:3px solid #c62828;font-size:11px;color:#c62828;line-height:1.4;margin:6px 0; }
 .aspect-btn { padding:3px 9px;font-size:11px;border:0.5px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text-2);cursor:pointer;font-family:var(--font); }
 .aspect-btn.active { background:var(--text);color:var(--bg);border-color:var(--text); }
+.post-insights { padding:12px;background:var(--bg-2);border-top:0.5px solid var(--border); }
+.insight-grid { display:grid;grid-template-columns:repeat(4,1fr);gap:8px; }
+.insight-card { background:var(--bg);padding:8px 10px;border-radius:6px;border:0.5px solid var(--border); }
+.insight-label { font-size:10px;color:var(--text-3);margin-bottom:2px;text-transform:uppercase;letter-spacing:0.04em; }
+.insight-value { font-size:16px;font-weight:700;color:var(--text); }
+.insight-sub { font-size:10px;color:var(--text-3);margin-top:2px; }
+.insight-mock-banner { display:flex;align-items:center;gap:6px;padding:6px 10px;background:#fff8e1;border:0.5px solid #ffe082;border-radius:6px;font-size:11px;color:#e65100;margin-bottom:10px; }
 .post-card-body { padding:10px 12px;font-size:12px;color:var(--text-2);line-height:1.5;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;cursor:pointer;white-space:pre-wrap; }
 .post-card-body.expanded { -webkit-line-clamp:unset;display:block; }
 .post-card-body-toggle { padding:0 12px 8px;font-size:11px;color:var(--info);cursor:pointer;user-select:none; }
@@ -784,7 +791,11 @@ body { font-family: var(--font); background: var(--bg-3); color: var(--text); fo
       </div>
       <div class="modal-field">
         <label>キャプション・ハッシュタグ</label>
-        <textarea id="postModalCaption" rows="7" placeholder="投稿キャプションを入力...&#10;&#10;#ハッシュタグ1 #ハッシュタグ2"></textarea>
+        <textarea id="postModalCaption" rows="7" placeholder="投稿キャプションを入力...&#10;&#10;#ハッシュタグ1 #ハッシュタグ2" oninput="updatePostModalCounters()"></textarea>
+        <div id="postModalCaptionCounter" style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--text-3);margin-top:4px;">
+          <span><span id="postModalCharCount">0</span> / 2,200文字</span>
+          <span><span id="postModalTagCount">0</span> / 30個のハッシュタグ</span>
+        </div>
         <div style="display:flex;gap:6px;margin-top:6px;align-items:center;flex-wrap:wrap;">
           <select id="hashtagSetSelect" onchange="insertHashtagSet(this.value);this.value=''" style="font-size:11px;padding:4px 8px;border:0.5px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text-2);">
             <option value="">📂 保存済みセットから挿入...</option>
@@ -794,8 +805,12 @@ body { font-family: var(--font); background: var(--bg-3); color: var(--text); fo
         </div>
       </div>
       <div class="modal-field">
-        <label>ファーストコメント（任意・投稿後に自動で1stコメント投稿）</label>
-        <textarea id="postModalFirstComment" rows="3" placeholder="ハッシュタグを1stコメントに分離するとキャプションがすっきり見えます。例: #ハッシュタグ1 #ハッシュタグ2"></textarea>
+        <label style="display:flex;align-items:center;gap:6px;">
+          ファーストコメント（任意）
+          <span class="help-icon" onmouseover="showHelpTooltip(this, 'キャプション欄をすっきり見せるためのテクニック。ここに書いたテキストは投稿成功後、自動的にその投稿の1stコメントとして書き込まれます。ハッシュタグを移動するのが定番。')" onmouseout="hideHelpTooltip()" style="cursor:help;display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;background:var(--bg-3);color:var(--text-3);font-size:10px;font-weight:600;">?</span>
+        </label>
+        <textarea id="postModalFirstComment" rows="3" placeholder="投稿後に自動で1stコメントとして投稿されます。例: #ハッシュタグ1 #ハッシュタグ2" oninput="updatePostModalCounters()"></textarea>
+        <div style="font-size:11px;color:var(--text-3);margin-top:4px;"><span id="postModalFcCount">0</span>文字 / 2,200</div>
       </div>
       <div class="modal-field">
         <label>予約日時（任意）</label>
@@ -836,7 +851,7 @@ body { font-family: var(--font); background: var(--bg-3); color: var(--text); fo
     <div class="modal-body">
       <div class="modal-field">
         <label>セット名</label>
-        <input type="text" id="hashtagSetNameInput" placeholder="例：カフェ系">
+        <input type="text" id="hashtagSetNameInput" placeholder="例：カフェ系" onkeydown="if(event.key==='Enter'){event.preventDefault();saveHashtagSetFromModal()}">
       </div>
       <div class="modal-field">
         <label>ハッシュタグ（スペース区切り）</label>
@@ -2165,6 +2180,16 @@ async function safeJson(res) {
     throw new Error(`サーバーエラー (${status})`);
   }
   return res.json();
+}
+
+// レスポンスからエラーメッセージを抽出（fallback付き）
+async function getErrorMessage(res, fallback = '通信に失敗しました') {
+  try {
+    const data = await res.json();
+    return data?.error || data?.message || fallback;
+  } catch {
+    return `${fallback} (HTTP ${res.status})`;
+  }
 }
 
 async function sendCanvaChat() {
@@ -3936,7 +3961,9 @@ function renderPostList() {
           ${p.status === 'failed' ? `<button class="post-action-btn publish" onclick="retryPost(${p.id})">🔄 再試行</button>` : ''}
           ${p.status !== 'posted' && p.status !== 'failed' ? `<button class="post-action-btn publish" onclick="openPublishModal(${p.id})">📤 投稿する</button>` : ''}
           ${p.status === 'failed' ? `<button class="post-action-btn publish" onclick="openPublishModal(${p.id})">📤 手動投稿</button>` : ''}
+          ${p.status === 'posted' ? `<button class="post-action-btn" onclick="toggleInsights(${p.id}, this)">📊 インサイト</button>` : ''}
         </div>
+        <div id="insights-${p.id}" class="post-insights" style="display:none;"></div>
       </div>`;
   }).join('');
 }
@@ -3989,6 +4016,58 @@ function renderMemoList() {
         </div>
       </div>`;
   }).join('');
+}
+
+// ════════════════════════════════════════
+// J. 投稿インサイト（モック動作中・審査後にAPIに切替）
+// ════════════════════════════════════════
+async function toggleInsights(postId, btn) {
+  const wrap = document.getElementById(`insights-${postId}`);
+  if (!wrap) return;
+  if (wrap.style.display !== 'none') {
+    wrap.style.display = 'none';
+    btn.textContent = '📊 インサイト';
+    return;
+  }
+  btn.disabled = true; btn.textContent = '取得中...';
+  try {
+    const res = await fetch(`/api/posts/${postId}/insights`);
+    if (!res.ok) throw new Error(await getErrorMessage(res, 'インサイト取得失敗'));
+    const { insights } = await res.json();
+    renderInsights(wrap, insights);
+    wrap.style.display = '';
+    btn.textContent = '📊 閉じる';
+  } catch (e) {
+    showToast(e.message);
+    btn.textContent = '📊 インサイト';
+  }
+  btn.disabled = false;
+}
+
+function renderInsights(wrap, ins) {
+  const engagement = ins.reach > 0 ? ((ins.likes + ins.comments + ins.saved) / ins.reach * 100).toFixed(1) : '0.0';
+  const saveRate = ins.reach > 0 ? (ins.saved / ins.reach * 100).toFixed(2) : '0.00';
+  const fetched = new Date(ins.fetched_at.replace(' ', 'T') + 'Z').toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo', month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit' });
+  const mockBanner = ins.is_mock
+    ? `<div class="insight-mock-banner">⚠️ モックデータ表示中（Meta審査完了後、実データに切替予定）</div>`
+    : '';
+  wrap.innerHTML = `
+    ${mockBanner}
+    <div class="insight-grid">
+      <div class="insight-card"><div class="insight-label">リーチ</div><div class="insight-value">${ins.reach.toLocaleString()}</div><div class="insight-sub">ユニーク</div></div>
+      <div class="insight-card"><div class="insight-label">インプレ</div><div class="insight-value">${ins.impressions.toLocaleString()}</div></div>
+      <div class="insight-card"><div class="insight-label">いいね</div><div class="insight-value">${ins.likes.toLocaleString()}</div></div>
+      <div class="insight-card"><div class="insight-label">保存</div><div class="insight-value">${ins.saved.toLocaleString()}</div><div class="insight-sub">${saveRate}%</div></div>
+      <div class="insight-card"><div class="insight-label">コメント</div><div class="insight-value">${ins.comments.toLocaleString()}</div></div>
+      <div class="insight-card"><div class="insight-label">シェア</div><div class="insight-value">${ins.shares.toLocaleString()}</div></div>
+      <div class="insight-card"><div class="insight-label">プロフ訪問</div><div class="insight-value">${ins.profile_visits.toLocaleString()}</div></div>
+      <div class="insight-card"><div class="insight-label">フォロー</div><div class="insight-value">${ins.follows.toLocaleString()}</div></div>
+    </div>
+    <div style="display:flex;justify-content:space-between;margin-top:10px;font-size:11px;color:var(--text-3);">
+      <span>エンゲージメント率: <strong style="color:var(--text);">${engagement}%</strong></span>
+      <span>取得日時: ${fetched}</span>
+    </div>
+  `;
 }
 
 // 失敗投稿の再試行（リトライカウントをリセットして scheduled に戻す）
@@ -4168,7 +4247,7 @@ function renderCalendar() {
   grid.innerHTML = cells.join('');
 }
 
-// 日付クリック：投稿があれば一覧、なければ新規モーダル
+// 日付クリック：投稿1件→直接編集 / 複数→選択ダイアログ / なし→新規モーダル
 function openCalendarDay(dateKey) {
   const dayPosts = allPosts.filter(p => {
     if (!p.source || p.source === 'caption') {
@@ -4183,13 +4262,62 @@ function openCalendarDay(dateKey) {
     document.getElementById('postModalDate').value = `${dateKey}T09:00`;
     return;
   }
-  // 既存投稿: 投稿管理タブに切り替え+その投稿IDをハイライト（簡易実装）
-  switchScheduleTab('post', document.getElementById('scheduleSubPost'));
-  setTimeout(() => {
-    const firstId = dayPosts[0].id;
-    const el = document.querySelector(`[onclick*="editPost(${firstId})"]`)?.closest('.post-card');
-    if (el) { el.scrollIntoView({block:'center',behavior:'smooth'}); el.style.boxShadow = '0 0 0 2px var(--info)'; setTimeout(() => el.style.boxShadow = '', 1500); }
-  }, 100);
+  if (dayPosts.length === 1) {
+    // 1件なら直接編集モーダル
+    editPost(dayPosts[0].id);
+    return;
+  }
+  // 複数件：選択モーダルを開く
+  openCalendarDayPicker(dateKey, dayPosts);
+}
+
+// その日の投稿一覧モーダル（複数件のとき）
+function openCalendarDayPicker(dateKey, posts) {
+  let modal = document.getElementById('calendarPickerModal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'calendarPickerModal';
+    modal.className = 'modal-overlay';
+    modal.onclick = e => { if (e.target === modal) modal.style.display = 'none'; };
+    document.body.appendChild(modal);
+  }
+  const dateLabel = new Date(dateKey + 'T00:00:00').toLocaleDateString('ja-JP', {month:'long',day:'numeric',weekday:'short'});
+  modal.innerHTML = `
+    <div class="modal-box" style="max-width:480px;">
+      <div class="modal-header">
+        <h3>${dateLabel}の投稿（${posts.length}件）</h3>
+        <button class="modal-close" onclick="document.getElementById('calendarPickerModal').style.display='none'">×</button>
+      </div>
+      <div class="modal-body" style="max-height:60vh;overflow-y:auto;">
+        ${posts.map(p => {
+          const time = p.scheduled_at ? p.scheduled_at.slice(11,16) : (p.last_attempt_at?.slice(11,16) || '');
+          const statusLabel = { draft:'下書き', scheduled:'予約済み', posted:'投稿済み', failed:'失敗' }[p.status] || p.status;
+          let thumb = '';
+          if (p.image_url) {
+            try { const u = JSON.parse(p.image_url); thumb = Array.isArray(u) ? u[0] : u; }
+            catch { thumb = p.image_url; }
+          }
+          return `
+            <div onclick="document.getElementById('calendarPickerModal').style.display='none';editPost(${p.id});"
+                 style="display:flex;gap:10px;padding:10px;border:0.5px solid var(--border);border-radius:8px;margin-bottom:6px;cursor:pointer;align-items:center;"
+                 onmouseover="this.style.background='var(--bg-3)'" onmouseout="this.style.background='var(--bg)'">
+              ${thumb ? `<img src="${escHtml(thumb)}" style="width:48px;height:48px;object-fit:cover;border-radius:6px;flex-shrink:0;">` : '<div style="width:48px;height:48px;border-radius:6px;background:var(--bg-3);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:18px;">📝</div>'}
+              <div style="flex:1;min-width:0;">
+                <div style="font-size:13px;font-weight:600;color:var(--text);">${escHtml(p.title || '無題')}</div>
+                <div style="font-size:11px;color:var(--text-3);margin-top:2px;">${time ? '🕐 ' + time + ' / ' : ''}${statusLabel}</div>
+              </div>
+              <span style="color:var(--text-3);">›</span>
+            </div>
+          `;
+        }).join('')}
+      </div>
+      <div class="modal-footer">
+        <button class="modal-btn secondary" onclick="document.getElementById('calendarPickerModal').style.display='none'">閉じる</button>
+        <button class="modal-btn primary" onclick="document.getElementById('calendarPickerModal').style.display='none';openPostModal({});document.getElementById('postModalDate').value='${dateKey}T09:00';">＋ この日に追加</button>
+      </div>
+    </div>
+  `;
+  modal.style.display = 'flex';
 }
 
 // ════════════════════════════════════════
@@ -4243,16 +4371,24 @@ async function deleteHashtagSet(id) {
 
 let editingHashtagSetId = null;
 
-function openHashtagSetEditor(id) {
-  const existing = id ? hashtagSets.find(s => s.id === id) : null;
-  editingHashtagSetId = id || null;
+// モーダル表示用の共通関数：id指定で編集モード、prefillでフィールド初期値指定
+function showHashtagSetModal({ id = null, name = '', hashtags = '', selectName = false } = {}) {
+  editingHashtagSetId = id;
   document.getElementById('hashtagSetModalTitle').textContent = id ? 'ハッシュタグセットを編集' : 'ハッシュタグセットを作成';
-  document.getElementById('hashtagSetNameInput').value = existing?.name || '';
-  const tagsInput = document.getElementById('hashtagSetTagsInput');
-  tagsInput.value = existing?.hashtags || '';
+  document.getElementById('hashtagSetNameInput').value = name;
+  document.getElementById('hashtagSetTagsInput').value = hashtags;
   updateHashtagSetCount();
   document.getElementById('hashtagSetModal').style.display = 'flex';
-  setTimeout(() => document.getElementById('hashtagSetNameInput').focus(), 50);
+  setTimeout(() => {
+    const nameEl = document.getElementById('hashtagSetNameInput');
+    nameEl.focus();
+    if (selectName) nameEl.select();
+  }, 50);
+}
+
+function openHashtagSetEditor(id) {
+  const existing = id ? hashtagSets.find(s => s.id === id) : null;
+  showHashtagSetModal({ id: id || null, name: existing?.name || '', hashtags: existing?.hashtags || '' });
 }
 
 function closeHashtagSetModal() {
@@ -4307,6 +4443,51 @@ async function saveHashtagSetFromModal() {
 }
 
 // ════════════════════════════════════════
+// 投稿モーダル: 文字数/タグ数カウンター（U1+U2）
+// ════════════════════════════════════════
+function updatePostModalCounters() {
+  const cap = document.getElementById('postModalCaption').value;
+  const fc = document.getElementById('postModalFirstComment').value;
+  const charCount = cap.length;
+  // ハッシュタグはキャプション + 1stコメントの両方を合算（Instagram投稿時の総数）
+  const tagCount = (cap + ' ' + fc).split(/\s+/).filter(w => w.startsWith('#')).length;
+
+  const charEl = document.getElementById('postModalCharCount');
+  const tagEl = document.getElementById('postModalTagCount');
+  const fcEl = document.getElementById('postModalFcCount');
+  if (charEl) {
+    charEl.textContent = charCount.toLocaleString();
+    charEl.parentElement.style.color = charCount > 2200 ? '#c62828' : (charCount > 2000 ? '#e65100' : '');
+    charEl.parentElement.style.fontWeight = charCount > 2200 ? '600' : '';
+  }
+  if (tagEl) {
+    tagEl.textContent = tagCount;
+    tagEl.parentElement.style.color = tagCount > 30 ? '#c62828' : (tagCount > 25 ? '#e65100' : '');
+    tagEl.parentElement.style.fontWeight = tagCount > 30 ? '600' : '';
+  }
+  if (fcEl) {
+    fcEl.textContent = fc.length.toLocaleString();
+    fcEl.parentElement.style.color = fc.length > 2200 ? '#c62828' : '';
+  }
+}
+
+// ヘルプツールチップ（U3）
+let helpTooltipEl = null;
+function showHelpTooltip(anchor, text) {
+  hideHelpTooltip();
+  helpTooltipEl = document.createElement('div');
+  helpTooltipEl.style.cssText = 'position:fixed;z-index:9999;max-width:280px;padding:10px 12px;background:#1a1a1a;color:#fff;font-size:11px;line-height:1.5;border-radius:6px;box-shadow:0 4px 12px rgba(0,0,0,0.2);pointer-events:none;';
+  helpTooltipEl.textContent = text;
+  document.body.appendChild(helpTooltipEl);
+  const rect = anchor.getBoundingClientRect();
+  helpTooltipEl.style.left = Math.max(8, rect.left - 8) + 'px';
+  helpTooltipEl.style.top = (rect.bottom + 6) + 'px';
+}
+function hideHelpTooltip() {
+  if (helpTooltipEl) { helpTooltipEl.remove(); helpTooltipEl = null; }
+}
+
+// ════════════════════════════════════════
 // G. ハッシュタグセット管理（投稿モーダル用）
 // ════════════════════════════════════════
 let hashtagSets = [];
@@ -4338,23 +4519,10 @@ function insertHashtagSet(id) {
 
 function saveCurrentHashtags() {
   const cap = document.getElementById('postModalCaption').value;
-  // キャプションとファーストコメントの両方から # を抽出
   const fc = document.getElementById('postModalFirstComment').value;
-  const allText = cap + ' ' + fc;
-  const tags = allText.split(/\s+/).filter(w => w.startsWith('#')).join(' ');
+  const tags = (cap + ' ' + fc).split(/\s+/).filter(w => w.startsWith('#')).join(' ');
   if (!tags) return showToast('ハッシュタグが見つかりません');
-  // モーダルをプリフィル状態で開く
-  editingHashtagSetId = null;
-  document.getElementById('hashtagSetModalTitle').textContent = 'ハッシュタグセットを作成';
-  document.getElementById('hashtagSetNameInput').value = `セット${hashtagSets.length + 1}`;
-  document.getElementById('hashtagSetTagsInput').value = tags;
-  updateHashtagSetCount();
-  document.getElementById('hashtagSetModal').style.display = 'flex';
-  setTimeout(() => {
-    const nameEl = document.getElementById('hashtagSetNameInput');
-    nameEl.focus();
-    nameEl.select();
-  }, 50);
+  showHashtagSetModal({ name: `セット${hashtagSets.length + 1}`, hashtags: tags, selectName: true });
 }
 
 // M. ハッシュタグをファーストコメントに分離
@@ -4409,13 +4577,28 @@ function resetPostModalImage() {
   document.querySelectorAll('.aspect-btn').forEach(b => b.classList.toggle('active', b.dataset.ar === 'original'));
 }
 
+// Cloudinary URL から既存の変換パラメータを除去して「元URL」を取得
+function stripCloudinaryAspect(url) {
+  if (!url || !/res\.cloudinary\.com/.test(url)) return url;
+  // パターン: .../upload/c_fill,ar_X:Y/vXXXX/... → .../upload/vXXXX/...
+  return url.replace(/(\/upload\/)(?:c_[^/]*ar_\d+:\d+[^/]*\/)(v\d+\/)/, '$1$2');
+}
+
+// URL から現在のアスペクト比を抽出（なければ 'original'）
+function detectCloudinaryAspect(url) {
+  if (!url) return 'original';
+  const m = url.match(/\/upload\/(?:c_[^/]*?)?ar_(\d+:\d+)[^/]*\//);
+  return m ? m[1] : 'original';
+}
+
 // Cloudinary URL に縦横比変換パラメータを追加
 function applyCloudinaryAspect(url, aspect) {
-  if (aspect === 'original' || !url) return url;
+  if (!url) return url;
   if (!/res\.cloudinary\.com/.test(url)) return url; // Cloudinary以外はそのまま
-  // 既存の変換パラメータをスキップして、新規 c_fill,ar_X:Y を挿入
-  // パターン: .../upload/[既存変換/]vXXXX/...
-  return url.replace(/(\/upload\/)(?:[^/]+\/)?(v\d+\/)/, `$1c_fill,ar_${aspect}/$2`);
+  // 既存の変換パラメータを除去してから、新規 c_fill,ar_X:Y を挿入
+  const cleanUrl = stripCloudinaryAspect(url);
+  if (aspect === 'original') return cleanUrl;
+  return cleanUrl.replace(/(\/upload\/)(v\d+\/)/, `$1c_fill,ar_${aspect}/$2`);
 }
 
 function setImageAspect(btn, aspect) {
@@ -4493,6 +4676,7 @@ function openPostModal(prefill) {
   document.getElementById('postModalDate').value = '';
   resetPostModalImage();
   refreshHashtagSetSelect();
+  updatePostModalCounters();
   document.getElementById('postModal').style.display = 'flex';
 }
 
@@ -4507,6 +4691,7 @@ function editPost(id) {
   document.getElementById('postModalCaption').value = captionParts.join('\n\n');
   document.getElementById('postModalFirstComment').value = p.first_comment || '';
   refreshHashtagSetSelect();
+  updatePostModalCounters();
   if (p.scheduled_at) {
     const d = parseLocalDt(p.scheduled_at);
     const pad = n => String(n).padStart(2,'0');
@@ -4518,14 +4703,20 @@ function editPost(id) {
   // 既存画像があれば表示（JSON配列または単URL対応）
   resetPostModalImage();
   if (p.image_url) {
+    let savedUrls;
     try {
       const parsed = JSON.parse(p.image_url);
-      postModalImageUrls = Array.isArray(parsed) ? parsed : [parsed];
+      savedUrls = Array.isArray(parsed) ? parsed : [parsed];
     } catch {
-      postModalImageUrls = [p.image_url];
+      savedUrls = [p.image_url];
     }
-    // 編集時は変換済みURLをそのまま元として扱う（既存挙動維持）
-    postModalImageUrlsOriginal = [...postModalImageUrls];
+    // 既存変換を剥がして「元URL」を保持、現在のアスペクトはUI反映
+    postModalImageUrlsOriginal = savedUrls.map(stripCloudinaryAspect);
+    const detectedAspect = detectCloudinaryAspect(savedUrls[0]);
+    postModalAspect = detectedAspect;
+    postModalImageUrls = postModalImageUrlsOriginal.map(u => applyCloudinaryAspect(u, postModalAspect));
+    // アスペクトボタンの active 状態を更新
+    document.querySelectorAll('.aspect-btn').forEach(b => b.classList.toggle('active', b.dataset.ar === detectedAspect));
     renderPostModalPreviews();
     if (postModalImageUrls.length > 0) {
       document.getElementById('postModalAspectRow').style.display = 'flex';
@@ -4534,7 +4725,19 @@ function editPost(id) {
   document.getElementById('postModal').style.display = 'flex';
 }
 
-function closePostModal() {
+// 投稿モーダルが「変更中」かどうかを判定（caption/title/first_commentに何か入っているか）
+function isPostModalDirty() {
+  const cap = document.getElementById('postModalCaption').value.trim();
+  const title = document.getElementById('postModalTitleInput').value.trim();
+  const fc = document.getElementById('postModalFirstComment').value.trim();
+  return !!(cap || title || fc || postModalImageUrls.length > 0);
+}
+
+function closePostModal(skipConfirm) {
+  // skipConfirm = 保存成功時など意図的なclose
+  if (!skipConfirm && isPostModalDirty()) {
+    if (!confirm('入力内容が破棄されます。閉じてよろしいですか？')) return;
+  }
   document.getElementById('postModal').style.display = 'none';
   editingPostId = null;
 }
@@ -4552,6 +4755,15 @@ async function savePost() {
 
   if (!caption) return showToast('キャプションを入力してください');
 
+  // 文字数・タグ数の制限チェック（警告のみ、保存は続行可能）
+  if (caption.length > 2200) {
+    if (!confirm(`キャプションが ${caption.length} 文字あります（Instagram上限は2,200文字）。\nこのまま保存して投稿時に失敗する可能性があります。続行しますか？`)) return;
+  }
+  const tagCount = (caption + ' ' + first_comment).split(/\s+/).filter(w => w.startsWith('#')).length;
+  if (tagCount > 30) {
+    if (!confirm(`ハッシュタグが ${tagCount} 個あります（Instagram上限は30個）。\n超過分は投稿時にエラーになる可能性があります。続行しますか？`)) return;
+  }
+
   const btn = document.getElementById('postModalSaveBtn');
   btn.disabled = true; btn.textContent = '保存中...';
 
@@ -4563,7 +4775,7 @@ async function savePost() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ title, caption, hashtags, scheduled_at, status, image_url, first_comment })
       });
-      if (!res.ok) throw new Error();
+      if (!res.ok) throw new Error(await getErrorMessage(res, '更新に失敗しました'));
       showToast('投稿を更新しました ✓');
     } else {
       const res = await fetch('/api/posts', {
@@ -4571,13 +4783,13 @@ async function savePost() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ title, caption, hashtags, scheduled_at, image_url, first_comment })
       });
-      if (!res.ok) throw new Error();
+      if (!res.ok) throw new Error(await getErrorMessage(res, '保存に失敗しました'));
       showToast('投稿を保存しました ✓');
     }
-    closePostModal();
+    closePostModal(true); // skipConfirm=true
     await loadPosts();
-  } catch {
-    showToast('保存に失敗しました');
+  } catch (e) {
+    showToast(e.message || '保存に失敗しました');
   }
   btn.disabled = false; btn.textContent = '保存する';
 }

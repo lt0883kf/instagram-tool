@@ -373,6 +373,86 @@ app.delete('/api/posts/:id', requireAuth, (req, res) => {
 });
 
 // ════════════════════════════════════════
+// 投稿インサイト API（J）
+// ════════════════════════════════════════
+// NOTE: Meta の instagram_manage_insights 権限が承認されるまでは
+// モックデータを返す。承認後にこの関数だけ Meta API 呼び出しに置き換える。
+const INSIGHTS_MOCK_MODE = true; // ← 承認後に false に切り替え
+
+async function fetchInsightsFromMeta(igPostId, accessToken) {
+  // 実装メモ: GET https://graph.instagram.com/v21.0/{ig-media-id}/insights?metric=impressions,reach,saved,likes,comments,shares,profile_visits,follows&access_token=...
+  const url = `https://graph.instagram.com/v21.0/${igPostId}/insights?metric=impressions,reach,saved,likes,comments,shares,profile_visits,follows&access_token=${accessToken}`;
+  const res = await fetch(url);
+  const data = await res.json();
+  if (!res.ok || !data.data) throw new Error(data.error?.message || 'インサイト取得失敗');
+  const out = {};
+  data.data.forEach(m => { out[m.name] = m.values?.[0]?.value || 0; });
+  return out;
+}
+
+function generateMockInsights(postId) {
+  // 投稿ID（=安定したシード）から擬似乱数を生成
+  const seed = (postId * 1000003) % 100000;
+  const rand = (mul) => Math.floor((seed * mul) % 1000) + Math.floor(Math.random() * 200);
+  const reach = 800 + rand(7);
+  const impressions = Math.floor(reach * (1.3 + (rand(11) % 100) / 100));
+  const likes = Math.floor(reach * 0.04 + rand(3));
+  const saved = Math.floor(reach * 0.018 + rand(5));
+  const comments = Math.floor(reach * 0.008 + rand(2) % 10);
+  const shares = Math.floor(reach * 0.005);
+  return {
+    impressions, reach, saved, likes, comments, shares,
+    profile_visits: Math.floor(reach * 0.02),
+    follows: Math.floor(reach * 0.003)
+  };
+}
+
+app.get('/api/posts/:id/insights', requireAuth, async (req, res) => {
+  const post = db.prepare('SELECT * FROM scheduled_posts WHERE id = ? AND user_id = ?').get(req.params.id, req.user.id);
+  if (!post) return res.status(404).json({ error: '投稿が見つかりません' });
+  if (post.status !== 'posted') return res.status(400).json({ error: '投稿済みの投稿のみインサイト取得できます' });
+
+  // キャッシュ確認（24時間以内）
+  const cached = db.prepare('SELECT * FROM post_insights WHERE post_id = ?').get(post.id);
+  if (cached) {
+    const fetchedAt = new Date(cached.fetched_at.replace(' ', 'T') + 'Z');
+    if (Date.now() - fetchedAt.getTime() < 24 * 3600 * 1000) {
+      return res.json({ ok: true, insights: cached, cached: true });
+    }
+  }
+
+  try {
+    let insights;
+    if (INSIGHTS_MOCK_MODE || !post.ig_post_id) {
+      insights = generateMockInsights(post.id);
+      insights.is_mock = 1;
+    } else {
+      const igAccount = db.prepare('SELECT * FROM instagram_accounts WHERE user_id = ? LIMIT 1').get(req.user.id);
+      if (!igAccount) return res.status(400).json({ error: 'Instagram連携が必要です' });
+      insights = await fetchInsightsFromMeta(post.ig_post_id, igAccount.access_token);
+      insights.is_mock = 0;
+    }
+    // upsert
+    db.prepare(`
+      INSERT INTO post_insights (post_id, impressions, reach, saved, likes, comments, shares, profile_visits, follows, is_mock, fetched_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+      ON CONFLICT(post_id) DO UPDATE SET
+        impressions=excluded.impressions, reach=excluded.reach, saved=excluded.saved,
+        likes=excluded.likes, comments=excluded.comments, shares=excluded.shares,
+        profile_visits=excluded.profile_visits, follows=excluded.follows,
+        is_mock=excluded.is_mock, fetched_at=excluded.fetched_at
+    `).run(post.id,
+      insights.impressions || 0, insights.reach || 0, insights.saved || 0,
+      insights.likes || 0, insights.comments || 0, insights.shares || 0,
+      insights.profile_visits || 0, insights.follows || 0, insights.is_mock || 0);
+    const fresh = db.prepare('SELECT * FROM post_insights WHERE post_id = ?').get(post.id);
+    res.json({ ok: true, insights: fresh, cached: false });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// ════════════════════════════════════════
 // ハッシュタグセット API（G）
 // ════════════════════════════════════════
 app.get('/api/hashtag-sets', requireAuth, (req, res) => {
@@ -566,9 +646,9 @@ app.post('/api/posts/:id/publish', requireAuth, async (req, res) => {
       db.prepare('UPDATE scheduled_posts SET first_comment = ? WHERE id = ?').run(firstComment, post.id);
     }
     const igPostId = await publishToInstagram(igAccount, image_url, caption, firstComment);
-    // 成功：ステータス更新＋エラー情報クリア
-    db.prepare(`UPDATE scheduled_posts SET status='posted', last_error='', last_attempt_at=? WHERE id=?`)
-      .run(attemptAt, post.id);
+    // 成功：ステータス更新＋エラー情報＋リトライカウントもクリア＋ig_post_id保存
+    db.prepare(`UPDATE scheduled_posts SET status='posted', last_error='', retry_count=0, ig_post_id=?, last_attempt_at=? WHERE id=?`)
+      .run(igPostId || '', attemptAt, post.id);
     console.log(`✅ [POSTED] post_id=${post.id} ig_post_id=${igPostId}`);
     res.json({ ok: true, ig_post_id: igPostId });
   } catch (e) {
@@ -913,8 +993,8 @@ cron.schedule('* * * * *', async () => {
       }
       const caption = [post.caption, post.hashtags].filter(Boolean).join('\n\n');
       const igPostId = await publishToInstagram(igAccount, post.image_url, caption, post.first_comment);
-      db.prepare(`UPDATE scheduled_posts SET status='posted', last_error='', last_attempt_at=? WHERE id=?`)
-        .run(attemptAt, post.id);
+      db.prepare(`UPDATE scheduled_posts SET status='posted', last_error='', retry_count=0, ig_post_id=?, last_attempt_at=? WHERE id=?`)
+        .run(igPostId || '', attemptAt, post.id);
       console.log(`✅ [SCHEDULER] post_id=${post.id} ig_post_id=${igPostId} 自動投稿完了`);
     } catch (e) {
       const newRetryCount = (post.retry_count || 0) + 1;

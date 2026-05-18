@@ -54,6 +54,11 @@ try { db.exec(`ALTER TABLE scheduled_posts ADD COLUMN image_url TEXT NOT NULL DE
 // source: 'caption'=投稿管理, 'copywriting'=文章生成メモ, 'reel'=リール台本メモ
 try { db.exec(`ALTER TABLE scheduled_posts ADD COLUMN source TEXT NOT NULL DEFAULT 'caption'`); } catch {}
 
+// scheduled_postsテーブルにリトライ用カラムを追加（マイグレーション）
+try { db.exec(`ALTER TABLE scheduled_posts ADD COLUMN retry_count INTEGER NOT NULL DEFAULT 0`); } catch {}
+try { db.exec(`ALTER TABLE scheduled_posts ADD COLUMN last_error TEXT NOT NULL DEFAULT ''`); } catch {}
+try { db.exec(`ALTER TABLE scheduled_posts ADD COLUMN last_attempt_at TEXT`); } catch {}
+
 // スケジュール投稿
 db.exec(`
   CREATE TABLE IF NOT EXISTS scheduled_posts (

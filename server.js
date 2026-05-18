@@ -332,7 +332,7 @@ app.delete('/api/captions/:id', requireAuth, (req, res) => {
 // 一覧取得
 app.get('/api/posts', requireAuth, (req, res) => {
   const rows = db.prepare(
-    'SELECT id, title, caption, hashtags, scheduled_at, status, image_url, source, created_at FROM scheduled_posts WHERE user_id = ? ORDER BY COALESCE(scheduled_at, created_at) ASC'
+    'SELECT id, title, caption, hashtags, scheduled_at, status, image_url, source, retry_count, last_error, last_attempt_at, created_at FROM scheduled_posts WHERE user_id = ? ORDER BY COALESCE(scheduled_at, created_at) ASC'
   ).all(req.user.id);
   res.json(rows);
 });
@@ -528,16 +528,31 @@ app.post('/api/posts/:id/publish', requireAuth, async (req, res) => {
     db.prepare('UPDATE scheduled_posts SET image_url = ? WHERE id = ?').run(req.body.image_url, post.id);
   }
 
+  const attemptAt = new Date().toISOString().slice(0, 19).replace('T', ' ');
   try {
     const igPostId = await publishToInstagram(igAccount, image_url, caption);
-    // ステータス更新
-    db.prepare('UPDATE scheduled_posts SET status = ? WHERE id = ?').run('posted', post.id);
+    // 成功：ステータス更新＋エラー情報クリア
+    db.prepare(`UPDATE scheduled_posts SET status='posted', last_error='', last_attempt_at=? WHERE id=?`)
+      .run(attemptAt, post.id);
     console.log(`✅ [POSTED] post_id=${post.id} ig_post_id=${igPostId}`);
     res.json({ ok: true, ig_post_id: igPostId });
   } catch (e) {
+    // 失敗：エラー情報を記録（ステータスは保留）
+    db.prepare(`UPDATE scheduled_posts SET last_error=?, last_attempt_at=? WHERE id=?`)
+      .run(e.message, attemptAt, post.id);
     console.error('❌ [PUBLISH ERROR]', e.message);
     res.status(500).json({ error: e.message });
   }
+});
+
+// 失敗ステータスのリセット（再試行用）：retry_count=0, status='scheduled'
+app.patch('/api/posts/:id/retry', requireAuth, (req, res) => {
+  const post = db.prepare('SELECT * FROM scheduled_posts WHERE id = ? AND user_id = ?').get(req.params.id, req.user.id);
+  if (!post) return res.status(404).json({ error: '投稿が見つかりません' });
+  if (post.status !== 'failed') return res.status(400).json({ error: '失敗ステータスの投稿のみ再試行できます' });
+  db.prepare(`UPDATE scheduled_posts SET status='scheduled', retry_count=0, last_error='' WHERE id=?`)
+    .run(post.id);
+  res.json({ ok: true });
 });
 
 // ════════════════════════════════════════
@@ -549,16 +564,75 @@ app.get('/api/admin/check', requireAdmin, (req, res) => {
   res.json({ ok: true, email: req.user.email });
 });
 
-// ユーザー一覧
+// ユーザー一覧（トークン期限・投稿統計付き）
 app.get('/api/admin/users', requireAdmin, (req, res) => {
   const users = db.prepare(`
     SELECT u.id, u.email, u.tag, u.created_at,
-           ia.ig_username, ia.connected_at
+           ia.ig_username, ia.connected_at, ia.token_expires_at,
+           (SELECT COUNT(*) FROM scheduled_posts sp WHERE sp.user_id = u.id) AS post_count,
+           (SELECT COUNT(*) FROM scheduled_posts sp WHERE sp.user_id = u.id AND sp.status = 'failed') AS failed_count
     FROM users u
     LEFT JOIN instagram_accounts ia ON ia.user_id = u.id
     ORDER BY u.created_at DESC
   `).all();
   res.json({ ok: true, users });
+});
+
+// 全体統計
+app.get('/api/admin/stats', requireAdmin, (req, res) => {
+  const stats = {
+    total_users: db.prepare('SELECT COUNT(*) AS c FROM users').get().c,
+    ig_connected: db.prepare('SELECT COUNT(*) AS c FROM instagram_accounts').get().c,
+    total_posts: db.prepare('SELECT COUNT(*) AS c FROM scheduled_posts').get().c,
+    posted_count: db.prepare(`SELECT COUNT(*) AS c FROM scheduled_posts WHERE status='posted'`).get().c,
+    failed_count: db.prepare(`SELECT COUNT(*) AS c FROM scheduled_posts WHERE status='failed'`).get().c,
+    scheduled_count: db.prepare(`SELECT COUNT(*) AS c FROM scheduled_posts WHERE status='scheduled'`).get().c,
+    tokens_expiring_soon: db.prepare(`
+      SELECT COUNT(*) AS c FROM instagram_accounts
+      WHERE token_expires_at IS NOT NULL
+        AND datetime(token_expires_at) < datetime('now', '+7 days')
+    `).get().c
+  };
+  res.json({ ok: true, stats });
+});
+
+// 指定ユーザーのトークンを手動で更新
+app.post('/api/admin/users/:id/refresh-token', requireAdmin, async (req, res) => {
+  const acc = db.prepare('SELECT * FROM instagram_accounts WHERE user_id = ?').get(req.params.id);
+  if (!acc) return res.status(404).json({ error: 'Instagram連携が見つかりません' });
+  try {
+    const result = await refreshInstagramToken(acc);
+    res.json({ ok: true, token_expires_at: result.token_expires_at, expires_in_days: Math.floor(result.expires_in / 86400) });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// 手動バックアップ
+app.post('/api/admin/backup', requireAdmin, async (req, res) => {
+  try {
+    await backupDatabase();
+    res.json({ ok: true });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// バックアップ一覧
+app.get('/api/admin/backups', requireAdmin, (req, res) => {
+  try {
+    if (!fs.existsSync(BACKUP_DIR)) return res.json({ ok: true, backups: [] });
+    const files = fs.readdirSync(BACKUP_DIR)
+      .filter(f => f.startsWith('data-') && f.endsWith('.sqlite'))
+      .map(f => {
+        const stat = fs.statSync(path.join(BACKUP_DIR, f));
+        return { name: f, size: stat.size, mtime: stat.mtime };
+      })
+      .sort((a, b) => b.mtime - a.mtime);
+    res.json({ ok: true, backups: files });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
 });
 
 // タグ更新
@@ -638,8 +712,122 @@ async function publishToInstagram(igAccount, image_url_or_urls, caption) {
 }
 
 // ════════════════════════════════════════
+// エラーログファイル出力（軽量版）
+// ════════════════════════════════════════
+const LOG_DIR = path.join(__dirname, 'logs');
+if (!fs.existsSync(LOG_DIR)) fs.mkdirSync(LOG_DIR, { recursive: true });
+
+function logError(tag, message, meta = {}) {
+  const ts = new Date().toISOString();
+  const date = ts.slice(0, 10);
+  const logFile = path.join(LOG_DIR, `error-${date}.log`);
+  const line = JSON.stringify({ ts, tag, message, ...meta }) + '\n';
+  fs.appendFile(logFile, line, err => { if (err) console.error('logError write failed:', err.message); });
+}
+
+// console.error 経由のログをファイルにも出す
+const origConsoleError = console.error.bind(console);
+console.error = (...args) => {
+  origConsoleError(...args);
+  try {
+    const msg = args.map(a => a instanceof Error ? a.stack || a.message : (typeof a === 'string' ? a : JSON.stringify(a))).join(' ');
+    logError('console.error', msg);
+  } catch {}
+};
+
+// ════════════════════════════════════════
+// DB自動バックアップ（日次・7世代保持）
+// ════════════════════════════════════════
+const BACKUP_DIR = path.join(__dirname, 'backups');
+const BACKUP_KEEP = 7; // 何世代残すか
+
+async function backupDatabase() {
+  try {
+    if (!fs.existsSync(BACKUP_DIR)) fs.mkdirSync(BACKUP_DIR, { recursive: true });
+    const stamp = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
+    const dest = path.join(BACKUP_DIR, `data-${stamp}.sqlite`);
+    // SQLiteの整合性を保つため better-sqlite3 の .backup() を使用
+    await db.backup(dest);
+    console.log(`💾 [BACKUP] ${dest} を作成`);
+
+    // 古いバックアップを削除（7世代より古いものを削除）
+    const files = fs.readdirSync(BACKUP_DIR)
+      .filter(f => f.startsWith('data-') && f.endsWith('.sqlite'))
+      .sort();
+    if (files.length > BACKUP_KEEP) {
+      const toDelete = files.slice(0, files.length - BACKUP_KEEP);
+      for (const f of toDelete) {
+        fs.unlinkSync(path.join(BACKUP_DIR, f));
+        console.log(`🗑️  [BACKUP] 古いバックアップ ${f} を削除`);
+      }
+    }
+  } catch (e) {
+    console.error('❌ [BACKUP] エラー:', e.message);
+  }
+}
+
+// 起動時に1回 + 毎日午前2時（JST = UTC 17:00）に実行
+setTimeout(() => backupDatabase(), 60000);
+cron.schedule('0 17 * * *', () => backupDatabase());
+
+// ════════════════════════════════════════
+// Instagram トークン自動更新
+// ════════════════════════════════════════
+// Long-Lived Token は60日有効。期限24時間以上前なら何度でも refresh 可能。
+// 期限まで残り20日以下のアカウントを対象に毎日1回 refresh を試みる。
+async function refreshInstagramToken(account) {
+  const url = `https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token&access_token=${account.access_token}`;
+  const res = await fetch(url);
+  const data = await res.json();
+  if (!res.ok || !data.access_token) {
+    throw new Error(data.error?.message || JSON.stringify(data));
+  }
+  // expires_in は秒数。SQLite用に datetime('now', '+N seconds') 形式で保存
+  const expiresAt = new Date(Date.now() + data.expires_in * 1000)
+    .toISOString().slice(0, 19).replace('T', ' '); // "YYYY-MM-DD HH:MM:SS"
+  db.prepare('UPDATE instagram_accounts SET access_token = ?, token_expires_at = ? WHERE id = ?')
+    .run(data.access_token, expiresAt, account.id);
+  return { access_token: data.access_token, token_expires_at: expiresAt, expires_in: data.expires_in };
+}
+
+async function refreshExpiringTokens() {
+  // 残り20日以下 かつ 残り24時間以上のアカウントを対象（refresh APIの制約）
+  const accounts = db.prepare(`
+    SELECT * FROM instagram_accounts
+    WHERE token_expires_at IS NOT NULL
+      AND datetime(token_expires_at) < datetime('now', '+20 days')
+      AND datetime(token_expires_at) > datetime('now', '+1 days')
+  `).all();
+  if (accounts.length === 0) return;
+  console.log(`🔄 [TOKEN-REFRESH] ${accounts.length}件のトークン更新を試行...`);
+  for (const acc of accounts) {
+    try {
+      const result = await refreshInstagramToken(acc);
+      const days = Math.floor(result.expires_in / 86400);
+      console.log(`  ✅ @${acc.ig_username} (id=${acc.id}) 更新成功（残り約${days}日）`);
+    } catch (e) {
+      console.error(`  ❌ @${acc.ig_username} (id=${acc.id}) 失敗:`, e.message);
+    }
+  }
+}
+
+// 起動時に1回 + 毎日午前3時（JST）に実行
+// cronはサーバーTZに依存するが、頻度的に問題なし
+setTimeout(() => { refreshExpiringTokens().catch(e => console.error('[TOKEN-REFRESH] startup error:', e.message)); }, 30000);
+cron.schedule('0 18 * * *', async () => {
+  // UTC 18:00 = JST 03:00
+  try {
+    await refreshExpiringTokens();
+  } catch (e) {
+    console.error('[TOKEN-REFRESH] cron error:', e.message);
+  }
+});
+
+// ════════════════════════════════════════
 // スケジューラー（毎分チェック）
 // ════════════════════════════════════════
+const MAX_RETRY = 5; // 最大リトライ回数（これを超えたら failed ステータス）
+
 cron.schedule('* * * * *', async () => {
   // VPSのタイムゾーンに依存せず、常にJST（UTC+9）で比較
   // DBのscheduled_atはブラウザのdatetime-local形式 "YYYY-MM-DDTHH:MM"（JST）
@@ -652,22 +840,36 @@ cron.schedule('* * * * *', async () => {
   `).all(now);
 
   for (const post of duePosts) {
+    const attemptAt = new Date().toISOString().slice(0, 19).replace('T', ' ');
     try {
       if (!post.image_url) {
-        console.warn(`⚠️ [SCHEDULER] post_id=${post.id} 画像URLなし - スキップ`);
+        const msg = '画像URLが未設定';
+        console.warn(`⚠️ [SCHEDULER] post_id=${post.id} ${msg} - failed扱い`);
+        db.prepare(`UPDATE scheduled_posts SET status='failed', last_error=?, last_attempt_at=? WHERE id=?`)
+          .run(msg, attemptAt, post.id);
         continue;
       }
       const igAccount = db.prepare('SELECT * FROM instagram_accounts WHERE user_id = ? LIMIT 1').get(post.user_id);
       if (!igAccount) {
-        console.warn(`⚠️ [SCHEDULER] post_id=${post.id} Instagram未連携 - スキップ`);
+        const msg = 'Instagramアカウント未連携';
+        console.warn(`⚠️ [SCHEDULER] post_id=${post.id} ${msg} - failed扱い`);
+        db.prepare(`UPDATE scheduled_posts SET status='failed', last_error=?, last_attempt_at=? WHERE id=?`)
+          .run(msg, attemptAt, post.id);
         continue;
       }
       const caption = [post.caption, post.hashtags].filter(Boolean).join('\n\n');
       const igPostId = await publishToInstagram(igAccount, post.image_url, caption);
-      db.prepare('UPDATE scheduled_posts SET status = ? WHERE id = ?').run('posted', post.id);
+      db.prepare(`UPDATE scheduled_posts SET status='posted', last_error='', last_attempt_at=? WHERE id=?`)
+        .run(attemptAt, post.id);
       console.log(`✅ [SCHEDULER] post_id=${post.id} ig_post_id=${igPostId} 自動投稿完了`);
     } catch (e) {
-      console.error(`❌ [SCHEDULER] post_id=${post.id} 失敗:`, e.message);
+      const newRetryCount = (post.retry_count || 0) + 1;
+      const isFinal = newRetryCount >= MAX_RETRY;
+      const newStatus = isFinal ? 'failed' : 'scheduled';
+      db.prepare(`UPDATE scheduled_posts SET status=?, retry_count=?, last_error=?, last_attempt_at=? WHERE id=?`)
+        .run(newStatus, newRetryCount, e.message, attemptAt, post.id);
+      const tag = isFinal ? '🚫 [SCHEDULER-FAILED]' : '⚠️ [SCHEDULER-RETRY]';
+      console.error(`${tag} post_id=${post.id} (${newRetryCount}/${MAX_RETRY}回目):`, e.message);
     }
   }
 });

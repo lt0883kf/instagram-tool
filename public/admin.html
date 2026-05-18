@@ -155,8 +155,27 @@ tr:hover .save-btn { opacity: 1; }
         <div class="stat-label">Instagram連携済み</div>
       </div>
       <div class="stat-card">
-        <div class="stat-val" id="taggedUsers">—</div>
-        <div class="stat-label">タグ付きユーザー</div>
+        <div class="stat-val" id="totalPosts">—</div>
+        <div class="stat-label">総投稿数（うち <span id="postedCount">—</span> 公開済み）</div>
+      </div>
+      <div class="stat-card" style="border-color:#ffcdd2;">
+        <div class="stat-val" id="failedCount" style="color:#c62828;">—</div>
+        <div class="stat-label">投稿失敗</div>
+      </div>
+      <div class="stat-card" style="border-color:#ffe082;">
+        <div class="stat-val" id="tokenExpiring" style="color:#e65100;">—</div>
+        <div class="stat-label">トークン期限7日以内</div>
+      </div>
+    </div>
+
+    <!-- システム操作カード -->
+    <div class="card" style="margin-bottom:20px;">
+      <div class="card-header">
+        <span class="card-title">システム運用</span>
+      </div>
+      <div style="padding:14px 20px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <button class="logout-btn" style="background:#1a1a1a;color:#fff;border:none;" onclick="runBackup()">💾 今すぐバックアップ</button>
+        <span id="backupInfo" style="font-size:11px;color:#888;"></span>
       </div>
     </div>
 
@@ -171,6 +190,8 @@ tr:hover .save-btn { opacity: 1; }
             <th>ID</th>
             <th>メールアドレス</th>
             <th>Instagram</th>
+            <th>トークン残</th>
+            <th>投稿数</th>
             <th>タグ</th>
             <th>登録日</th>
             <th></th>
@@ -217,6 +238,7 @@ function showAdmin() {
   document.getElementById('loginScreen').style.display = 'none';
   document.getElementById('adminScreen').style.display = 'block';
   loadUsers();
+  loadBackupInfo();
 }
 
 async function adminLogout() {
@@ -225,14 +247,31 @@ async function adminLogout() {
 }
 
 async function loadUsers() {
-  const res = await fetch('/api/admin/users');
-  if (!res.ok) { location.reload(); return; }
-  const data = await res.json();
+  const [usersRes, statsRes] = await Promise.all([
+    fetch('/api/admin/users'),
+    fetch('/api/admin/stats')
+  ]);
+  if (!usersRes.ok) { location.reload(); return; }
+  const data = await usersRes.json();
   allUsers = data.users;
   renderUsers(allUsers);
-  document.getElementById('totalUsers').textContent = allUsers.length;
-  document.getElementById('igConnected').textContent = allUsers.filter(u => u.ig_username).length;
-  document.getElementById('taggedUsers').textContent = allUsers.filter(u => u.tag).length;
+
+  if (statsRes.ok) {
+    const { stats } = await statsRes.json();
+    document.getElementById('totalUsers').textContent = stats.total_users;
+    document.getElementById('igConnected').textContent = stats.ig_connected;
+    document.getElementById('totalPosts').textContent = stats.total_posts;
+    document.getElementById('postedCount').textContent = stats.posted_count;
+    document.getElementById('failedCount').textContent = stats.failed_count;
+    document.getElementById('tokenExpiring').textContent = stats.tokens_expiring_soon;
+  }
+}
+
+// トークン残日数を計算（SQLite UTC文字列 → JST）
+function tokenDaysLeft(expiresAt) {
+  if (!expiresAt) return null;
+  const d = new Date(expiresAt.replace(' ', 'T') + 'Z');
+  return Math.floor((d - Date.now()) / 86400000);
 }
 
 function filterUsers(q) {
@@ -242,11 +281,25 @@ function filterUsers(q) {
 
 function renderUsers(users) {
   const tbody = document.getElementById('userTableBody');
-  tbody.innerHTML = users.map(u => `
+  tbody.innerHTML = users.map(u => {
+    const days = tokenDaysLeft(u.token_expires_at);
+    let tokenCell = '<span style="color:#bbb;font-size:11px;">—</span>';
+    if (days !== null) {
+      const color = days < 0 ? '#c62828' : days <= 7 ? '#e65100' : days <= 20 ? '#888' : '#2e7d32';
+      const label = days < 0 ? '期限切れ' : `あと${days}日`;
+      tokenCell = `<span style="color:${color};font-size:11px;font-weight:600;">${label}</span>
+        ${u.ig_username ? `<button class="del-btn" style="margin-left:6px;border-color:#dfe8f5;color:#1976d2;padding:2px 6px;font-size:10px;" onclick="refreshToken(${u.id},'${u.ig_username}')">更新</button>` : ''}`;
+    }
+    const postCell = u.failed_count > 0
+      ? `${u.post_count} <span style="color:#c62828;font-weight:600;font-size:11px;">(失敗${u.failed_count})</span>`
+      : (u.post_count || 0);
+    return `
     <tr>
       <td class="date-cell">${u.id}</td>
       <td class="email-cell">${u.email}</td>
       <td class="${u.ig_username ? 'ig-cell' : 'ig-cell none'}">${u.ig_username ? '@' + u.ig_username : '未連携'}</td>
+      <td>${tokenCell}</td>
+      <td class="date-cell">${postCell}</td>
       <td>
         <input class="tag-input" type="text" value="${u.tag || ''}" placeholder="タグを入力..."
           oninput="this.nextElementSibling.style.opacity=1"
@@ -258,8 +311,49 @@ function renderUsers(users) {
       <td>
         <button class="del-btn" onclick="deleteUser(${u.id},'${u.email}')">削除</button>
       </td>
-    </tr>
-  `).join('');
+    </tr>`;
+  }).join('');
+}
+
+async function refreshToken(userId, username) {
+  if (!confirm(`@${username} のInstagramトークンを更新しますか？`)) return;
+  showToast('更新中...');
+  try {
+    const res = await fetch(`/api/admin/users/${userId}/refresh-token`, { method: 'POST' });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || '更新失敗');
+    showToast(`✓ 更新完了（あと${data.expires_in_days}日有効）`);
+    loadUsers();
+  } catch (e) {
+    showToast('❌ 失敗: ' + e.message);
+  }
+}
+
+async function runBackup() {
+  showToast('バックアップ中...');
+  try {
+    const res = await fetch('/api/admin/backup', { method: 'POST' });
+    if (!res.ok) throw new Error();
+    showToast('✓ バックアップ完了');
+    loadBackupInfo();
+  } catch {
+    showToast('❌ バックアップ失敗');
+  }
+}
+
+async function loadBackupInfo() {
+  try {
+    const res = await fetch('/api/admin/backups');
+    const data = await res.json();
+    if (!data.ok || !data.backups.length) {
+      document.getElementById('backupInfo').textContent = 'まだバックアップがありません';
+      return;
+    }
+    const latest = data.backups[0];
+    const sizeKb = Math.round(latest.size / 1024);
+    const when = new Date(latest.mtime).toLocaleString('ja-JP', { month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit' });
+    document.getElementById('backupInfo').textContent = `最新: ${latest.name} (${sizeKb}KB, ${when}) / 保存数: ${data.backups.length}件`;
+  } catch {}
 }
 
 async function saveTag(id, tag, inputEl) {
@@ -273,7 +367,6 @@ async function saveTag(id, tag, inputEl) {
     if (u) u.tag = tag;
     inputEl.nextElementSibling.style.opacity = 0;
     showToast('タグを保存しました');
-    document.getElementById('taggedUsers').textContent = allUsers.filter(u => u.tag).length;
   }
 }
 
@@ -285,7 +378,6 @@ async function deleteUser(id, email) {
     renderUsers(allUsers);
     document.getElementById('totalUsers').textContent = allUsers.length;
     document.getElementById('igConnected').textContent = allUsers.filter(u => u.ig_username).length;
-    document.getElementById('taggedUsers').textContent = allUsers.filter(u => u.tag).length;
     showToast('ユーザーを削除しました');
   }
 }

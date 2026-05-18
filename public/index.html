@@ -3418,7 +3418,7 @@ async function saveToSchedule() {
   const caption = lines.filter(l => !l.trim().startsWith('#')).join('\n').trim();
   const title = (settingsTheme || caption.slice(0, 20)).trim();
 
-  // 画像があればアップロード
+  // 画像があればアップロード（複数枚対応）
   let image_url = '';
   const imageFiles = mediaFiles.filter(f => f.type.startsWith('image/'));
   if (imageFiles.length > 0) {
@@ -3428,7 +3428,12 @@ async function saveToSchedule() {
       imageFiles.forEach(f => formData.append('images', f));
       const uploadRes = await fetch('/api/upload', { method: 'POST', body: formData });
       const uploadData = await safeJson(uploadRes);
-      if (uploadRes.ok) image_url = uploadData.url || '';
+      if (uploadRes.ok) {
+        // 複数枚はJSON配列、1枚は単URL
+        image_url = uploadData.urls?.length > 1
+          ? JSON.stringify(uploadData.urls)
+          : (uploadData.url || '');
+      }
     } catch {}
   }
 
@@ -3884,6 +3889,7 @@ function openPublishModal(id) {
 
 function closePublishModal() {
   document.getElementById('publishModal').style.display = 'none';
+  document.getElementById('publishCarouselLabel')?.remove();
   publishingPostId = null;
   uploadedImageUrl = null;
 }

@@ -510,8 +510,14 @@ app.post('/api/posts/:id/publish', requireAuth, async (req, res) => {
   if (!igAccount) return res.status(400).json({ error: 'Instagramが連携されていません' });
 
   const caption = [post.caption, post.hashtags].filter(Boolean).join('\n\n');
-  const image_url = post.image_url;
-  if (!image_url) return res.status(400).json({ error: '画像URLが必要です' });
+  // DB保存の画像を優先、なければリクエストbodyの画像にフォールバック（モーダルで後から追加する場合）
+  const image_url = post.image_url || req.body.image_url;
+  if (!image_url) return res.status(400).json({ error: '画像を選択してください' });
+
+  // モーダルで新しい画像がアップロードされた場合はDBも更新する（スケジューラー向け）
+  if (req.body.image_url && req.body.image_url !== post.image_url) {
+    db.prepare('UPDATE scheduled_posts SET image_url = ? WHERE id = ?').run(req.body.image_url, post.id);
+  }
 
   try {
     const igPostId = await publishToInstagram(igAccount, image_url, caption);

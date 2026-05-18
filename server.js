@@ -191,12 +191,12 @@ app.get('/auth/instagram/callback', async (req, res) => {
     // DBに保存（既存は上書き）
     db.prepare(`
       INSERT INTO instagram_accounts (user_id, ig_user_id, ig_username, access_token, token_expires_at)
-      VALUES (?, ?, ?, ?, datetime('now', '+9 hours', '+59 days'))
+      VALUES (?, ?, ?, ?, datetime('now', '+59 days'))
       ON CONFLICT(user_id, ig_user_id) DO UPDATE SET
         ig_username      = excluded.ig_username,
         access_token     = excluded.access_token,
         token_expires_at = excluded.token_expires_at,
-        connected_at     = datetime('now', '+9 hours')
+        connected_at     = datetime('now')
     `).run(userId, igUserId, igUsername, accessToken);
 
     console.log(`✅ [INSTAGRAM] @${igUsername} 連携完了 (user_id=${userId})`);

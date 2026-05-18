@@ -2993,9 +2993,9 @@ async function checkAuth() {
       document.getElementById('headerIgStatus').textContent = '@' + acc.ig_username;
 
       // トークン有効期限チェック
-      // SQLiteはJST文字列 "YYYY-MM-DD HH:MM:SS" で保存→ "+09:00" を付けてISO解釈させる
+      // SQLiteのdatetime('now')はUTC → 'Z'を付けてUTCとして解釈する
       let expiryHtml = '';
-      const parseSqliteJst = s => s ? new Date(s.replace(' ', 'T') + '+09:00') : null;
+      const parseSqliteJst = s => s ? new Date(s.replace(' ', 'T') + 'Z') : null;
       if (acc.token_expires_at) {
         const expiresAt = parseSqliteJst(acc.token_expires_at);
         const daysLeft = Math.floor((expiresAt - Date.now()) / 86400000);
@@ -3832,7 +3832,8 @@ function renderMemoList() {
   const sourceBadgeColor = { copywriting: 'var(--info)', reel: '#9b59b6' };
 
   list.innerHTML = filtered.map(p => {
-    const date = new Date(p.created_at).toLocaleString('ja-JP', {month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
+    // SQLiteのcreated_atはUTC → 'Z'を付けてUTCとして解釈し、JSTで表示
+    const date = new Date(p.created_at.replace(' ', 'T') + 'Z').toLocaleString('ja-JP', {timeZone:'Asia/Tokyo',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
     const label = sourceLabel[p.source] || p.source;
     const color = sourceBadgeColor[p.source] || 'var(--text-3)';
     const previewText = p.caption.slice(0, 80) + (p.caption.length > 80 ? '…' : '');

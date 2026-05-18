@@ -608,6 +608,7 @@ body { font-family: var(--font); background: var(--bg-3); color: var(--text); fo
               <button class="filter-btn active" onclick="filterPosts('all',this)">すべて</button>
               <button class="filter-btn" onclick="filterPosts('draft',this)">下書き</button>
               <button class="filter-btn" onclick="filterPosts('scheduled',this)">予約済み</button>
+              <button class="filter-btn" onclick="filterPosts('posted',this)">投稿済み</button>
             </div>
             <button class="add-post-btn" onclick="openPostModal()">＋ 新規作成</button>
           </div>
@@ -2644,6 +2645,18 @@ function buildCopywritingMsgEl(role, text) {
   div.className = 'msg ' + role;
   const label = role === 'user' ? 'あなた' : 'AI コピーライティング相談';
   div.innerHTML = `<div class="msg-label">${label}</div><div class="bubble">${text.replace(/\n/g,'<br>')}</div>`;
+  // AIの返答のみ「管理へ保存」ボタンを付ける
+  if (role === 'ai') {
+    const saveArea = document.createElement('div');
+    saveArea.style.cssText = 'display:flex;justify-content:flex-end;margin-top:4px;';
+    const saveBtn = document.createElement('button');
+    saveBtn.className = 'apply-btn';
+    saveBtn.style.cssText = 'margin:0;font-size:11px;';
+    saveBtn.textContent = '📅 管理へ保存';
+    saveBtn.addEventListener('click', () => saveContentToSchedule(text, saveBtn));
+    saveArea.appendChild(saveBtn);
+    div.appendChild(saveArea);
+  }
   return div;
 }
 
@@ -2864,6 +2877,18 @@ function appendCopywritingMsgStructured(parsed) {
     body.textContent = strategyText.trim();
     if (strategyText.trim()) container.appendChild(makeCard('戦略', body, null));
   }
+
+  // 「管理タブへ保存」ボタン
+  const saveArea = document.createElement('div');
+  saveArea.style.cssText = 'display:flex;justify-content:flex-end;margin-top:4px;';
+  const saveBtn = document.createElement('button');
+  saveBtn.className = 'apply-btn';
+  saveBtn.style.cssText = 'margin:0;font-size:11px;';
+  saveBtn.textContent = '📅 管理へ保存';
+  const saveText = [parsed.caption, parsed.hashtags?.map(h => h.startsWith('#') ? h : '#'+h).join(' ')].filter(Boolean).join('\n\n');
+  saveBtn.addEventListener('click', () => saveContentToSchedule(saveText, saveBtn));
+  saveArea.appendChild(saveBtn);
+  container.appendChild(saveArea);
 
   wrap.appendChild(container);
   c.appendChild(wrap);
@@ -3302,6 +3327,18 @@ function appendReelMsgFormatted(text) {
   } else {
     wrap.appendChild(container);
   }
+
+  // 「管理タブへ保存」ボタン
+  const saveArea = document.createElement('div');
+  saveArea.style.cssText = 'display:flex;justify-content:flex-end;margin-top:4px;';
+  const saveBtn = document.createElement('button');
+  saveBtn.className = 'apply-btn';
+  saveBtn.style.cssText = 'margin:0;font-size:11px;';
+  saveBtn.textContent = '📅 管理へ保存';
+  saveBtn.addEventListener('click', () => saveContentToSchedule(text, saveBtn));
+  saveArea.appendChild(saveBtn);
+  wrap.appendChild(saveArea);
+
   c.appendChild(wrap);
   c.scrollTop = c.scrollHeight;
 }
@@ -3456,6 +3493,33 @@ async function saveToSchedule() {
   btn.textContent = '📅 予約投稿へ';
 }
 
+
+// ────────────────────────────────────────
+// 管理タブへ保存（文章生成・リール台本共通）
+// ────────────────────────────────────────
+async function saveContentToSchedule(text, btn) {
+  if (!text?.trim()) return showToast('保存するコンテンツがありません');
+  const original = btn.textContent;
+  btn.disabled = true; btn.textContent = '保存中...';
+  const lines = text.split('\n');
+  const hashtags = lines.filter(l => l.trim().startsWith('#')).join(' ');
+  const caption = lines.filter(l => !l.trim().startsWith('#')).join('\n').trim();
+  const title = caption.slice(0, 20).trim() + (caption.length > 20 ? '…' : '');
+  try {
+    const res = await fetch('/api/posts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title, caption, hashtags, image_url: '' })
+    });
+    if (!res.ok) throw new Error();
+    btn.textContent = '保存済み ✓';
+    showToast('管理タブに保存しました ✓');
+    setTimeout(() => { btn.textContent = original; btn.disabled = false; }, 3000);
+  } catch {
+    showToast('保存に失敗しました');
+    btn.disabled = false; btn.textContent = original;
+  }
+}
 
 // ════════════════════════════════════════
 // ハッシュタグ分析
@@ -3656,18 +3720,33 @@ function renderPostList() {
       ? '📅 ' + new Date(p.scheduled_at).toLocaleString('ja-JP', {month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})
       : '下書き';
     const statusLabel = { draft:'下書き', scheduled:'予約済み', posted:'投稿済み' }[p.status] || p.status;
+    // サムネイル取得（JSON配列・単URL両対応）
+    let thumbSrc = '';
+    let imgCount = 0;
+    if (p.image_url) {
+      try { const u = JSON.parse(p.image_url); thumbSrc = Array.isArray(u) ? u[0] : u; imgCount = Array.isArray(u) ? u.length : 1; }
+      catch { thumbSrc = p.image_url; imgCount = 1; }
+    }
+    const thumbHtml = thumbSrc
+      ? `<div style="flex-shrink:0;width:60px;height:60px;border-radius:var(--r-md);overflow:hidden;position:relative;background:var(--bg-3);">
+           <img src="${escHtml(thumbSrc)}" style="width:100%;height:100%;object-fit:cover;" loading="lazy">
+           ${imgCount > 1 ? `<div style="position:absolute;bottom:2px;right:3px;font-size:9px;font-weight:700;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,0.7);">+${imgCount}</div>` : ''}
+         </div>`
+      : '';
     return `
       <div class="post-card">
-        <div class="post-card-header">
-          <span class="post-card-title">${escHtml(p.title || '無題')}</span>
-          <div style="display:flex;align-items:center;gap:8px;">
-            <span class="post-status ${p.status}">${statusLabel}</span>
+        <div class="post-card-header" style="display:flex;align-items:center;gap:10px;">
+          ${thumbHtml}
+          <div style="flex:1;min-width:0;">
+            <div style="display:flex;align-items:center;gap:6px;margin-bottom:3px;flex-wrap:wrap;">
+              <span class="post-card-title">${escHtml(p.title || '無題')}</span>
+              <span class="post-status ${p.status}">${statusLabel}</span>
+            </div>
             <span class="post-card-date">${date}</span>
           </div>
         </div>
         <div class="post-card-body">${escHtml(p.caption)}</div>
         <div class="post-card-actions">
-          ${(() => { if (!p.image_url) return ''; try { const u = JSON.parse(p.image_url); return `<span style="font-size:11px;color:var(--text-3);">📸 ${Array.isArray(u)?u.length:1}枚</span>`; } catch { return '<span style="font-size:11px;color:var(--text-3);">📸 1枚</span>'; } })()}
           <button class="post-action-btn" onclick="editPost(${p.id})">編集</button>
           <button class="post-action-btn danger" onclick="deletePost(${p.id})">削除</button>
           ${p.status !== 'posted' ? `<button class="post-action-btn publish" onclick="openPublishModal(${p.id})">📤 投稿する</button>` : ''}

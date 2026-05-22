@@ -34,6 +34,12 @@ const PORT = process.env.PORT || 3000;
 const JWT_SECRET = process.env.JWT_SECRET || 'fallback-secret';
 const SALT_ROUNDS = 10;
 
+function authCookie(value, req, maxAge = 60 * 60 * 24 * 30) {
+  const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https';
+  const secure = isHttps ? '; Secure' : '';
+  return `token=${value}; HttpOnly; Path=/; Max-Age=${maxAge}; SameSite=Lax${secure}`;
+}
+
 function isReviewEmail(email) {
   const reviewEmails = (process.env.REVIEW_EMAILS || '')
     .split(',')
@@ -105,7 +111,7 @@ app.post('/auth/register', async (req, res) => {
     const hash = await bcrypt.hash(password, SALT_ROUNDS);
     const result = db.prepare('INSERT INTO users (email, password) VALUES (?, ?)').run(email, hash);
     const token = jwt.sign({ id: result.lastInsertRowid, email }, JWT_SECRET, { expiresIn: '30d' });
-    res.setHeader('Set-Cookie', `token=${token}; HttpOnly; Path=/; Max-Age=${60*60*24*30}; SameSite=Strict`);
+    res.setHeader('Set-Cookie', authCookie(token, req));
     res.json({ ok: true, email, reviewMode: isReviewEmail(email) });
   } catch (e) {
     if (e.message?.includes('UNIQUE')) return res.status(409).json({ error: 'このメールアドレスは既に登録されています' });
@@ -126,13 +132,13 @@ app.post('/auth/login', async (req, res) => {
   if (!ok) return res.status(401).json({ error: 'メールアドレスまたはパスワードが違います' });
 
   const token = jwt.sign({ id: user.id, email: user.email }, JWT_SECRET, { expiresIn: '30d' });
-  res.setHeader('Set-Cookie', `token=${token}; HttpOnly; Path=/; Max-Age=${60*60*24*30}; SameSite=Strict`);
+  res.setHeader('Set-Cookie', authCookie(token, req));
   res.json({ ok: true, email: user.email, reviewMode: isReviewEmail(user.email) });
 });
 
 // ログアウト
 app.post('/auth/logout', (req, res) => {
-  res.setHeader('Set-Cookie', 'token=; HttpOnly; Path=/; Max-Age=0; SameSite=Strict');
+  res.setHeader('Set-Cookie', authCookie('', req, 0));
   res.json({ ok: true });
 });
 

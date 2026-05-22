@@ -253,6 +253,11 @@ body { font-family: var(--font); background: var(--bg-3); color: var(--text); fo
 /* Toast */
 .toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 9px 20px; border-radius: var(--r-md); font-size: 13px; font-weight: 500; opacity: 0; transition: opacity 0.2s; pointer-events: none; z-index: 999; white-space: nowrap; }
 .toast.show { opacity: 1; }
+.publish-success-toast { position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%) scale(0.96); width: min(380px, calc(100vw - 40px)); background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: 0 24px 80px rgba(0,0,0,0.22); padding: 26px 28px; text-align: center; opacity: 0; pointer-events: none; z-index: 3000; transition: opacity 0.18s ease, transform 0.18s ease; }
+.publish-success-toast.show { opacity: 1; transform: translate(-50%,-50%) scale(1); }
+.publish-success-icon { width: 54px; height: 54px; border-radius: 50%; margin: 0 auto 14px; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg,#f09433,#e6683c,#dc2743,#bc1888); color: white; font-size: 28px; font-weight: 800; }
+.publish-success-title { font-size: 20px; font-weight: 800; line-height: 1.35; margin-bottom: 7px; }
+.publish-success-subtitle { font-size: 13px; font-weight: 500; color: var(--text-2); line-height: 1.55; }
 
 /* ハッシュタグ分析 */
 .hashtag-search-row { display:flex;gap:6px;margin-bottom:1rem; }
@@ -749,6 +754,11 @@ body { font-family: var(--font); background: var(--bg-3); color: var(--text); fo
 </div>
 
 <div class="toast" id="toast"></div>
+<div class="publish-success-toast" id="publishSuccessToast" role="status" aria-live="polite">
+  <div class="publish-success-icon">✓</div>
+  <div class="publish-success-title" id="publishSuccessTitle">Instagramに投稿しました</div>
+  <div class="publish-success-subtitle" id="publishSuccessSubtitle">投稿が正常に公開されました。</div>
+</div>
 
 <!-- 投稿（Instagram公開）モーダル -->
 <div id="publishModal" class="modal-overlay" style="display:none;" onclick="if(event.target===this)closePublishModal()">
@@ -2735,7 +2745,10 @@ async function handlePost() {
     const data = await safeJson(res);
     if (!res.ok) throw new Error(data.error || txt('投稿失敗', 'Publishing failed'));
 
-    showToast(imageFiles.length > 1 ? txt(`Instagramに${imageFiles.length}枚投稿しました ✓`, `Published ${imageFiles.length} images to Instagram.`) : txt('Instagramに投稿しました ✓', 'Published to Instagram.'));
+    showPublishSuccessToast(
+      imageFiles.length > 1 ? txt(`Instagramに${imageFiles.length}枚投稿しました`, `Published ${imageFiles.length} images to Instagram.`) : txt('Instagramに投稿しました', 'Published to Instagram.'),
+      txt('投稿が正常に公開されました。', 'The post was successfully published.')
+    );
     btn.textContent = txt('📤 Instagramに投稿する', '📤 Publish to Instagram');
   } catch (e) {
     errEl.textContent = e.message;
@@ -2774,7 +2787,10 @@ async function publishPost() {
     data = await safeJson(res);
     if (!res.ok) throw new Error(data.error || txt('投稿失敗', 'Publishing failed'));
 
-    showToast(txt('Instagramに投稿しました ✓', 'Published to Instagram.'));
+    showPublishSuccessToast(
+      txt('Instagramに投稿しました', 'Published to Instagram.'),
+      txt('投稿が正常に公開されました。', 'The post was successfully published.')
+    );
     closePublishModal();
     if (publishingPostId) await loadPosts();
   } catch (e) {
@@ -3280,6 +3296,8 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 // ── Toast ──
+let publishSuccessToastTimer = null;
+
 function showToast(msg, action) {
   const t = document.getElementById('toast');
   t.innerHTML = '';
@@ -3294,6 +3312,21 @@ function showToast(msg, action) {
   }
   t.classList.add('show');
   setTimeout(() => t.classList.remove('show'), action ? 5000 : 2500);
+}
+
+function showPublishSuccessToast(title, subtitle) {
+  const toast = document.getElementById('publishSuccessToast');
+  const titleEl = document.getElementById('publishSuccessTitle');
+  const subtitleEl = document.getElementById('publishSuccessSubtitle');
+  if (!toast || !titleEl || !subtitleEl) {
+    showToast(title);
+    return;
+  }
+  titleEl.textContent = title;
+  subtitleEl.textContent = subtitle;
+  toast.classList.add('show');
+  clearTimeout(publishSuccessToastTimer);
+  publishSuccessToastTimer = setTimeout(() => toast.classList.remove('show'), 4200);
 }
 
 // ── 認証 ──

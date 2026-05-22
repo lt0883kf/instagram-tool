@@ -882,6 +882,148 @@ body { font-family: var(--font); background: var(--bg-3); color: var(--text); fo
 </div>
 
 <script>
+// ── App review English UI mode ──
+const reviewParams = new URLSearchParams(location.search);
+const reviewParam = reviewParams.get('review');
+const MANUAL_REVIEW_EN = reviewParam === 'en';
+if (reviewParam === 'en') localStorage.setItem('willgramReviewLang', 'en');
+if (reviewParam === 'off') localStorage.removeItem('willgramReviewLang');
+let REVIEW_EN = localStorage.getItem('willgramReviewLang') === 'en';
+const txt = (ja, en) => REVIEW_EN ? en : ja;
+
+function enableReviewEnglishMode() {
+  REVIEW_EN = true;
+  localStorage.setItem('willgramReviewLang', 'en');
+  applyReviewEnglishUi();
+}
+
+function disableReviewEnglishMode() {
+  REVIEW_EN = false;
+  localStorage.removeItem('willgramReviewLang');
+}
+
+function applyReviewEnglishUi() {
+  if (!REVIEW_EN) return;
+  document.documentElement.lang = 'en';
+  document.title = 'Willgram - Instagram Management Tool';
+
+  const setText = (selector, value) => {
+    const el = document.querySelector(selector);
+    if (el) el.textContent = value;
+  };
+  const setHtml = (selector, value) => {
+    const el = document.querySelector(selector);
+    if (el) el.innerHTML = value;
+  };
+  const setPlaceholder = (selector, value) => {
+    const el = document.querySelector(selector);
+    if (el) el.placeholder = value;
+  };
+
+  setText('#accountMenu div[style*="letter-spacing"]', 'Instagram Connection');
+  const connectLink = document.querySelector('#igConnectArea a');
+  if (connectLink) connectLink.textContent = 'Connect Instagram';
+  const menuLinks = document.querySelectorAll('#accountMenu a, #accountMenu button');
+  menuLinks.forEach(el => {
+    const s = el.textContent.trim();
+    if (s.includes('管理者ページ')) el.textContent = 'Admin Page';
+    if (s.includes('使い方ガイド')) el.textContent = 'User Guide';
+    if (s.includes('ログアウト')) el.textContent = 'Log out';
+  });
+  const guideLink = Array.from(document.querySelectorAll('#accountMenu a')).find(a => a.href.includes('/guide.html'));
+  if (guideLink) guideLink.href = '/guide-en.html';
+
+  const tabLabels = ['Profile Setup', 'Caption', 'Image Text', 'Marketing Chat', 'Reels Script', 'Competitor Analysis', 'Posts'];
+  document.querySelectorAll('.tabs .tab-btn').forEach((btn, i) => { if (tabLabels[i]) btn.textContent = tabLabels[i]; });
+  document.querySelectorAll('.tabs .tab-btn').forEach(btn => {
+    const attr = btn.getAttribute('onclick') || '';
+    const keep = attr.includes("'profile'") || attr.includes("'settings'") || attr.includes("'schedule'");
+    if (!keep) btn.style.display = 'none';
+  });
+  ['copywriting', 'chat', 'hashtag', 'reel'].forEach(name => {
+    const pane = document.getElementById('pane-' + name);
+    if (pane) pane.style.display = 'none';
+  });
+
+  setText('#pane-profile .new-chat-btn', '↺ Start over');
+  setText('#profileSavedSummary [style*="letter-spacing"]', 'Current Profile');
+  setHtml('#profileEmptyNote', 'Set up the Instagram account profile through a short AI-guided conversation.<br><br>This helps Willgram generate captions that match the user’s business and audience.');
+  setPlaceholder('#profileInput', 'Type your answer...');
+  setText('#profileSendBtn', 'Send');
+
+  setHtml('#profileBanner', 'Set up your account profile to improve AI results.');
+  setText('#pane-settings .sec-label', 'Reference Media');
+  setText('.upload-zone p', '+ Select images to post');
+  setText('.upload-zone span', 'Images for Instagram publishing. Multiple images create a carousel.');
+  setText('#pane-settings [style*="justify-content:space-between"] .sec-label', 'Post Topic');
+  setText('#pane-settings [onclick="resetSettingsChat()"]', '+ New Post');
+  setText('#settingsChatMsgs .msg-label', 'AI Consultant');
+  setText('#settingsChatMsgs .bubble', 'Tell us what this Instagram post should be about. Willgram can generate a caption for your selected images.');
+  setPlaceholder('#settingsChatInput', 'Example: Create an Instagram post introducing this hotel room...');
+  setText('#settingsSendBtn', 'Send');
+  setText('#generateCaptionBtn', 'Generate caption');
+  setText('#saveCaptionBtn', 'Save to Posts');
+
+  setText('.right-header span', 'Preview & Edit');
+  setText('#igLoc', 'Feed');
+  setHtml('.ig-media-ph', '<div class="ph-ico">🖼</div><div>Select images to preview the Instagram post</div>');
+  setHtml('#igCap', '<span class="ig-name">your_account</span><span style="color:var(--text-3)">Caption will appear here</span>');
+  setText('.ig-cmt', 'View all 248 comments');
+  setText('.ig-time', '3 hours ago');
+  setText('.ig-likes', 'Liked by ');
+  const likes = document.createElement('span');
+  likes.id = 'likeCount';
+  likes.textContent = '1,284';
+  document.querySelector('.ig-likes')?.append(likes, ' users');
+
+  setText('#editCard h3', 'Edit Caption');
+  setText('#editCard label', 'Caption including hashtags');
+  setText('#rightPostBtn', '📤 Publish to Instagram');
+
+  setText('#publishModal .modal-header h3', 'Publish to Instagram');
+  setText('#publishModal .modal-field:nth-child(1) label', 'Post title');
+  setText('#publishModal .modal-field:nth-child(2) label', 'Caption preview');
+  setHtml('#publishModal .modal-field:nth-child(3) label', 'Post image <span style="color:var(--danger);font-size:11px;">Required, JPEG/PNG, under 8MB</span>');
+  setText('#publishImageArea div:last-child', 'Click to select an image');
+  setText('#publishConfirmText', 'I have reviewed the caption and image. Publish this post to Instagram.');
+  setText('#publishModal .modal-footer .secondary', 'Cancel');
+  setText('#publishBtn', '📤 Publish now');
+
+  setText('#postModalTitle', 'Create Post');
+  setText('#postModal .modal-field:nth-child(1) label', 'Title');
+  setPlaceholder('#postModalTitleInput', 'Example: Hotel room post');
+  setText('#postModal .modal-field:nth-child(2) label', 'Caption and hashtags');
+  setPlaceholder('#postModalCaption', 'Write your Instagram caption...\n\n#hashtag1 #hashtag2');
+  setText('#postModal .modal-field:nth-child(5) label', 'Post image');
+  setText('#postModalSaveBtn', 'Save');
+  setText('#postModal .modal-footer .secondary', 'Cancel');
+  const firstCommentField = document.querySelector('#postModal .modal-field:nth-child(3)');
+  if (firstCommentField) firstCommentField.style.display = 'none';
+  const scheduleField = document.querySelector('#postModal .modal-field:nth-child(4)');
+  if (scheduleField) scheduleField.style.display = 'none';
+  const hashtagTools = document.querySelector('#hashtagSetSelect')?.parentElement;
+  if (hashtagTools) hashtagTools.style.display = 'none';
+
+  setText('#scheduleSubPost', '📤 Posts');
+  setText('#scheduleSubCalendar', 'Calendar');
+  setText('#scheduleSubMemo', 'Content Notes');
+  setText('#scheduleSubHashtags', 'Hashtag Sets');
+  ['scheduleSubCalendar', 'scheduleSubMemo', 'scheduleSubHashtags'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = 'none';
+  });
+  document.querySelectorAll('#schedulePostPanel .filter-btn').forEach(btn => {
+    const labels = { 'すべて': 'All', '下書き': 'Drafts', '予約済み': 'Scheduled', '投稿済み': 'Published', '失敗': 'Failed' };
+    const key = btn.textContent.trim();
+    if (labels[key]) btn.textContent = labels[key];
+  });
+  setText('#schedulePostPanel .add-post-btn', '+ Create Post');
+  document.querySelector('#schedulePostPanel .filter-btn[onclick*="scheduled"]')?.style.setProperty('display', 'none');
+
+  const scheduleSaveBtn = document.getElementById('saveCaptionBtn');
+  if (scheduleSaveBtn) scheduleSaveBtn.style.display = 'none';
+}
+
 // ── State ──
 let postType = 'feed';
 let mediaFiles = [];
@@ -1420,6 +1562,27 @@ PROFILE_RESULT:{"persona":{"target":"","pain":"","desire":""},"concept":{"core":
 # 【締め】
 必ず最後に「この方向性でいきましょう」と明確に決定してからJSON出力する`;
 
+const PROFILE_SYSTEM_EN = `You are an expert Instagram marketing and branding consultant.
+Your role is to help the user define a clear Instagram account strategy through a short guided conversation.
+
+Goals:
+- Clarify the account's topic and audience
+- Define the target user's pain points and desired outcomes
+- Create a practical positioning and content direction
+- Keep the conversation concise and easy to follow
+
+Rules:
+- Ask only one or two questions at a time
+- Use plain English
+- Do not use Markdown formatting
+- Do not say you need to wait or research
+- Keep the flow focused on setting up the account profile
+
+Start by applying the selected industry context, then ask the first one or two questions.
+
+When the setup is complete, output only this JSON after a short confirmation:
+PROFILE_RESULT:{"persona":{"target":"","pain":"","desire":""},"concept":{"core":"","tone":"","forbidden":""},"positioning":{"genre":"","differentiation":""},"content_pillars":[],"monetization":{"method":"","goal":""},"final_direction":""}`;
+
 const PROFILE_INDUSTRIES = [
   '①外壁塗装・リフォーム',
   '②美容',
@@ -1443,16 +1606,47 @@ const PROFILE_INDUSTRIES = [
   '⑳地域密着・ローカル',
 ];
 
+const PROFILE_INDUSTRIES_EN = [
+  'Home improvement / remodeling',
+  'Beauty / salon',
+  'Food / restaurant',
+  'Real estate',
+  'Fitness / gym',
+  'Professional services',
+  'Healthcare / clinic',
+  'E-commerce',
+  'Consulting',
+  'Freelance / creator',
+  'Video editing',
+  'SNS management',
+  'Influencer / personal brand',
+  'Dating / relationships',
+  'Side business',
+  'Career change / recruiting',
+  'Parenting',
+  'Investment / finance education',
+  'Certification / learning',
+  'Local business',
+];
+
 // 初期設定チャットを起動（タブ初回表示時に自動呼び出し）
 function initProfileChat() {
   const msgs = document.getElementById('profileChatMsgs');
   if (!msgs) return;
   msgs.innerHTML = '';
 
-  const introText = 'こんにちは。一緒にInstagramアカウントの軸を作っていきましょう。\n\nここで決めた内容は、キャプション・リール台本・マーケ相談など全タブのAIに自動で反映されます。\n\nまず、あなたの業種を選んでください。';
+  const introText = txt(
+    'こんにちは。一緒にInstagramアカウントの軸を作っていきましょう。\n\nここで決めた内容は、キャプション・リール台本・マーケ相談など全タブのAIに自動で反映されます。\n\nまず、あなたの業種を選んでください。',
+    'Hello. Let’s set up the foundation for this Instagram account.\n\nWillgram uses this profile to generate captions that match the account’s business, audience, and tone.\n\nFirst, select the user’s industry.'
+  );
+  const systemPrompt = REVIEW_EN ? PROFILE_SYSTEM_EN : PROFILE_SYSTEM;
+  const startInstruction = txt(
+    'ユーザーが業種を選択したら、その業種の戦略（STEP0.5）を即座に適用してSTEP①の最初の質問を1〜2問だけ投げかけてください。',
+    'After the user selects an industry, apply that industry context and ask the first one or two setup questions.'
+  );
 
   profileChatHistory = [
-    { role: 'user', content: PROFILE_SYSTEM + '\n\nユーザーが業種を選択したら、その業種の戦略（STEP0.5）を即座に適用してSTEP①の最初の質問を1〜2問だけ投げかけてください。' },
+    { role: 'user', content: systemPrompt + '\n\n' + startInstruction },
     { role: 'assistant', content: introText }
   ];
   profileSystemSent = true;
@@ -1469,7 +1663,7 @@ function appendProfileIndustrySelect(introText) {
 
   const label = document.createElement('div');
   label.className = 'msg-label';
-  label.textContent = 'AI 戦略コンサルタント';
+  label.textContent = txt('AI 戦略コンサルタント', 'AI Strategy Consultant');
 
   const bubble = document.createElement('div');
   bubble.className = 'bubble';
@@ -1488,12 +1682,12 @@ function appendProfileIndustrySelect(introText) {
 
   const defaultOpt = document.createElement('option');
   defaultOpt.value = '';
-  defaultOpt.textContent = '業種を選んでください';
+  defaultOpt.textContent = txt('業種を選んでください', 'Select an industry');
   defaultOpt.disabled = true;
   defaultOpt.selected = true;
   select.appendChild(defaultOpt);
 
-  PROFILE_INDUSTRIES.forEach(ind => {
+  (REVIEW_EN ? PROFILE_INDUSTRIES_EN : PROFILE_INDUSTRIES).forEach(ind => {
     const opt = document.createElement('option');
     opt.value = ind;
     opt.textContent = ind;
@@ -1503,10 +1697,10 @@ function appendProfileIndustrySelect(introText) {
   const btn = document.createElement('button');
   btn.className = 'apply-btn';
   btn.style.cssText = 'align-self:flex-start;padding:8px 18px;font-size:13px;font-weight:600;margin:0;';
-  btn.textContent = 'この業種で進む →';
+  btn.textContent = txt('この業種で進む →', 'Continue with this industry →');
   const note = document.createElement('div');
   note.style.cssText = 'display:none;font-size:11px;color:var(--text-3);margin-top:2px;';
-  note.textContent = '業種を変更したい場合は「↺ 最初から」を押してやり直してください。';
+  note.textContent = txt('業種を変更したい場合は「↺ 最初から」を押してやり直してください。', 'To change the industry, click “Start over”.');
 
   btn.onclick = () => {
     const selected = select.value;
@@ -1514,7 +1708,7 @@ function appendProfileIndustrySelect(introText) {
     // プルダウンを無効化してロック
     select.disabled = true;
     btn.disabled = true;
-    btn.textContent = '✓ 業種確定済み';
+    btn.textContent = txt('✓ 業種確定済み', '✓ Industry selected');
     btn.style.opacity = '0.7';
     note.style.display = 'block';
     // ユーザーメッセージとして送信
@@ -1533,7 +1727,7 @@ function appendProfileIndustrySelect(introText) {
 }
 
 async function submitProfileIndustry(industry) {
-  const userMsg = `業種：${industry}`;
+  const userMsg = txt(`業種：${industry}`, `Industry: ${industry}`);
   appendProfileMsg('user', userMsg);
   profileChatHistory.push({ role: 'user', content: userMsg });
 
@@ -1542,7 +1736,7 @@ async function submitProfileIndustry(industry) {
   const msgs = document.getElementById('profileChatMsgs');
   const typing = document.createElement('div');
   typing.className = 'msg ai'; typing.id = 'profileTyping';
-  typing.innerHTML = '<div class="msg-label">AI 戦略コンサルタント</div><div class="bubble" style="color:var(--text-3)">分析中...</div>';
+  typing.innerHTML = `<div class="msg-label">${txt('AI 戦略コンサルタント', 'AI Strategy Consultant')}</div><div class="bubble" style="color:var(--text-3)">${txt('分析中...', 'Analyzing...')}</div>`;
   msgs.appendChild(typing); msgs.scrollTop = msgs.scrollHeight;
 
   try {
@@ -1558,7 +1752,7 @@ async function submitProfileIndustry(industry) {
     appendProfileMsg('ai', raw);
   } catch(e) {
     document.getElementById('profileTyping')?.remove();
-    appendProfileMsg('ai', 'エラーが発生しました。もう一度お試しください。');
+    appendProfileMsg('ai', txt('エラーが発生しました。もう一度お試しください。', 'An error occurred. Please try again.'));
   }
   document.getElementById('profileSendBtn').disabled = false;
 }
@@ -1585,9 +1779,14 @@ function showSavedProfileInChat() {
 
   // チャットが空なら初期化してからカード表示
   if (!profileSystemSent) {
+    const systemPrompt = REVIEW_EN ? PROFILE_SYSTEM_EN : PROFILE_SYSTEM;
+    const startInstruction = txt(
+      'ユーザーが業種を選択したら、その業種の戦略（STEP0.5）を即座に適用してSTEP①の最初の質問を1〜2問だけ投げかけてください。',
+      'After the user selects an industry, apply that industry context and ask the first one or two setup questions.'
+    );
     profileChatHistory = [
-      { role: 'user', content: PROFILE_SYSTEM + '\n\nユーザーが業種を選択したら、その業種の戦略（STEP0.5）を即座に適用してSTEP①の最初の質問を1〜2問だけ投げかけてください。' },
-      { role: 'assistant', content: '現在の設定内容です。変更したい場合は「↺ 最初から」を押してください。' },
+      { role: 'user', content: systemPrompt + '\n\n' + startInstruction },
+      { role: 'assistant', content: txt('現在の設定内容です。変更したい場合は「↺ 最初から」を押してください。', 'This is the current profile. Click “Start over” if you want to change it.') },
     ];
     profileSystemSent = true;
   }
@@ -1635,7 +1834,7 @@ async function sendProfileChat() {
 
   const typing = document.createElement('div');
   typing.className = 'msg ai'; typing.id = 'profileTyping';
-  typing.innerHTML = '<div class="msg-label">AI 戦略コンサルタント</div><div class="bubble" style="color:var(--text-3)">分析中...</div>';
+  typing.innerHTML = `<div class="msg-label">${txt('AI 戦略コンサルタント', 'AI Strategy Consultant')}</div><div class="bubble" style="color:var(--text-3)">${txt('分析中...', 'Analyzing...')}</div>`;
   const msgs = document.getElementById('profileChatMsgs');
   msgs.appendChild(typing); msgs.scrollTop = msgs.scrollHeight;
 
@@ -1667,7 +1866,7 @@ async function sendProfileChat() {
     }
   } catch(e) {
     document.getElementById('profileTyping')?.remove();
-    appendProfileMsg('ai', 'エラーが発生しました。もう一度お試しください。');
+    appendProfileMsg('ai', txt('エラーが発生しました。もう一度お試しください。', 'An error occurred. Please try again.'));
   }
   btn.disabled = false;
 }
@@ -1676,7 +1875,7 @@ function appendProfileMsg(role, text) {
   const c = document.getElementById('profileChatMsgs');
   const div = document.createElement('div');
   div.className = 'msg ' + role;
-  const label = role === 'user' ? 'あなた' : 'AI 戦略コンサルタント';
+  const label = role === 'user' ? txt('あなた', 'You') : txt('AI 戦略コンサルタント', 'AI Strategy Consultant');
   const clean = text
     .replace(/※/g, '')
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')  // **bold** → <strong>
@@ -1699,7 +1898,7 @@ function appendProfileResultCard(parsed, readOnly = false, withRef = false) {
 
   const label = document.createElement('div');
   label.className = 'msg-label';
-  label.textContent = 'AI 戦略コンサルタント';
+  label.textContent = txt('AI 戦略コンサルタント', 'AI Strategy Consultant');
   wrap.appendChild(label);
 
   const card = document.createElement('div');
@@ -1708,7 +1907,7 @@ function appendProfileResultCard(parsed, readOnly = false, withRef = false) {
   const header = document.createElement('div');
   header.style.cssText = 'padding:10px 14px;background:var(--info-bg);border-bottom:0.5px solid var(--info);display:flex;align-items:center;gap:8px;';
   const headerIcon = readOnly ? '📋' : '✅';
-  const headerText = readOnly ? '前回の設定内容（参考）' : 'アカウント設計が完成しました';
+  const headerText = readOnly ? txt('前回の設定内容（参考）', 'Current Profile') : txt('アカウント設計が完成しました', 'Account Profile Complete');
   header.innerHTML = `<span style="font-size:14px;">${headerIcon}</span><span style="font-size:12px;font-weight:700;color:var(--info);">${headerText}</span>`;
   card.appendChild(header);
 
@@ -1730,18 +1929,18 @@ function appendProfileResultCard(parsed, readOnly = false, withRef = false) {
   const pos = parsed.positioning || {};
   const mon = parsed.monetization || {};
 
-  addRow('ターゲット', p.target);
-  addRow('ターゲットの悩み', p.pain);
-  addRow('ターゲットの願望', p.desire);
-  addRow('コンセプト', c2.core);
-  addRow('文体/トーン', c2.tone);
-  addRow('ジャンル', pos.genre);
-  addRow('差別化', pos.differentiation);
+  addRow(txt('ターゲット', 'Target audience'), p.target);
+  addRow(txt('ターゲットの悩み', 'Audience pain point'), p.pain);
+  addRow(txt('ターゲットの願望', 'Audience desired outcome'), p.desire);
+  addRow(txt('コンセプト', 'Account concept'), c2.core);
+  addRow(txt('文体/トーン', 'Writing tone'), c2.tone);
+  addRow(txt('ジャンル', 'Industry'), pos.genre);
+  addRow(txt('差別化', 'Differentiation'), pos.differentiation);
   if (parsed.content_pillars?.length) {
-    addRow('コンテンツ柱', Array.isArray(parsed.content_pillars) ? parsed.content_pillars.join(' / ') : parsed.content_pillars);
+    addRow(txt('コンテンツ柱', 'Content pillars'), Array.isArray(parsed.content_pillars) ? parsed.content_pillars.join(' / ') : parsed.content_pillars);
   }
-  addRow('収益化', mon.method || mon.goal);
-  addRow('発信の軸', parsed.final_direction);
+  addRow(txt('収益化', 'Monetization path'), mon.method || mon.goal);
+  addRow(txt('発信の軸', 'Final direction'), parsed.final_direction);
 
   card.appendChild(body);
 
@@ -1751,7 +1950,7 @@ function appendProfileResultCard(parsed, readOnly = false, withRef = false) {
     const saveBtn = document.createElement('button');
     saveBtn.className = 'btn-primary';
     saveBtn.style.cssText = 'background:var(--info);';
-    saveBtn.textContent = '💾 この設定を全タブに反映する';
+    saveBtn.textContent = txt('💾 この設定を全タブに反映する', 'Save this profile');
     saveBtn.onclick = () => saveProfileFromAI(parsed, saveBtn);
     footer.appendChild(saveBtn);
     card.appendChild(footer);
@@ -1765,7 +1964,7 @@ function appendProfileResultCard(parsed, readOnly = false, withRef = false) {
 // AIが生成した設定をDBに保存
 async function saveProfileFromAI(parsed, btn) {
   btn.disabled = true;
-  btn.textContent = '保存中...';
+  btn.textContent = txt('保存中...', 'Saving...');
 
   const p = parsed.persona || {};
   const c = parsed.concept || {};
@@ -1792,18 +1991,18 @@ async function saveProfileFromAI(parsed, btn) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body)
     });
-    if (!res.ok) throw new Error('保存失敗');
+    if (!res.ok) throw new Error(txt('保存失敗', 'Save failed'));
     userProfile = body;
-    btn.textContent = '✓ 全タブに反映されました！';
+    btn.textContent = txt('✓ 全タブに反映されました！', '✓ Profile saved');
     btn.style.background = 'var(--success)';
     updateProfileBanner();
     updateProfileTabLabel();
     updateProfileSidebar();
-    showToast('初期設定を全タブに反映しました ✓');
+    showToast(txt('初期設定を全タブに反映しました ✓', 'Profile setup saved.'));
   } catch(e) {
     btn.disabled = false;
-    btn.textContent = '💾 この設定を全タブに反映する';
-    showToast('保存に失敗しました。もう一度お試しください。');
+    btn.textContent = txt('💾 この設定を全タブに反映する', 'Save this profile');
+    showToast(txt('保存に失敗しました。もう一度お試しください。', 'Save failed. Please try again.'));
   }
 }
 
@@ -1830,7 +2029,7 @@ function updateProfileTabLabel() {
   const tab = document.getElementById('tabProfile');
   if (!tab) return;
   const hasProfile = userProfile && (userProfile.genre || userProfile.concept || userProfile.target_demo);
-  tab.textContent = hasProfile ? '初期設定 ✓' : '初期設定';
+  tab.textContent = hasProfile ? txt('初期設定 ✓', 'Profile Setup ✓') : txt('初期設定', 'Profile Setup');
   tab.style.color = hasProfile ? 'var(--success)' : '';
 }
 
@@ -1846,10 +2045,10 @@ function updateProfileSidebar() {
     summary.style.display = 'block';
     note.style.display = 'none';
     const lines = [];
-    if (p.genre) lines.push(`<div><b>ジャンル:</b> ${escHtml(p.genre)}</div>`);
-    if (p.target_demo) lines.push(`<div><b>ターゲット:</b> ${escHtml(p.target_demo)}</div>`);
-    if (p.concept) lines.push(`<div><b>コンセプト:</b> ${escHtml(p.concept.slice(0, 40))}${p.concept.length > 40 ? '…' : ''}</div>`);
-    if (p.themes) lines.push(`<div><b>テーマ:</b> ${escHtml(p.themes.slice(0, 50))}…</div>`);
+    if (p.genre) lines.push(`<div><b>${txt('ジャンル', 'Industry')}:</b> ${escHtml(p.genre)}</div>`);
+    if (p.target_demo) lines.push(`<div><b>${txt('ターゲット', 'Target')}:</b> ${escHtml(p.target_demo)}</div>`);
+    if (p.concept) lines.push(`<div><b>${txt('コンセプト', 'Concept')}:</b> ${escHtml(p.concept.slice(0, 40))}${p.concept.length > 40 ? '…' : ''}</div>`);
+    if (p.themes) lines.push(`<div><b>${txt('テーマ', 'Themes')}:</b> ${escHtml(p.themes.slice(0, 50))}…</div>`);
     document.getElementById('profileSummaryContent').innerHTML = lines.join('');
   } else {
     summary.style.display = 'none';
@@ -2427,7 +2626,7 @@ const MARKETER_PROMPT = `あなたはInstagram運用のプロマーケターで�
 
 async function generateCaption() {
   const btn = document.getElementById('generateCaptionBtn');
-  btn.disabled = true; btn.textContent = '生成中...';
+  btn.disabled = true; btn.textContent = txt('生成中...', 'Generating...');
 
   let messages;
 
@@ -2446,8 +2645,8 @@ async function generateCaption() {
     const prompt = profileCtx + MARKETER_PROMPT.replace('{{テーマ}}', settingsTheme);
     messages = [{ role: 'user', content: prompt }];
   } else {
-    showToast('先に設定タブでテーマについて教えてください');
-    btn.disabled = false; btn.textContent = 'AIでキャプションを生成 →';
+    showToast(txt('先に設定タブでテーマについて教えてください', 'Please describe the post topic first.'));
+    btn.disabled = false; btn.textContent = txt('AIでキャプションを生成 →', 'Generate caption');
     return;
   }
 
@@ -2471,15 +2670,15 @@ async function generateCaption() {
     syncPreview(); updateCharCount();
     document.getElementById('rightScroll').scrollTo({ top: 9999, behavior: 'smooth' });
 
-    showToast('キャプションを生成しました');
+    showToast(txt('キャプションを生成しました', 'Caption generated. Review the preview before publishing.'));
     const editCard = document.getElementById('editCard');
-    if (editCard.style.display !== 'none') {
+    if (editCard.style.display !== 'none' && !REVIEW_EN) {
       document.getElementById('saveCaptionBtn').style.display = 'block';
     }
   } catch(e) {
-    showToast('生成に失敗しました。もう一度お試しください。');
+    showToast(txt('生成に失敗しました。もう一度お試しください。', 'Caption generation failed. Please try again.'));
   }
-  btn.disabled = false; btn.textContent = 'AIでキャプションを生成 →';
+  btn.disabled = false; btn.textContent = txt('AIでキャプションを生成 →', 'Generate caption');
 }
 
 function syncPreview() {
@@ -2503,7 +2702,7 @@ function toggleHeart() {
 // ── Post ──
 async function handlePost() {
   const capEl = document.getElementById('editCap');
-  if (!capEl || !capEl.value.trim()) return showToast('先にキャプションを生成してください');
+  if (!capEl || !capEl.value.trim()) return showToast(txt('先にキャプションを生成してください', 'Generate or enter a caption first.'));
 
   const btn = document.getElementById('rightPostBtn');
   const errEl = document.getElementById('rightPublishError');
@@ -2511,11 +2710,11 @@ async function handlePost() {
 
   // 左パネルの画像チェック（複数対応）
   const imageFiles = mediaFiles.filter(f => f.type.startsWith('image/'));
-  if (!imageFiles.length) return showToast('左パネルで投稿用の画像を選択してください');
-  if (imageFiles.length > 10) return showToast('画像は最大10枚まで選択できます');
+  if (!imageFiles.length) return showToast(txt('左パネルで投稿用の画像を選択してください', 'Select images to publish from the left panel.'));
+  if (imageFiles.length > 10) return showToast(txt('画像は最大10枚まで選択できます', 'You can select up to 10 images.'));
 
   btn.disabled = true;
-  btn.textContent = `アップロード中... (${imageFiles.length}枚)`;
+  btn.textContent = txt(`アップロード中... (${imageFiles.length}枚)`, `Uploading ${imageFiles.length} image${imageFiles.length > 1 ? 's' : ''}...`);
 
   try {
     // 全画像を一括アップロード
@@ -2523,9 +2722,9 @@ async function handlePost() {
     imageFiles.forEach(f => formData.append('images', f));
     const uploadRes = await fetch('/api/upload', { method: 'POST', body: formData });
     const uploadData = await safeJson(uploadRes);
-    if (!uploadRes.ok) throw new Error(uploadData.error || 'アップロード失敗');
+    if (!uploadRes.ok) throw new Error(uploadData.error || txt('アップロード失敗', 'Upload failed'));
 
-    btn.textContent = imageFiles.length > 1 ? 'カルーセル投稿中...' : '投稿中...';
+    btn.textContent = imageFiles.length > 1 ? txt('カルーセル投稿中...', 'Publishing carousel post...') : txt('投稿中...', 'Publishing post...');
 
     // Instagram投稿（複数枚はカルーセル）
     const res = await fetch('/api/publish-direct', {
@@ -2534,24 +2733,24 @@ async function handlePost() {
       body: JSON.stringify({ image_urls: uploadData.urls, caption: capEl.value.trim() })
     });
     const data = await safeJson(res);
-    if (!res.ok) throw new Error(data.error || '投稿失敗');
+    if (!res.ok) throw new Error(data.error || txt('投稿失敗', 'Publishing failed'));
 
-    showToast(imageFiles.length > 1 ? `Instagramに${imageFiles.length}枚投稿しました ✓` : 'Instagramに投稿しました ✓');
-    btn.textContent = '📤 Instagramに投稿する';
+    showToast(imageFiles.length > 1 ? txt(`Instagramに${imageFiles.length}枚投稿しました ✓`, `Published ${imageFiles.length} images to Instagram.`) : txt('Instagramに投稿しました ✓', 'Published to Instagram.'));
+    btn.textContent = txt('📤 Instagramに投稿する', '📤 Publish to Instagram');
   } catch (e) {
     errEl.textContent = e.message;
     errEl.style.display = 'block';
-    btn.textContent = '📤 Instagramに投稿する';
+    btn.textContent = txt('📤 Instagramに投稿する', '📤 Publish to Instagram');
   }
   btn.disabled = false;
 }
 
 async function publishPost() {
-  if (!uploadedImageUrl) return showPublishError('画像を選択してください');
+  if (!uploadedImageUrl) return showPublishError(txt('画像を選択してください', 'Select an image first.'));
 
   const btn = document.getElementById('publishBtn');
   btn.disabled = true;
-  btn.textContent = '投稿中...';
+  btn.textContent = txt('投稿中...', 'Publishing...');
   document.getElementById('publishError').style.display = 'none';
 
   try {
@@ -2573,14 +2772,14 @@ async function publishPost() {
       });
     }
     data = await safeJson(res);
-    if (!res.ok) throw new Error(data.error || '投稿失敗');
+    if (!res.ok) throw new Error(data.error || txt('投稿失敗', 'Publishing failed'));
 
-    showToast('Instagramに投稿しました ✓');
+    showToast(txt('Instagramに投稿しました ✓', 'Published to Instagram.'));
     closePublishModal();
     if (publishingPostId) await loadPosts();
   } catch (e) {
     showPublishError(e.message);
-    btn.textContent = '📤 今すぐ投稿';
+    btn.textContent = txt('📤 今すぐ投稿', '📤 Publish now');
     updatePublishBtnState();
   }
 }
@@ -3077,6 +3276,7 @@ document.addEventListener('DOMContentLoaded', () => {
   createNewAnalysisSession();
   // リール台本の初期セッションを作成
   createNewReelSession();
+  applyReviewEnglishUi();
 });
 
 // ── Toast ──
@@ -3102,6 +3302,8 @@ async function checkAuth() {
     const res = await fetch('/auth/me');
     if (res.status === 401) { location.href = '/login.html'; return; }
     const data = await res.json();
+    if (data.reviewMode) enableReviewEnglishMode();
+    else if (!MANUAL_REVIEW_EN) disableReviewEnglishMode();
 
     // ハッシュタグセットを先読み
     loadHashtagSets();
@@ -3129,9 +3331,9 @@ async function checkAuth() {
         const expiresAt = parseSqliteUtc(acc.token_expires_at);
         const daysLeft = Math.floor((expiresAt - Date.now()) / 86400000);
         if (daysLeft <= 7 && daysLeft >= 0) {
-          expiryHtml = `<div style="margin-top:6px;padding:6px 8px;background:#fff8e1;border-radius:6px;border:1px solid #ffe082;font-size:11px;color:#e65100;">⚠️ Instagramトークンがあと${daysLeft}日で期限切れになります。再連携してください。</div>`;
+          expiryHtml = `<div style="margin-top:6px;padding:6px 8px;background:#fff8e1;border-radius:6px;border:1px solid #ffe082;font-size:11px;color:#e65100;">${txt(`⚠️ Instagramトークンがあと${daysLeft}日で期限切れになります。再連携してください。`, `Instagram token expires in ${daysLeft} days. Please reconnect.`)}</div>`;
         } else if (daysLeft < 0) {
-          expiryHtml = `<div style="margin-top:6px;padding:6px 8px;background:#ffeaea;border-radius:6px;border:1px solid #ffcdd2;font-size:11px;color:#c62828;">❌ Instagramトークンが期限切れです。再連携してください。</div>`;
+          expiryHtml = `<div style="margin-top:6px;padding:6px 8px;background:#ffeaea;border-radius:6px;border:1px solid #ffcdd2;font-size:11px;color:#c62828;">${txt('❌ Instagramトークンが期限切れです。再連携してください。', 'Instagram token has expired. Please reconnect.')}</div>`;
         }
       }
 
@@ -3140,9 +3342,9 @@ async function checkAuth() {
           <div style="width:8px;height:8px;border-radius:50%;background:linear-gradient(135deg,#f09433,#bc1888);flex-shrink:0;"></div>
           <div>
             <div style="font-size:12px;font-weight:600;color:var(--text);">@${acc.ig_username}</div>
-            <div style="font-size:10px;color:var(--text-3);">連携済み</div>
+            <div style="font-size:10px;color:var(--text-3);">${txt('連携済み', 'Connected')}</div>
           </div>
-          <button onclick="disconnectIg('${acc.ig_user_id}')" style="margin-left:auto;font-size:10px;color:var(--text-3);border:none;background:none;cursor:pointer;font-family:var(--font);">解除</button>
+          <button onclick="disconnectIg('${acc.ig_user_id}')" style="margin-left:auto;font-size:10px;color:var(--text-3);border:none;background:none;cursor:pointer;font-family:var(--font);">${txt('解除', 'Disconnect')}</button>
         </div>
         ${expiryHtml}`;
 
@@ -3150,9 +3352,9 @@ async function checkAuth() {
       if (acc.token_expires_at) {
         const daysLeft = Math.floor((parseSqliteUtc(acc.token_expires_at) - Date.now()) / 86400000);
         if (daysLeft < 0) {
-          showToast('⚠️ Instagramトークンが期限切れです。再連携が必要です。');
+          showToast(txt('⚠️ Instagramトークンが期限切れです。再連携が必要です。', 'Instagram token has expired. Please reconnect.'));
         } else if (daysLeft <= 3) {
-          showToast(`⚠️ Instagramトークンがあと${daysLeft}日で期限切れになります`);
+          showToast(txt(`⚠️ Instagramトークンがあと${daysLeft}日で期限切れになります`, `Instagram token expires in ${daysLeft} days.`));
         }
       }
     }
@@ -3163,13 +3365,13 @@ async function checkAuth() {
     // URLパラメータでInstagram連携結果を通知
     const params = new URLSearchParams(location.search);
     if (params.get('ig_connected')) {
-      showToast('Instagramと連携しました！');
-      history.replaceState({}, '', '/index.html');
+      showToast(txt('Instagramと連携しました！', 'Instagram connected. Username and user ID were retrieved.'));
+      history.replaceState({}, '', REVIEW_EN ? '/index.html?review=en' : '/index.html');
       checkAuth(); // 再取得
     }
     if (params.get('ig_error')) {
-      showToast('Instagram連携エラー: ' + decodeURIComponent(params.get('ig_error')));
-      history.replaceState({}, '', '/index.html');
+      showToast(txt('Instagram連携エラー: ', 'Instagram connection error: ') + decodeURIComponent(params.get('ig_error')));
+      history.replaceState({}, '', REVIEW_EN ? '/index.html?review=en' : '/index.html');
     }
   } catch {
     location.href = '/login.html';
@@ -3183,7 +3385,7 @@ async function logout() {
 
 async function disconnectIg(igUserId) {
   await fetch('/auth/instagram/' + igUserId, { method: 'DELETE' });
-  showToast('Instagram連携を解除しました');
+  showToast(txt('Instagram連携を解除しました', 'Instagram disconnected.'));
   checkAuth();
 }
 
@@ -3932,17 +4134,21 @@ function renderPostList() {
   const filtered = currentFilter === 'all' ? posts : posts.filter(p => p.status === currentFilter);
 
   if (filtered.length === 0) {
-    list.innerHTML = '<div class="empty-state"><div class="empty-icon">📤</div><p>投稿がありません</p><small>「＋ 新規作成」から投稿を追加してください</small></div>';
+    list.innerHTML = REVIEW_EN
+      ? '<div class="empty-state"><div class="empty-icon">📤</div><p>No posts yet</p><small>Click “+ Create Post” to add a post.</small></div>'
+      : '<div class="empty-state"><div class="empty-icon">📤</div><p>投稿がありません</p><small>「＋ 新規作成」から投稿を追加してください</small></div>';
     return;
   }
 
   list.innerHTML = filtered.map(p => {
     const date = p.scheduled_at
       ? '📅 ' + parseLocalDt(p.scheduled_at).toLocaleString('ja-JP', {month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})
-      : '下書き';
-    const statusLabel = { draft:'下書き', scheduled:'予約済み', posted:'投稿済み', failed:'失敗' }[p.status] || p.status;
+      : txt('下書き', 'Draft');
+    const statusLabel = (REVIEW_EN
+      ? { draft:'Draft', scheduled:'Scheduled', posted:'Published', failed:'Failed' }
+      : { draft:'下書き', scheduled:'予約済み', posted:'投稿済み', failed:'失敗' })[p.status] || p.status;
     const errorHtml = (p.status === 'failed' && p.last_error)
-      ? `<div class="post-error-msg">⚠️ 投稿失敗（${p.retry_count || 0}回試行）：${escHtml(p.last_error.slice(0, 200))}</div>`
+      ? `<div class="post-error-msg">${txt(`⚠️ 投稿失敗（${p.retry_count || 0}回試行）：`, `Publishing failed after ${p.retry_count || 0} attempt(s): `)}${escHtml(p.last_error.slice(0, 200))}</div>`
       : '';
     // サムネイル取得（JSON配列・単URL両対応）
     let thumbSrc = '';
@@ -3963,7 +4169,7 @@ function renderPostList() {
           ${thumbHtml}
           <div style="flex:1;min-width:0;">
             <div style="display:flex;align-items:center;gap:6px;margin-bottom:3px;flex-wrap:wrap;">
-              <span class="post-card-title">${escHtml(p.title || '無題')}</span>
+              <span class="post-card-title">${escHtml(p.title || txt('無題', 'Untitled'))}</span>
               <span class="post-status ${p.status}">${statusLabel}</span>
             </div>
             <span class="post-card-date">${date}</span>
@@ -3971,14 +4177,14 @@ function renderPostList() {
         </div>
         ${errorHtml}
         <div class="post-card-body" onclick="togglePostBody(this)">${escHtml(p.caption)}</div>
-        ${(p.caption || '').length > 80 ? `<div class="post-card-body-toggle" onclick="togglePostBody(this.previousElementSibling, this)">▼ 全文を表示</div>` : ''}
+        ${(p.caption || '').length > 80 ? `<div class="post-card-body-toggle" onclick="togglePostBody(this.previousElementSibling, this)">${txt('▼ 全文を表示', '▼ Show full caption')}</div>` : ''}
         <div class="post-card-actions">
-          <button class="post-action-btn" onclick="editPost(${p.id})">編集</button>
-          <button class="post-action-btn danger" onclick="deletePost(${p.id})">削除</button>
-          ${p.status === 'failed' ? `<button class="post-action-btn publish" onclick="retryPost(${p.id})">🔄 再試行</button>` : ''}
-          ${p.status !== 'posted' && p.status !== 'failed' ? `<button class="post-action-btn publish" onclick="openPublishModal(${p.id})">📤 投稿する</button>` : ''}
-          ${p.status === 'failed' ? `<button class="post-action-btn publish" onclick="openPublishModal(${p.id})">📤 手動投稿</button>` : ''}
-          ${p.status === 'posted' ? `<button class="post-action-btn" onclick="toggleInsights(${p.id}, this)">📊 インサイト</button>` : ''}
+          <button class="post-action-btn" onclick="editPost(${p.id})">${txt('編集', 'Edit')}</button>
+          <button class="post-action-btn danger" onclick="deletePost(${p.id})">${txt('削除', 'Delete')}</button>
+          ${p.status === 'failed' ? `<button class="post-action-btn publish" onclick="retryPost(${p.id})">${txt('🔄 再試行', '🔄 Retry')}</button>` : ''}
+          ${p.status !== 'posted' && p.status !== 'failed' ? `<button class="post-action-btn publish" onclick="openPublishModal(${p.id})">${txt('📤 投稿する', '📤 Publish')}</button>` : ''}
+          ${p.status === 'failed' ? `<button class="post-action-btn publish" onclick="openPublishModal(${p.id})">${txt('📤 手動投稿', '📤 Publish manually')}</button>` : ''}
+          ${p.status === 'posted' && !REVIEW_EN ? `<button class="post-action-btn" onclick="toggleInsights(${p.id}, this)">📊 インサイト</button>` : ''}
         </div>
         <div id="insights-${p.id}" class="post-insights" style="display:none;"></div>
       </div>`;
@@ -4045,6 +4251,11 @@ function renderMemoList() {
 // P5. ユーザー側 使用統計ダッシュボード
 // ════════════════════════════════════════
 async function loadUserStats() {
+  if (REVIEW_EN) {
+    const card = document.getElementById('userStatsCard');
+    if (card) card.style.display = 'none';
+    return;
+  }
   try {
     const res = await fetch('/api/me/stats');
     if (!res.ok) return;
@@ -4054,6 +4265,7 @@ async function loadUserStats() {
 }
 
 function renderUserStats(s) {
+  if (REVIEW_EN) return;
   const grid = document.getElementById('userStatsGrid');
   if (!grid) return;
   const cell = (label, value, sub) => `
@@ -4706,11 +4918,11 @@ async function handlePostModalImage(input) {
     try {
       const res = await fetch('/api/upload', { method: 'POST', body: formData });
       const data = await safeJson(res);
-      if (!res.ok) throw new Error(data.error || 'アップロード失敗');
+      if (!res.ok) throw new Error(data.error || txt('アップロード失敗', 'Upload failed'));
       postModalImageUrlsOriginal.push(data.url);
       postModalImageUrls.push(applyCloudinaryAspect(data.url, postModalAspect));
     } catch (e) {
-      document.getElementById('postModalImageError').textContent = '画像のアップロードに失敗しました: ' + e.message;
+      document.getElementById('postModalImageError').textContent = txt('画像のアップロードに失敗しました: ', 'Image upload failed: ') + e.message;
       document.getElementById('postModalImageError').style.display = 'block';
     }
   }
@@ -4740,7 +4952,7 @@ function editPost(id) {
   const p = allPosts.find(p => p.id === id);
   if (!p) return;
   editingPostId = id;
-  document.getElementById('postModalTitle').textContent = '投稿を編集';
+  document.getElementById('postModalTitle').textContent = txt('投稿を編集', 'Edit Post');
   document.getElementById('postModalTitleInput').value = p.title || '';
   // キャプション＋ハッシュタグを結合して表示
   const captionParts = [p.caption || '', p.hashtags || ''].filter(Boolean);
@@ -4792,7 +5004,7 @@ function isPostModalDirty() {
 function closePostModal(skipConfirm) {
   // skipConfirm = 保存成功時など意図的なclose
   if (!skipConfirm && isPostModalDirty()) {
-    if (!confirm('入力内容が破棄されます。閉じてよろしいですか？')) return;
+    if (!confirm(txt('入力内容が破棄されます。閉じてよろしいですか？', 'Discard your changes and close?'))) return;
   }
   document.getElementById('postModal').style.display = 'none';
   editingPostId = null;
@@ -4802,26 +5014,26 @@ async function savePost() {
   const title = document.getElementById('postModalTitleInput').value.trim();
   const caption = document.getElementById('postModalCaption').value.trim();
   const hashtags = ''; // ハッシュタグはキャプション欄に統合
-  const first_comment = document.getElementById('postModalFirstComment').value.trim();
-  const scheduled_at = document.getElementById('postModalDate').value || null;
+  const first_comment = REVIEW_EN ? '' : document.getElementById('postModalFirstComment').value.trim();
+  const scheduled_at = REVIEW_EN ? null : (document.getElementById('postModalDate').value || null);
   // 画像URL: 1枚は文字列、複数はJSON配列
   const image_url = postModalImageUrls.length === 0 ? '' :
     postModalImageUrls.length === 1 ? postModalImageUrls[0] :
     JSON.stringify(postModalImageUrls);
 
-  if (!caption) return showToast('キャプションを入力してください');
+  if (!caption) return showToast(txt('キャプションを入力してください', 'Enter a caption.'));
 
   // 文字数・タグ数の制限チェック（警告のみ、保存は続行可能）
   if (caption.length > 2200) {
-    if (!confirm(`キャプションが ${caption.length} 文字あります（Instagram上限は2,200文字）。\nこのまま保存して投稿時に失敗する可能性があります。続行しますか？`)) return;
+    if (!confirm(txt(`キャプションが ${caption.length} 文字あります（Instagram上限は2,200文字）。\nこのまま保存して投稿時に失敗する可能性があります。続行しますか？`, `The caption has ${caption.length} characters. Instagram's limit is 2,200 characters.\nContinue anyway?`))) return;
   }
   const tagCount = (caption + ' ' + first_comment).split(/\s+/).filter(w => w.startsWith('#')).length;
   if (tagCount > 30) {
-    if (!confirm(`ハッシュタグが ${tagCount} 個あります（Instagram上限は30個）。\n超過分は投稿時にエラーになる可能性があります。続行しますか？`)) return;
+    if (!confirm(txt(`ハッシュタグが ${tagCount} 個あります（Instagram上限は30個）。\n超過分は投稿時にエラーになる可能性があります。続行しますか？`, `There are ${tagCount} hashtags. Instagram's limit is 30.\nContinue anyway?`))) return;
   }
 
   const btn = document.getElementById('postModalSaveBtn');
-  btn.disabled = true; btn.textContent = '保存中...';
+  btn.disabled = true; btn.textContent = txt('保存中...', 'Saving...');
 
   try {
     if (editingPostId) {
@@ -4831,23 +5043,23 @@ async function savePost() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ title, caption, hashtags, scheduled_at, status, image_url, first_comment })
       });
-      if (!res.ok) throw new Error(await getErrorMessage(res, '更新に失敗しました'));
-      showToast('投稿を更新しました ✓');
+      if (!res.ok) throw new Error(await getErrorMessage(res, txt('更新に失敗しました', 'Update failed')));
+      showToast(txt('投稿を更新しました ✓', 'Post updated.'));
     } else {
       const res = await fetch('/api/posts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ title, caption, hashtags, scheduled_at, image_url, first_comment })
       });
-      if (!res.ok) throw new Error(await getErrorMessage(res, '保存に失敗しました'));
-      showToast('投稿を保存しました ✓');
+      if (!res.ok) throw new Error(await getErrorMessage(res, txt('保存に失敗しました', 'Save failed')));
+      showToast(txt('投稿を保存しました ✓', 'Post saved.'));
     }
     closePostModal(true); // skipConfirm=true
     await loadPosts();
   } catch (e) {
-    showToast(e.message || '保存に失敗しました');
+    showToast(e.message || txt('保存に失敗しました', 'Save failed'));
   }
-  btn.disabled = false; btn.textContent = '保存する';
+  btn.disabled = false; btn.textContent = txt('保存する', 'Save');
 }
 
 async function deletePost(id) {
@@ -4887,13 +5099,13 @@ function updatePublishBtnState() {
     check.checked = false;
     label.style.opacity = '0.5';
     label.style.cursor = 'not-allowed';
-    text.textContent = '画像を選択してから確認できます';
+    text.textContent = txt('画像を選択してから確認できます', 'Select an image before confirming.');
     btn.disabled = true;
   } else {
     check.disabled = false;
     label.style.opacity = '1';
     label.style.cursor = 'pointer';
-    text.textContent = 'キャプション・画像の内容を確認しました。この内容でInstagramに投稿します。';
+    text.textContent = txt('キャプション・画像の内容を確認しました。この内容でInstagramに投稿します。', 'I have reviewed the caption and image. Publish this post to Instagram.');
     btn.disabled = !checked;
   }
 }
@@ -4902,12 +5114,12 @@ function openPublishModal(id) {
   const p = allPosts.find(p => p.id === id);
   if (!p) return;
   publishingPostId = id;
-  document.getElementById('publishPostTitle').textContent = p.title || '無題';
+  document.getElementById('publishPostTitle').textContent = p.title || txt('無題', 'Untitled');
   document.getElementById('publishPostCaption').textContent = [p.caption, p.hashtags].filter(Boolean).join('\n\n');
   document.getElementById('publishImageInput').value = '';
   document.getElementById('publishError').style.display = 'none';
   document.getElementById('publishConfirmCheck').checked = false;
-  document.getElementById('publishBtn').textContent = '📤 今すぐ投稿';
+  document.getElementById('publishBtn').textContent = txt('📤 今すぐ投稿', '📤 Publish now');
 
   // 古いカルーセルラベルがあれば削除
   document.getElementById('publishCarouselLabel')?.remove();
@@ -4924,7 +5136,7 @@ function openPublishModal(id) {
       const label = document.createElement('div');
       label.id = 'publishCarouselLabel';
       label.style.cssText = 'font-size:11px;color:var(--text-3);margin-top:4px;';
-      label.textContent = `📸 ${urls.length}枚のカルーセル投稿`;
+      label.textContent = txt(`📸 ${urls.length}枚のカルーセル投稿`, `📸 ${urls.length}-image carousel post`);
       prev.insertAdjacentElement('afterend', label);
     }
   } else {
@@ -4964,11 +5176,11 @@ async function handlePublishImage(input) {
   try {
     const res = await fetch('/api/upload', { method: 'POST', body: formData });
     const data = await safeJson(res);
-    if (!res.ok) throw new Error(data.error || 'アップロード失敗');
+    if (!res.ok) throw new Error(data.error || txt('アップロード失敗', 'Upload failed'));
     uploadedImageUrl = data.url;
     updatePublishBtnState();
   } catch (e) {
-    showPublishError('画像のアップロードに失敗しました: ' + e.message);
+    showPublishError(txt('画像のアップロードに失敗しました: ', 'Image upload failed: ') + e.message);
   }
 }
 
@@ -4980,6 +5192,7 @@ function showPublishError(msg) {
 
 // ページ読み込み時に認証確認
 checkAuth();
+applyReviewEnglishUi();
 
 // PWA Service Worker 登録（P2）
 if ('serviceWorker' in navigator) {

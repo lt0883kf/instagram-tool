@@ -34,6 +34,14 @@ const PORT = process.env.PORT || 3000;
 const JWT_SECRET = process.env.JWT_SECRET || 'fallback-secret';
 const SALT_ROUNDS = 10;
 
+function isReviewEmail(email) {
+  const reviewEmails = (process.env.REVIEW_EMAILS || '')
+    .split(',')
+    .map(e => e.trim().toLowerCase())
+    .filter(Boolean);
+  return !!email && reviewEmails.includes(email.toLowerCase());
+}
+
 app.use(express.json());
 
 // ── Cookie パーサー（軽量・ライブラリ不要）──
@@ -98,7 +106,7 @@ app.post('/auth/register', async (req, res) => {
     const result = db.prepare('INSERT INTO users (email, password) VALUES (?, ?)').run(email, hash);
     const token = jwt.sign({ id: result.lastInsertRowid, email }, JWT_SECRET, { expiresIn: '30d' });
     res.setHeader('Set-Cookie', `token=${token}; HttpOnly; Path=/; Max-Age=${60*60*24*30}; SameSite=Strict`);
-    res.json({ ok: true, email });
+    res.json({ ok: true, email, reviewMode: isReviewEmail(email) });
   } catch (e) {
     if (e.message?.includes('UNIQUE')) return res.status(409).json({ error: 'このメールアドレスは既に登録されています' });
     console.error('[REGISTER ERROR]', e.message);
@@ -119,7 +127,7 @@ app.post('/auth/login', async (req, res) => {
 
   const token = jwt.sign({ id: user.id, email: user.email }, JWT_SECRET, { expiresIn: '30d' });
   res.setHeader('Set-Cookie', `token=${token}; HttpOnly; Path=/; Max-Age=${60*60*24*30}; SameSite=Strict`);
-  res.json({ ok: true, email: user.email });
+  res.json({ ok: true, email: user.email, reviewMode: isReviewEmail(user.email) });
 });
 
 // ログアウト
@@ -306,7 +314,7 @@ app.get('/auth/me', requireAuth, (req, res) => {
   const igAccounts = db.prepare(
     'SELECT ig_user_id, ig_username, connected_at, token_expires_at FROM instagram_accounts WHERE user_id = ?'
   ).all(req.user.id);
-  res.json({ email: req.user.email, igAccounts });
+  res.json({ email: req.user.email, igAccounts, reviewMode: isReviewEmail(req.user.email) });
 });
 
 // ════════════════════════════════════════
@@ -320,7 +328,9 @@ app.get('/auth/instagram', requireAuth, (req, res) => {
   if (!appId) return res.status(503).send('Meta App IDが設定されていません。.envを確認してください。');
 
   const state = jwt.sign({ userId: req.user.id }, JWT_SECRET, { expiresIn: '10m' });
-  const scope = 'instagram_business_basic,instagram_business_manage_messages,instagram_business_manage_comments,instagram_business_content_publish,instagram_business_manage_insights';
+  const scope = isReviewEmail(req.user.email)
+    ? 'instagram_business_basic,instagram_business_content_publish'
+    : 'instagram_business_basic,instagram_business_manage_messages,instagram_business_manage_comments,instagram_business_content_publish,instagram_business_manage_insights';
   const url = `https://www.instagram.com/oauth/authorize?force_reauth=true&client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${scope}&state=${encodeURIComponent(state)}&response_type=code`;
   res.redirect(url);
 });
@@ -373,7 +383,9 @@ app.get('/auth/instagram/callback', async (req, res) => {
     `).run(userId, igUserId, igUsername, accessToken);
 
     console.log(`✅ [INSTAGRAM] @${igUsername} 連携完了 (user_id=${userId})`);
-    res.redirect('/index.html?ig_connected=1');
+    const user = db.prepare('SELECT email FROM users WHERE id = ?').get(userId);
+    const reviewParam = isReviewEmail(user?.email) ? '&review=en' : '';
+    res.redirect(`/index.html?ig_connected=1${reviewParam}`);
   } catch (e) {
     console.error('❌ [INSTAGRAM OAUTH ERROR]', e.message);
     res.redirect('/index.html?ig_error=' + encodeURIComponent(e.message));

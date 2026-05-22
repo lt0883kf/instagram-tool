@@ -113,6 +113,48 @@ body { font-family: var(--font); background: var(--bg-3); color: var(--text); fo
 </div>
 
 <script>
+const reviewParams = new URLSearchParams(location.search);
+const reviewParam = reviewParams.get('review');
+const MANUAL_REVIEW_EN = reviewParam === 'en';
+if (reviewParam === 'en') localStorage.setItem('willgramReviewLang', 'en');
+if (reviewParam === 'off') localStorage.removeItem('willgramReviewLang');
+let REVIEW_EN = localStorage.getItem('willgramReviewLang') === 'en';
+const txt = (ja, en) => REVIEW_EN ? en : ja;
+
+function enableReviewEnglishMode() {
+  REVIEW_EN = true;
+  localStorage.setItem('willgramReviewLang', 'en');
+  applyReviewEnglishUi();
+}
+
+function disableReviewEnglishMode() {
+  REVIEW_EN = false;
+  localStorage.removeItem('willgramReviewLang');
+}
+
+function applyReviewEnglishUi() {
+  if (!REVIEW_EN) return;
+  document.documentElement.lang = 'en';
+  document.title = 'Willgram - Login';
+  document.querySelector('.logo-text h1').textContent = 'Willgram';
+  document.querySelector('.logo-text p').textContent = 'Instagram Management Tool';
+  document.querySelectorAll('.tab')[0].textContent = 'Log in';
+  document.querySelectorAll('.tab')[1].textContent = 'Create account';
+  document.querySelector('#loginForm .field:nth-child(1) label').textContent = 'Email address';
+  document.querySelector('#loginForm .field:nth-child(2) label').textContent = 'Password';
+  document.getElementById('loginEmail').placeholder = 'example@email.com';
+  document.getElementById('loginPassword').placeholder = 'Enter password';
+  document.getElementById('loginBtn').textContent = 'Log in';
+  document.querySelector('#registerForm .field:nth-child(1) label').textContent = 'Email address';
+  document.querySelector('#registerForm .field:nth-child(2) label').textContent = 'Password (8+ characters)';
+  document.querySelector('#registerForm .field:nth-child(3) label').textContent = 'Confirm password';
+  document.getElementById('regEmail').placeholder = 'example@email.com';
+  document.getElementById('regPassword').placeholder = 'Create password';
+  document.getElementById('regPassword2').placeholder = 'Enter password again';
+  document.getElementById('registerBtn').textContent = 'Create account';
+  document.querySelector('.hint').textContent = 'Your login information is securely protected.';
+}
+
 function showTab(tab, el) {
   document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
   el.classList.add('active');
@@ -132,10 +174,10 @@ function showError(msg) {
 async function login() {
   const email = document.getElementById('loginEmail').value.trim();
   const password = document.getElementById('loginPassword').value;
-  if (!email || !password) return showError('メールアドレスとパスワードを入力してください');
+  if (!email || !password) return showError(txt('メールアドレスとパスワードを入力してください', 'Enter your email address and password.'));
 
   const btn = document.getElementById('loginBtn');
-  btn.disabled = true; btn.textContent = 'ログイン中...';
+  btn.disabled = true; btn.textContent = txt('ログイン中...', 'Logging in...');
 
   try {
     const res = await fetch('/auth/login', {
@@ -144,11 +186,13 @@ async function login() {
       body: JSON.stringify({ email, password })
     });
     const data = await res.json();
-    if (!res.ok) { showError(data.error); btn.disabled = false; btn.textContent = 'ログイン'; return; }
-    location.href = '/index.html';
+    if (!res.ok) { showError(data.error); btn.disabled = false; btn.textContent = txt('ログイン', 'Log in'); return; }
+    if (data.reviewMode) enableReviewEnglishMode();
+    else if (!MANUAL_REVIEW_EN) disableReviewEnglishMode();
+    location.href = (data.reviewMode || MANUAL_REVIEW_EN) ? '/index.html?review=en' : '/index.html';
   } catch {
-    showError('通信エラーが発生しました');
-    btn.disabled = false; btn.textContent = 'ログイン';
+    showError(txt('通信エラーが発生しました', 'Network error. Please try again.'));
+    btn.disabled = false; btn.textContent = txt('ログイン', 'Log in');
   }
 }
 
@@ -157,12 +201,12 @@ async function register() {
   const password = document.getElementById('regPassword').value;
   const password2 = document.getElementById('regPassword2').value;
 
-  if (!email || !password) return showError('すべての項目を入力してください');
-  if (password !== password2) return showError('パスワードが一致しません');
-  if (password.length < 8) return showError('パスワードは8文字以上にしてください');
+  if (!email || !password) return showError(txt('すべての項目を入力してください', 'Fill in all fields.'));
+  if (password !== password2) return showError(txt('パスワードが一致しません', 'Passwords do not match.'));
+  if (password.length < 8) return showError(txt('パスワードは8文字以上にしてください', 'Password must be at least 8 characters.'));
 
   const btn = document.getElementById('registerBtn');
-  btn.disabled = true; btn.textContent = '作成中...';
+  btn.disabled = true; btn.textContent = txt('作成中...', 'Creating...');
 
   try {
     const res = await fetch('/auth/register', {
@@ -171,11 +215,13 @@ async function register() {
       body: JSON.stringify({ email, password })
     });
     const data = await res.json();
-    if (!res.ok) { showError(data.error); btn.disabled = false; btn.textContent = 'アカウントを作成'; return; }
-    location.href = '/index.html';
+    if (!res.ok) { showError(data.error); btn.disabled = false; btn.textContent = txt('アカウントを作成', 'Create account'); return; }
+    if (data.reviewMode) enableReviewEnglishMode();
+    else if (!MANUAL_REVIEW_EN) disableReviewEnglishMode();
+    location.href = (data.reviewMode || MANUAL_REVIEW_EN) ? '/index.html?review=en' : '/index.html';
   } catch {
-    showError('通信エラーが発生しました');
-    btn.disabled = false; btn.textContent = 'アカウントを作成';
+    showError(txt('通信エラーが発生しました', 'Network error. Please try again.'));
+    btn.disabled = false; btn.textContent = txt('アカウントを作成', 'Create account');
   }
 }
 
@@ -185,6 +231,7 @@ if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/sw.js').catch(() => {});
   });
 }
+applyReviewEnglishUi();
 </script>
 </body>
 </html>

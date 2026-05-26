@@ -940,8 +940,15 @@ function applyReviewEnglishUi() {
   };
 
   setText('#accountMenu div[style*="letter-spacing"]', 'Instagram Connection');
-  const connectLink = document.querySelector('#igConnectArea a');
+  const connectLink = document.querySelector('#igConnectArea a[href="/auth/instagram"]');
   if (connectLink) connectLink.textContent = 'Connect Instagram';
+  // 英語UI（Meta審査用）では Facebook 経由連携を非表示にする
+  const fbConnectLink = document.querySelector('#igConnectArea a[href="/auth/facebook"]');
+  if (fbConnectLink) {
+    fbConnectLink.style.display = 'none';
+    const divider = fbConnectLink.previousElementSibling;
+    if (divider && divider.querySelector('span')?.textContent === 'または') divider.style.display = 'none';
+  }
   const menuLinks = document.querySelectorAll('#accountMenu a, #accountMenu button');
   menuLinks.forEach(el => {
     const s = el.textContent.trim();

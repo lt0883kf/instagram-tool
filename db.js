@@ -47,6 +47,11 @@ db.exec(`
 // usersテーブルにtag・is_adminカラムを追加（既存DBへのマイグレーション）
 try { db.exec(`ALTER TABLE users ADD COLUMN tag TEXT NOT NULL DEFAULT ''`); } catch {}
 
+// Facebook Login 経由の連携情報用カラム（Meta審査前のつなぎ用、審査降りたら削除予定）
+// connection_type: 'instagram' (直接OAuth) | 'facebook' (FB Login経由)
+try { db.exec(`ALTER TABLE instagram_accounts ADD COLUMN connection_type TEXT NOT NULL DEFAULT 'instagram'`); } catch {}
+try { db.exec(`ALTER TABLE instagram_accounts ADD COLUMN fb_page_id TEXT NOT NULL DEFAULT ''`); } catch {}
+
 // 料金プランカラム追加（P4）: 'free' | 'pro'
 try { db.exec(`ALTER TABLE users ADD COLUMN plan TEXT NOT NULL DEFAULT 'free'`); } catch {}
 try { db.exec(`ALTER TABLE users ADD COLUMN plan_started_at TEXT`); } catch {}

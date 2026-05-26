@@ -318,7 +318,7 @@ app.post('/auth/reset-password', async (req, res) => {
 // ログイン状態確認（ページ読み込み時に呼ぶ）
 app.get('/auth/me', requireAuth, (req, res) => {
   const igAccounts = db.prepare(
-    'SELECT ig_user_id, ig_username, connected_at, token_expires_at FROM instagram_accounts WHERE user_id = ?'
+    'SELECT ig_user_id, ig_username, connected_at, token_expires_at, connection_type FROM instagram_accounts WHERE user_id = ?'
   ).all(req.user.id);
   res.json({ email: req.user.email, igAccounts, reviewMode: isReviewEmail(req.user.email) });
 });
@@ -403,6 +403,118 @@ app.delete('/auth/instagram/:igUserId', requireAuth, (req, res) => {
   db.prepare('DELETE FROM instagram_accounts WHERE user_id = ? AND ig_user_id = ?')
     .run(req.user.id, req.params.igUserId);
   res.json({ ok: true });
+});
+
+// ════════════════════════════════════════
+// 【Meta審査前のつなぎ】Facebook Login 経由のIG連携
+// ════════════════════════════════════════
+// Meta Developer Portal で「開発者 / テスター」として登録されたユーザーは、
+// アプリが審査前でも Facebook OAuth 経由で Instagram Business アカウントを連携できる。
+// Meta審査が降りたら本ブロックは丸ごと削除予定。
+
+const FB_GRAPH_VER = 'v21.0';
+
+// IG Graph API のホスト切り替えヘルパー
+// - 'facebook'（FB Login経由）: graph.facebook.com（Page Access Tokenで認証）
+// - 'instagram'（IG Direct）  : graph.instagram.com（IG User Access Tokenで認証）
+function igApiBase(igAccount) {
+  return igAccount?.connection_type === 'facebook'
+    ? 'https://graph.facebook.com/v21.0'
+    : 'https://graph.instagram.com/v21.0';
+}
+
+app.get('/auth/facebook', requireAuth, (req, res) => {
+  const appId = process.env.INSTAGRAM_APP_ID;
+  const redirectUri = process.env.FB_REDIRECT_URI;
+  if (!appId) return res.status(503).send('Meta App IDが設定されていません。.envを確認してください。');
+  if (!redirectUri) return res.status(503).send('FB_REDIRECT_URI が設定されていません。.envを確認してください。');
+
+  const state = jwt.sign({ userId: req.user.id }, JWT_SECRET, { expiresIn: '10m' });
+  // Facebook Login → IG Graph API で必要なスコープ群
+  const scope = [
+    'pages_show_list',
+    'pages_read_engagement',
+    'business_management',
+    'instagram_basic',
+    'instagram_content_publish',
+    'instagram_manage_insights',
+    'instagram_manage_comments'
+  ].join(',');
+  const url = `https://www.facebook.com/${FB_GRAPH_VER}/dialog/oauth?client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scope)}&state=${encodeURIComponent(state)}&response_type=code&auth_type=rerequest`;
+  res.redirect(url);
+});
+
+app.get('/auth/facebook/callback', async (req, res) => {
+  const { code, state, error, error_description } = req.query;
+  if (error) return res.redirect('/index.html?ig_error=' + encodeURIComponent(error_description || error));
+  if (!code || !state) return res.redirect('/index.html?ig_error=invalid_callback');
+
+  try {
+    const { userId } = jwt.verify(state, JWT_SECRET);
+
+    // 1. code → 短期 User Access Token
+    const tokenUrl = `https://graph.facebook.com/${FB_GRAPH_VER}/oauth/access_token?` + new URLSearchParams({
+      client_id: process.env.INSTAGRAM_APP_ID,
+      client_secret: process.env.INSTAGRAM_APP_SECRET,
+      redirect_uri: process.env.FB_REDIRECT_URI,
+      code
+    });
+    const tokenRes = await fetch(tokenUrl);
+    const tokenData = await tokenRes.json();
+    if (!tokenData.access_token) throw new Error('短期トークン取得失敗: ' + JSON.stringify(tokenData));
+
+    // 2. 短期 → 長期 User Access Token（60日）
+    const longUrl = `https://graph.facebook.com/${FB_GRAPH_VER}/oauth/access_token?` + new URLSearchParams({
+      grant_type: 'fb_exchange_token',
+      client_id: process.env.INSTAGRAM_APP_ID,
+      client_secret: process.env.INSTAGRAM_APP_SECRET,
+      fb_exchange_token: tokenData.access_token
+    });
+    const longRes = await fetch(longUrl);
+    const longData = await longRes.json();
+    const longUserToken = longData.access_token || tokenData.access_token;
+
+    // 3. /me/accounts → 管理してるFacebookページ + Page Access Token を取得
+    const pagesRes = await fetch(`https://graph.facebook.com/${FB_GRAPH_VER}/me/accounts?fields=id,name,access_token,instagram_business_account&access_token=${longUserToken}`);
+    const pagesData = await pagesRes.json();
+    if (!pagesData.data) throw new Error('Facebookページ取得失敗: ' + JSON.stringify(pagesData));
+
+    // 4. IG Business Account が紐付いてる最初のページを採用（決定2: 自動で最初の1つ）
+    const pageWithIg = pagesData.data.find(p => p.instagram_business_account?.id);
+    if (!pageWithIg) {
+      throw new Error('Instagram Businessアカウントが紐付いたFacebookページが見つかりません。FacebookページにInstagramアカウントを接続してから再度お試しください。');
+    }
+    const pageId = pageWithIg.id;
+    const pageAccessToken = pageWithIg.access_token; // 長期Userから派生したPage Tokenは実質無期限
+    const igBusinessId = pageWithIg.instagram_business_account.id;
+
+    // 5. IGビジネスアカウント情報取得（username等）
+    const igRes = await fetch(`https://graph.facebook.com/${FB_GRAPH_VER}/${igBusinessId}?fields=id,username&access_token=${pageAccessToken}`);
+    const igData = await igRes.json();
+    if (!igData.id) throw new Error('IGアカウント情報取得失敗: ' + JSON.stringify(igData));
+    const igUserId = igData.id.toString();
+    const igUsername = igData.username || igUserId;
+
+    // 6. DB保存（既存 user_id があれば上書き、PostgreSQL ON CONFLICT パターン）
+    // access_token には Page Access Token を保存 → 既存の publishToInstagram() がそのまま動く
+    db.prepare(`
+      INSERT INTO instagram_accounts (user_id, ig_user_id, ig_username, access_token, token_expires_at, connection_type, fb_page_id)
+      VALUES (?, ?, ?, ?, NULL, 'facebook', ?)
+      ON CONFLICT(user_id, ig_user_id) DO UPDATE SET
+        ig_username      = excluded.ig_username,
+        access_token     = excluded.access_token,
+        token_expires_at = NULL,
+        connection_type  = 'facebook',
+        fb_page_id       = excluded.fb_page_id,
+        connected_at     = datetime('now')
+    `).run(userId, igUserId, igUsername, pageAccessToken, pageId);
+
+    console.log(`✅ [FB-OAUTH] @${igUsername} 連携完了 (user_id=${userId}, page_id=${pageId})`);
+    res.redirect('/index.html?ig_connected=1&via=facebook');
+  } catch (e) {
+    console.error('❌ [FB OAUTH ERROR]', e.message);
+    res.redirect('/index.html?ig_error=' + encodeURIComponent(e.message));
+  }
 });
 
 // ════════════════════════════════════════
@@ -699,9 +811,9 @@ app.get('/api/me/stats', requireAuth, (req, res) => {
 // モックデータを返す。承認後にこの関数だけ Meta API 呼び出しに置き換える。
 const INSIGHTS_MOCK_MODE = true; // ← 承認後に false に切り替え
 
-async function fetchInsightsFromMeta(igPostId, accessToken) {
-  // 実装メモ: GET https://graph.instagram.com/v21.0/{ig-media-id}/insights?metric=impressions,reach,saved,likes,comments,shares,profile_visits,follows&access_token=...
-  const url = `https://graph.instagram.com/v21.0/${igPostId}/insights?metric=impressions,reach,saved,likes,comments,shares,profile_visits,follows&access_token=${accessToken}`;
+async function fetchInsightsFromMeta(igPostId, accessToken, igAccount) {
+  const base = igApiBase(igAccount);
+  const url = `${base}/${igPostId}/insights?metric=impressions,reach,saved,likes,comments,shares,profile_visits,follows&access_token=${accessToken}`;
   const res = await fetch(url);
   const data = await res.json();
   if (!res.ok || !data.data) throw new Error(data.error?.message || 'インサイト取得失敗');
@@ -749,7 +861,7 @@ app.get('/api/posts/:id/insights', requireAuth, async (req, res) => {
     } else {
       const igAccount = db.prepare('SELECT * FROM instagram_accounts WHERE user_id = ? LIMIT 1').get(req.user.id);
       if (!igAccount) return res.status(400).json({ error: 'Instagram連携が必要です' });
-      insights = await fetchInsightsFromMeta(post.ig_post_id, igAccount.access_token);
+      insights = await fetchInsightsFromMeta(post.ig_post_id, igAccount.access_token, igAccount);
       insights.is_mock = 0;
     }
     // upsert
@@ -877,13 +989,14 @@ app.post('/api/publish-direct', requireAuth, async (req, res) => {
 
   const token = igAccount.access_token;
   const igId  = igAccount.ig_user_id;
+  const base  = igApiBase(igAccount);
 
   try {
     let creationId;
 
     if (urls.length === 1) {
       // ── 単枚投稿 ──
-      const r = await fetch(`https://graph.instagram.com/v21.0/${igId}/media`, {
+      const r = await fetch(`${base}/${igId}/media`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ image_url: urls[0], caption, access_token: token })
@@ -897,7 +1010,7 @@ app.post('/api/publish-direct', requireAuth, async (req, res) => {
       // ① 各画像のアイテムコンテナ作成
       const childIds = [];
       for (const url of urls) {
-        const r = await fetch(`https://graph.instagram.com/v21.0/${igId}/media`, {
+        const r = await fetch(`${base}/${igId}/media`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ image_url: url, is_carousel_item: true, access_token: token })
@@ -908,7 +1021,7 @@ app.post('/api/publish-direct', requireAuth, async (req, res) => {
         childIds.push(d.id);
       }
       // ② カルーセルコンテナ作成
-      const r = await fetch(`https://graph.instagram.com/v21.0/${igId}/media`, {
+      const r = await fetch(`${base}/${igId}/media`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ media_type: 'CAROUSEL', children: childIds.join(','), caption, access_token: token })
@@ -921,7 +1034,7 @@ app.post('/api/publish-direct', requireAuth, async (req, res) => {
 
     await new Promise(r => setTimeout(r, 3000));
 
-    const publishRes = await fetch(`https://graph.instagram.com/v21.0/${igId}/media_publish`, {
+    const publishRes = await fetch(`${base}/${igId}/media_publish`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ creation_id: creationId, access_token: token })
@@ -1089,6 +1202,7 @@ app.delete('/api/admin/users/:id', requireAdmin, (req, res) => {
 async function publishToInstagram(igAccount, image_url_or_urls, caption, firstComment) {
   const token = igAccount.access_token;
   const igId  = igAccount.ig_user_id;
+  const base  = igApiBase(igAccount);
 
   // image_url_or_urls は文字列（単画像）またはJSON文字列/配列（カルーセル）
   let urls = image_url_or_urls;
@@ -1102,7 +1216,7 @@ async function publishToInstagram(igAccount, image_url_or_urls, caption, firstCo
 
   if (urls.length === 1) {
     // 単画像
-    const containerRes = await fetch(`https://graph.instagram.com/v21.0/${igId}/media`, {
+    const containerRes = await fetch(`${base}/${igId}/media`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ image_url: urls[0], caption, access_token: token })
@@ -1114,7 +1228,7 @@ async function publishToInstagram(igAccount, image_url_or_urls, caption, firstCo
     // カルーセル
     const childIds = [];
     for (const url of urls) {
-      const childRes = await fetch(`https://graph.instagram.com/v21.0/${igId}/media`, {
+      const childRes = await fetch(`${base}/${igId}/media`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ image_url: url, is_carousel_item: true, access_token: token })
@@ -1123,7 +1237,7 @@ async function publishToInstagram(igAccount, image_url_or_urls, caption, firstCo
       if (!childData.id) throw new Error('カルーセル子コンテナ作成失敗: ' + (childData.error?.message || JSON.stringify(childData)));
       childIds.push(childData.id);
     }
-    const carouselRes = await fetch(`https://graph.instagram.com/v21.0/${igId}/media`, {
+    const carouselRes = await fetch(`${base}/${igId}/media`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ media_type: 'CAROUSEL', children: childIds.join(','), caption, access_token: token })
@@ -1135,7 +1249,7 @@ async function publishToInstagram(igAccount, image_url_or_urls, caption, firstCo
 
   await new Promise(r => setTimeout(r, 3000));
 
-  const publishRes = await fetch(`https://graph.instagram.com/v21.0/${igId}/media_publish`, {
+  const publishRes = await fetch(`${base}/${igId}/media_publish`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ creation_id: creationId, access_token: token })
@@ -1146,7 +1260,7 @@ async function publishToInstagram(igAccount, image_url_or_urls, caption, firstCo
   // ファーストコメント自動投稿（失敗してもメイン投稿は成功扱い）
   if (firstComment?.trim()) {
     try {
-      const commentRes = await fetch(`https://graph.instagram.com/v21.0/${publishData.id}/comments`, {
+      const commentRes = await fetch(`${base}/${publishData.id}/comments`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ message: firstComment.trim(), access_token: token })
@@ -1246,9 +1360,11 @@ async function refreshInstagramToken(account) {
 
 async function refreshExpiringTokens() {
   // 残り20日以下 かつ 残り24時間以上のアカウントを対象（refresh APIの制約）
+  // 注: FB Login経由（connection_type='facebook'）のPage Tokenは無期限なので対象外
   const accounts = db.prepare(`
     SELECT * FROM instagram_accounts
     WHERE token_expires_at IS NOT NULL
+      AND connection_type = 'instagram'
       AND datetime(token_expires_at) < datetime('now', '+20 days')
       AND datetime(token_expires_at) > datetime('now', '+1 days')
   `).all();

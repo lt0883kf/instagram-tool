@@ -428,22 +428,37 @@ app.get('/auth/facebook', requireAuth, (req, res) => {
   // 「Instagram App ID」とは別物のことが多いため、優先順を分ける。
   const appId = process.env.FB_APP_ID || process.env.INSTAGRAM_APP_ID;
   const redirectUri = process.env.FB_REDIRECT_URI;
+  const configId = process.env.FB_LOGIN_CONFIG_ID; // Facebook Login for Business 用
   if (!appId) return res.status(503).send('FB_APP_ID が設定されていません。.envを確認してください。');
   if (!redirectUri) return res.status(503).send('FB_REDIRECT_URI が設定されていません。.envを確認してください。');
 
   const state = jwt.sign({ userId: req.user.id }, JWT_SECRET, { expiresIn: '10m' });
-  // Facebook Login → IG Graph API で必要なスコープ群
-  const scope = [
-    'pages_show_list',
-    'pages_read_engagement',
-    'business_management',
-    'instagram_basic',
-    'instagram_content_publish',
-    'instagram_manage_insights',
-    'instagram_manage_comments'
-  ].join(',');
-  const url = `https://www.facebook.com/${FB_GRAPH_VER}/dialog/oauth?client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scope)}&state=${encodeURIComponent(state)}&response_type=code&auth_type=rerequest`;
-  res.redirect(url);
+  const params = new URLSearchParams({
+    client_id: appId,
+    redirect_uri: redirectUri,
+    response_type: 'code',
+    state
+  });
+
+  if (configId) {
+    // Facebook Login for Business: config_id を使う（scope は Configuration 側で定義済み）
+    params.set('config_id', configId);
+  } else {
+    // 従来の Facebook Login: scope を直接渡す
+    const scope = [
+      'pages_show_list',
+      'pages_read_engagement',
+      'business_management',
+      'instagram_basic',
+      'instagram_content_publish',
+      'instagram_manage_insights',
+      'instagram_manage_comments'
+    ].join(',');
+    params.set('scope', scope);
+    params.set('auth_type', 'rerequest');
+  }
+
+  res.redirect(`https://www.facebook.com/${FB_GRAPH_VER}/dialog/oauth?${params}`);
 });
 
 app.get('/auth/facebook/callback', async (req, res) => {

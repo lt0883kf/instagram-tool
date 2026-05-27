@@ -424,9 +424,11 @@ function igApiBase(igAccount) {
 }
 
 app.get('/auth/facebook', requireAuth, (req, res) => {
-  const appId = process.env.INSTAGRAM_APP_ID;
+  // Facebook Login は「メインのアプリID」を使う。Instagram Direct OAuth で使う
+  // 「Instagram App ID」とは別物のことが多いため、優先順を分ける。
+  const appId = process.env.FB_APP_ID || process.env.INSTAGRAM_APP_ID;
   const redirectUri = process.env.FB_REDIRECT_URI;
-  if (!appId) return res.status(503).send('Meta App IDが設定されていません。.envを確認してください。');
+  if (!appId) return res.status(503).send('FB_APP_ID が設定されていません。.envを確認してください。');
   if (!redirectUri) return res.status(503).send('FB_REDIRECT_URI が設定されていません。.envを確認してください。');
 
   const state = jwt.sign({ userId: req.user.id }, JWT_SECRET, { expiresIn: '10m' });
@@ -451,11 +453,13 @@ app.get('/auth/facebook/callback', async (req, res) => {
 
   try {
     const { userId } = jwt.verify(state, JWT_SECRET);
+    const fbAppId = process.env.FB_APP_ID || process.env.INSTAGRAM_APP_ID;
+    const fbAppSecret = process.env.FB_APP_SECRET || process.env.INSTAGRAM_APP_SECRET;
 
     // 1. code → 短期 User Access Token
     const tokenUrl = `https://graph.facebook.com/${FB_GRAPH_VER}/oauth/access_token?` + new URLSearchParams({
-      client_id: process.env.INSTAGRAM_APP_ID,
-      client_secret: process.env.INSTAGRAM_APP_SECRET,
+      client_id: fbAppId,
+      client_secret: fbAppSecret,
       redirect_uri: process.env.FB_REDIRECT_URI,
       code
     });
@@ -466,8 +470,8 @@ app.get('/auth/facebook/callback', async (req, res) => {
     // 2. 短期 → 長期 User Access Token（60日）
     const longUrl = `https://graph.facebook.com/${FB_GRAPH_VER}/oauth/access_token?` + new URLSearchParams({
       grant_type: 'fb_exchange_token',
-      client_id: process.env.INSTAGRAM_APP_ID,
-      client_secret: process.env.INSTAGRAM_APP_SECRET,
+      client_id: fbAppId,
+      client_secret: fbAppSecret,
       fb_exchange_token: tokenData.access_token
     });
     const longRes = await fetch(longUrl);

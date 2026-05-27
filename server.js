@@ -458,7 +458,9 @@ app.get('/auth/facebook', requireAuth, (req, res) => {
     params.set('auth_type', 'rerequest');
   }
 
-  res.redirect(`https://www.facebook.com/${FB_GRAPH_VER}/dialog/oauth?${params}`);
+  const fbUrl = `https://www.facebook.com/${FB_GRAPH_VER}/dialog/oauth?${params}`;
+  console.log(`🔵 [FB-OAUTH] User ${req.user.email} redirect → ${fbUrl}`);
+  res.redirect(fbUrl);
 });
 
 app.get('/auth/facebook/callback', async (req, res) => {

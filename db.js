@@ -56,6 +56,9 @@ try { db.exec(`ALTER TABLE instagram_accounts ADD COLUMN fb_page_id TEXT NOT NUL
 try { db.exec(`ALTER TABLE users ADD COLUMN plan TEXT NOT NULL DEFAULT 'free'`); } catch {}
 try { db.exec(`ALTER TABLE users ADD COLUMN plan_started_at TEXT`); } catch {}
 
+// 複数IGアカウント対応：現在アクティブな ig_user_id
+try { db.exec(`ALTER TABLE users ADD COLUMN active_ig_user_id TEXT NOT NULL DEFAULT ''`); } catch {}
+
 // scheduled_postsテーブルにimage_urlカラムを追加（マイグレーション）
 try { db.exec(`ALTER TABLE scheduled_posts ADD COLUMN image_url TEXT NOT NULL DEFAULT ''`); } catch {}
 

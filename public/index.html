@@ -385,7 +385,7 @@ body { font-family: var(--font); background: var(--bg-3); color: var(--text); fo
         <span id="headerEmail" style="max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">...</span>
         <span style="font-size:9px;opacity:0.6;">▼</span>
       </button>
-      <div id="accountMenu" style="display:none;position:absolute;right:0;top:calc(100% + 6px);background:var(--bg);border:0.5px solid var(--border);border-radius:var(--r-lg);box-shadow:0 4px 20px rgba(0,0,0,0.12);min-width:200px;z-index:100;overflow:hidden;">
+      <div id="accountMenu" style="display:none;position:absolute;right:0;top:calc(100% + 6px);background:var(--bg);border:0.5px solid var(--border);border-radius:var(--r-lg);box-shadow:0 4px 20px rgba(0,0,0,0.12);min-width:260px;z-index:100;overflow:hidden;">
         <div style="padding:10px 14px;border-bottom:0.5px solid var(--border);">
           <div style="font-size:10px;font-weight:600;color:var(--text-3);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px;">Instagram連携</div>
           <div id="igConnectArea">
@@ -1077,6 +1077,8 @@ let currentReelSessionId = null;
 
 // ログイン中のInstagramアカウント情報
 let igAccountInfo = null;
+let igAllAccounts = [];        // 連携済み全IGアカウント
+let activeIgUserId = '';       // 現在アクティブな ig_user_id
 
 // 設定チャット状態
 let settingsChatHistory = [];
@@ -3366,43 +3368,19 @@ async function checkAuth() {
       if (r.ok) document.getElementById('adminMenuLink').style.display = 'block';
     });
 
-    // Instagramアカウント情報を保存（コンテキスト注入用）
-    igAccountInfo = data.igAccounts?.[0] || null;
+    // 複数IGアカウント対応：アクティブIDをグローバル保持
+    igAllAccounts = data.igAccounts || [];
+    activeIgUserId = data.activeIgUserId || igAllAccounts[0]?.ig_user_id || '';
+    const activeAcc = igAllAccounts.find(a => a.ig_user_id === activeIgUserId) || igAllAccounts[0];
+    igAccountInfo = activeAcc || null;
 
     // Instagram連携状態を更新
-    if (data.igAccounts?.length > 0) {
-      const acc = data.igAccounts[0];
-      document.getElementById('headerIgStatus').textContent = '@' + acc.ig_username;
+    if (igAllAccounts.length > 0) {
+      renderIgConnectArea(igAllAccounts, activeAcc);
 
-      // トークン有効期限チェック
-      let expiryHtml = '';
-      if (acc.token_expires_at) {
-        const expiresAt = parseSqliteUtc(acc.token_expires_at);
-        const daysLeft = Math.floor((expiresAt - Date.now()) / 86400000);
-        if (daysLeft <= 7 && daysLeft >= 0) {
-          expiryHtml = `<div style="margin-top:6px;padding:6px 8px;background:#fff8e1;border-radius:6px;border:1px solid #ffe082;font-size:11px;color:#e65100;">${txt(`⚠️ Instagramトークンがあと${daysLeft}日で期限切れになります。再連携してください。`, `Instagram token expires in ${daysLeft} days. Please reconnect.`)}</div>`;
-        } else if (daysLeft < 0) {
-          expiryHtml = `<div style="margin-top:6px;padding:6px 8px;background:#ffeaea;border-radius:6px;border:1px solid #ffcdd2;font-size:11px;color:#c62828;">${txt('❌ Instagramトークンが期限切れです。再連携してください。', 'Instagram token has expired. Please reconnect.')}</div>`;
-        }
-      }
-
-      const viaLabel = acc.connection_type === 'facebook'
-        ? `<span style="display:inline-block;font-size:9px;font-weight:600;color:#1877F2;background:#e7f0fd;padding:1px 5px;border-radius:3px;margin-left:4px;vertical-align:middle;">via Facebook</span>`
-        : '';
-      document.getElementById('igConnectArea').innerHTML = `
-        <div style="display:flex;align-items:center;gap:8px;padding:4px 0;">
-          <div style="width:8px;height:8px;border-radius:50%;background:linear-gradient(135deg,#f09433,#bc1888);flex-shrink:0;"></div>
-          <div>
-            <div style="font-size:12px;font-weight:600;color:var(--text);">@${acc.ig_username}${viaLabel}</div>
-            <div style="font-size:10px;color:var(--text-3);">${txt('連携済み', 'Connected')}</div>
-          </div>
-          <button onclick="disconnectIg('${acc.ig_user_id}')" style="margin-left:auto;font-size:10px;color:var(--text-3);border:none;background:none;cursor:pointer;font-family:var(--font);">${txt('解除', 'Disconnect')}</button>
-        </div>
-        ${expiryHtml}`;
-
-      // 期限切れの場合はトーストでも警告
-      if (acc.token_expires_at) {
-        const daysLeft = Math.floor((parseSqliteUtc(acc.token_expires_at) - Date.now()) / 86400000);
+      // 期限切れの場合はトーストでも警告（アクティブのみ）
+      if (activeAcc?.token_expires_at) {
+        const daysLeft = Math.floor((parseSqliteUtc(activeAcc.token_expires_at) - Date.now()) / 86400000);
         if (daysLeft < 0) {
           showToast(txt('⚠️ Instagramトークンが期限切れです。再連携が必要です。', 'Instagram token has expired. Please reconnect.'));
         } else if (daysLeft <= 3) {
@@ -3418,9 +3396,15 @@ async function checkAuth() {
     const params = new URLSearchParams(location.search);
     if (params.get('ig_connected')) {
       const via = params.get('via');
-      const msg = via === 'facebook'
-        ? txt('Facebook経由でInstagramと連携しました！', 'Instagram connected via Facebook.')
-        : txt('Instagramと連携しました！', 'Instagram connected. Username and user ID were retrieved.');
+      const count = parseInt(params.get('count') || '1', 10);
+      let msg;
+      if (count > 1) {
+        msg = txt(`Facebook経由で${count}件のInstagramアカウントを連携しました！`, `Connected ${count} Instagram accounts via Facebook.`);
+      } else {
+        msg = via === 'facebook'
+          ? txt('Facebook経由でInstagramと連携しました！', 'Instagram connected via Facebook.')
+          : txt('Instagramと連携しました！', 'Instagram connected.');
+      }
       showToast(msg);
       history.replaceState({}, '', REVIEW_EN ? '/index.html?review=en' : '/index.html');
       checkAuth(); // 再取得
@@ -3440,9 +3424,89 @@ async function logout() {
 }
 
 async function disconnectIg(igUserId) {
+  const acc = igAllAccounts.find(a => a.ig_user_id === igUserId);
+  if (!confirm(txt(`@${acc?.ig_username || ''} の連携を解除しますか？`, `Disconnect @${acc?.ig_username || ''}?`))) return;
   await fetch('/auth/instagram/' + igUserId, { method: 'DELETE' });
   showToast(txt('Instagram連携を解除しました', 'Instagram disconnected.'));
   checkAuth();
+  if (typeof loadPosts === 'function') loadPosts();
+}
+
+// 複数IGアカウント：連携エリアの描画（1件 or 複数件で表示分岐）
+function renderIgConnectArea(accounts, activeAcc) {
+  const headerStatus = document.getElementById('headerIgStatus');
+  const area = document.getElementById('igConnectArea');
+  if (!headerStatus || !area) return;
+
+  // ヘッダー表示（複数なら ▼ で切替可能を示す）
+  if (activeAcc) {
+    const switchIcon = accounts.length > 1 ? ' ▼' : '';
+    headerStatus.textContent = '@' + activeAcc.ig_username + switchIcon;
+  } else {
+    headerStatus.textContent = '';
+  }
+
+  // メニュー内のアカウント一覧
+  const viaLabel = (acc) => acc.connection_type === 'facebook'
+    ? `<span style="display:inline-block;font-size:9px;font-weight:600;color:#1877F2;background:#e7f0fd;padding:1px 5px;border-radius:3px;margin-left:4px;vertical-align:middle;">via Facebook</span>`
+    : '';
+
+  // トークン期限警告（アクティブのみ表示）
+  let expiryHtml = '';
+  if (activeAcc?.token_expires_at) {
+    const expiresAt = parseSqliteUtc(activeAcc.token_expires_at);
+    const daysLeft = Math.floor((expiresAt - Date.now()) / 86400000);
+    if (daysLeft <= 7 && daysLeft >= 0) {
+      expiryHtml = `<div style="margin-top:6px;padding:6px 8px;background:#fff8e1;border-radius:6px;border:1px solid #ffe082;font-size:11px;color:#e65100;">${txt(`⚠️ あと${daysLeft}日で期限切れ`, `Token expires in ${daysLeft} days`)}</div>`;
+    } else if (daysLeft < 0) {
+      expiryHtml = `<div style="margin-top:6px;padding:6px 8px;background:#ffeaea;border-radius:6px;border:1px solid #ffcdd2;font-size:11px;color:#c62828;">${txt('❌ 期限切れ。再連携してください', 'Expired. Please reconnect.')}</div>`;
+    }
+  }
+
+  const items = accounts.map(acc => {
+    const isActive = acc.ig_user_id === activeAcc?.ig_user_id;
+    const bgColor = isActive ? 'var(--bg-3)' : 'transparent';
+    const checkmark = isActive ? '✓ ' : '';
+    return `
+      <div style="display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;background:${bgColor};margin-bottom:4px;">
+        <div style="width:6px;height:6px;border-radius:50%;background:linear-gradient(135deg,#f09433,#bc1888);flex-shrink:0;"></div>
+        <div style="flex:1;min-width:0;cursor:${isActive ? 'default' : 'pointer'};" ${isActive ? '' : `onclick="switchIgAccount('${acc.ig_user_id}')"`}>
+          <div style="font-size:12px;font-weight:${isActive ? '600' : '500'};color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${checkmark}@${escHtml(acc.ig_username)}${viaLabel(acc)}</div>
+        </div>
+        <button onclick="disconnectIg('${acc.ig_user_id}')" style="font-size:10px;color:var(--text-3);border:none;background:none;cursor:pointer;font-family:var(--font);flex-shrink:0;">×</button>
+      </div>`;
+  }).join('');
+
+  // 追加連携ボタン（常に表示。複数アカウント連携を促す）
+  const addMore = `
+    <div style="margin-top:8px;padding-top:8px;border-top:0.5px solid var(--border);">
+      <a href="/auth/instagram" style="display:block;padding:6px 8px;font-size:11px;color:var(--text-3);text-decoration:none;text-align:center;border-radius:6px;background:var(--bg-2);">＋ ${txt('別のIGアカウントを追加（Instagram）', 'Add via Instagram')}</a>
+      <a href="/auth/facebook" style="display:block;padding:6px 8px;font-size:11px;color:#1877F2;text-decoration:none;text-align:center;border-radius:6px;background:#e7f0fd;margin-top:4px;">＋ ${txt('Facebook 経由で追加', 'Add via Facebook')}</a>
+    </div>`;
+
+  area.innerHTML = items + addMore + expiryHtml;
+}
+
+async function switchIgAccount(igUserId) {
+  if (igUserId === activeIgUserId) return;
+  try {
+    const res = await fetch('/api/me/active-ig', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ig_user_id: igUserId })
+    });
+    if (!res.ok) throw new Error();
+    const data = await res.json();
+    activeIgUserId = data.active_ig_user_id;
+    const newActive = igAllAccounts.find(a => a.ig_user_id === activeIgUserId);
+    igAccountInfo = newActive || null;
+    renderIgConnectArea(igAllAccounts, newActive);
+    showToast(txt(`@${data.ig_username} に切替`, `Switched to @${data.ig_username}`));
+    // 投稿一覧を再描画（アクティブIG変更でフィルタが変わる）
+    if (typeof loadPosts === 'function') loadPosts();
+  } catch {
+    showToast(txt('アカウント切替に失敗しました', 'Failed to switch account.'));
+  }
 }
 
 function toggleAccountMenu() {
@@ -4186,7 +4250,13 @@ function renderPostList() {
   if (!list) return;
 
   // source='caption' のみ表示（既存データはsourceがnullの場合もあるのでデフォルト扱い）
-  const posts = allPosts.filter(p => !p.source || p.source === 'caption');
+  // さらに、複数IGアカウント対応：アクティブIGに紐付いた投稿のみ（ig_user_id が空の旧データは全アクティブで表示）
+  const posts = allPosts.filter(p => {
+    if (p.source && p.source !== 'caption') return false;
+    if (igAllAccounts.length <= 1) return true; // 1アカウントしかない場合はフィルタしない
+    if (!p.ig_user_id) return true; // 旧データはフィルタしない
+    return p.ig_user_id === activeIgUserId;
+  });
   const filtered = currentFilter === 'all' ? posts : posts.filter(p => p.status === currentFilter);
 
   if (filtered.length === 0) {

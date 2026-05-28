@@ -318,9 +318,15 @@ app.post('/auth/reset-password', async (req, res) => {
 // ログイン状態確認（ページ読み込み時に呼ぶ）
 app.get('/auth/me', requireAuth, (req, res) => {
   const igAccounts = db.prepare(
-    'SELECT ig_user_id, ig_username, connected_at, token_expires_at, connection_type FROM instagram_accounts WHERE user_id = ?'
+    'SELECT ig_user_id, ig_username, connected_at, token_expires_at, connection_type FROM instagram_accounts WHERE user_id = ? ORDER BY id ASC'
   ).all(req.user.id);
-  res.json({ email: req.user.email, igAccounts, reviewMode: isReviewEmail(req.user.email) });
+  const u = db.prepare('SELECT active_ig_user_id FROM users WHERE id = ?').get(req.user.id);
+  res.json({
+    email: req.user.email,
+    igAccounts,
+    activeIgUserId: u?.active_ig_user_id || (igAccounts[0]?.ig_user_id || ''),
+    reviewMode: isReviewEmail(req.user.email)
+  });
 });
 
 // ════════════════════════════════════════
@@ -389,7 +395,11 @@ app.get('/auth/instagram/callback', async (req, res) => {
     `).run(userId, igUserId, igUsername, accessToken);
 
     console.log(`✅ [INSTAGRAM] @${igUsername} 連携完了 (user_id=${userId})`);
-    const user = db.prepare('SELECT email FROM users WHERE id = ?').get(userId);
+    // アクティブIGが未設定なら、今連携したIGをアクティブに設定
+    const user = db.prepare('SELECT email, active_ig_user_id FROM users WHERE id = ?').get(userId);
+    if (!user?.active_ig_user_id) {
+      db.prepare('UPDATE users SET active_ig_user_id = ? WHERE id = ?').run(igUserId, userId);
+    }
     const reviewParam = isReviewEmail(user?.email) ? '&review=en' : '';
     res.redirect(`/index.html?ig_connected=1${reviewParam}`);
   } catch (e) {
@@ -402,7 +412,23 @@ app.get('/auth/instagram/callback', async (req, res) => {
 app.delete('/auth/instagram/:igUserId', requireAuth, (req, res) => {
   db.prepare('DELETE FROM instagram_accounts WHERE user_id = ? AND ig_user_id = ?')
     .run(req.user.id, req.params.igUserId);
+  // 削除したのがアクティブIGだったら、別のアカウントをアクティブに切り替える
+  const user = db.prepare('SELECT active_ig_user_id FROM users WHERE id = ?').get(req.user.id);
+  if (user?.active_ig_user_id === req.params.igUserId) {
+    const fallback = db.prepare('SELECT ig_user_id FROM instagram_accounts WHERE user_id = ? ORDER BY id ASC LIMIT 1').get(req.user.id);
+    db.prepare('UPDATE users SET active_ig_user_id = ? WHERE id = ?').run(fallback?.ig_user_id || '', req.user.id);
+  }
   res.json({ ok: true });
+});
+
+// アクティブIGアカウントを切り替え
+app.patch('/api/me/active-ig', requireAuth, (req, res) => {
+  const { ig_user_id } = req.body;
+  if (!ig_user_id) return res.status(400).json({ error: 'ig_user_id が必要です' });
+  const acc = db.prepare('SELECT * FROM instagram_accounts WHERE user_id = ? AND ig_user_id = ?').get(req.user.id, ig_user_id);
+  if (!acc) return res.status(404).json({ error: '該当のIGアカウントが見つかりません' });
+  db.prepare('UPDATE users SET active_ig_user_id = ? WHERE id = ?').run(ig_user_id, req.user.id);
+  res.json({ ok: true, active_ig_user_id: ig_user_id, ig_username: acc.ig_username });
 });
 
 // ════════════════════════════════════════
@@ -421,6 +447,25 @@ function igApiBase(igAccount) {
   return igAccount?.connection_type === 'facebook'
     ? 'https://graph.facebook.com/v21.0'
     : 'https://graph.instagram.com/v21.0';
+}
+
+// 複数IGアカウント対応：ユーザーのアクティブなIGアカウントを取得
+// 1. users.active_ig_user_id が指定されていればそれを返す
+// 2. なければ最初に連携された1つを返す（後方互換）
+function getActiveIgAccount(userId) {
+  const user = db.prepare('SELECT active_ig_user_id FROM users WHERE id = ?').get(userId);
+  if (user?.active_ig_user_id) {
+    const acc = db.prepare('SELECT * FROM instagram_accounts WHERE user_id = ? AND ig_user_id = ?')
+      .get(userId, user.active_ig_user_id);
+    if (acc) return acc;
+  }
+  return db.prepare('SELECT * FROM instagram_accounts WHERE user_id = ? ORDER BY id ASC LIMIT 1').get(userId);
+}
+
+// 特定の ig_user_id のアカウントを取得（投稿時にどのアカウントで投稿するか指定するため）
+function getIgAccountByIgUserId(userId, igUserId) {
+  if (!igUserId) return null;
+  return db.prepare('SELECT * FROM instagram_accounts WHERE user_id = ? AND ig_user_id = ?').get(userId, igUserId);
 }
 
 app.get('/auth/facebook', requireAuth, (req, res) => {
@@ -500,38 +545,57 @@ app.get('/auth/facebook/callback', async (req, res) => {
     const pagesData = await pagesRes.json();
     if (!pagesData.data) throw new Error('Facebookページ取得失敗: ' + JSON.stringify(pagesData));
 
-    // 4. IG Business Account が紐付いてる最初のページを採用（決定2: 自動で最初の1つ）
-    const pageWithIg = pagesData.data.find(p => p.instagram_business_account?.id);
-    if (!pageWithIg) {
+    // 4. IG Business Account が紐付いてる**全ての**ページを採用（複数アカウント対応）
+    const pagesWithIg = pagesData.data.filter(p => p.instagram_business_account?.id);
+    if (pagesWithIg.length === 0) {
       throw new Error('Instagram Businessアカウントが紐付いたFacebookページが見つかりません。FacebookページにInstagramアカウントを接続してから再度お試しください。');
     }
-    const pageId = pageWithIg.id;
-    const pageAccessToken = pageWithIg.access_token; // 長期Userから派生したPage Tokenは実質無期限
-    const igBusinessId = pageWithIg.instagram_business_account.id;
 
-    // 5. IGビジネスアカウント情報取得（username等）
-    const igRes = await fetch(`https://graph.facebook.com/${FB_GRAPH_VER}/${igBusinessId}?fields=id,username&access_token=${pageAccessToken}`);
-    const igData = await igRes.json();
-    if (!igData.id) throw new Error('IGアカウント情報取得失敗: ' + JSON.stringify(igData));
-    const igUserId = igData.id.toString();
-    const igUsername = igData.username || igUserId;
+    const savedAccounts = [];
+    for (const page of pagesWithIg) {
+      const pageId = page.id;
+      const pageAccessToken = page.access_token;
+      const igBusinessId = page.instagram_business_account.id;
 
-    // 6. DB保存（既存 user_id があれば上書き、PostgreSQL ON CONFLICT パターン）
-    // access_token には Page Access Token を保存 → 既存の publishToInstagram() がそのまま動く
-    db.prepare(`
-      INSERT INTO instagram_accounts (user_id, ig_user_id, ig_username, access_token, token_expires_at, connection_type, fb_page_id)
-      VALUES (?, ?, ?, ?, NULL, 'facebook', ?)
-      ON CONFLICT(user_id, ig_user_id) DO UPDATE SET
-        ig_username      = excluded.ig_username,
-        access_token     = excluded.access_token,
-        token_expires_at = NULL,
-        connection_type  = 'facebook',
-        fb_page_id       = excluded.fb_page_id,
-        connected_at     = datetime('now')
-    `).run(userId, igUserId, igUsername, pageAccessToken, pageId);
+      // 5. IGビジネスアカウント情報取得（username等）
+      const igRes = await fetch(`https://graph.facebook.com/${FB_GRAPH_VER}/${igBusinessId}?fields=id,username&access_token=${pageAccessToken}`);
+      const igData = await igRes.json();
+      if (!igData.id) {
+        console.warn(`⚠️ [FB-OAUTH] IGアカウント情報取得失敗 (page_id=${pageId}):`, JSON.stringify(igData));
+        continue;
+      }
+      const igUserId = igData.id.toString();
+      const igUsername = igData.username || igUserId;
 
-    console.log(`✅ [FB-OAUTH] @${igUsername} 連携完了 (user_id=${userId}, page_id=${pageId})`);
-    res.redirect('/index.html?ig_connected=1&via=facebook');
+      // 6. DB保存
+      db.prepare(`
+        INSERT INTO instagram_accounts (user_id, ig_user_id, ig_username, access_token, token_expires_at, connection_type, fb_page_id)
+        VALUES (?, ?, ?, ?, NULL, 'facebook', ?)
+        ON CONFLICT(user_id, ig_user_id) DO UPDATE SET
+          ig_username      = excluded.ig_username,
+          access_token     = excluded.access_token,
+          token_expires_at = NULL,
+          connection_type  = 'facebook',
+          fb_page_id       = excluded.fb_page_id,
+          connected_at     = datetime('now')
+      `).run(userId, igUserId, igUsername, pageAccessToken, pageId);
+
+      savedAccounts.push({ igUserId, igUsername, pageId });
+      console.log(`  ✅ [FB-OAUTH] @${igUsername} 保存 (user_id=${userId}, page_id=${pageId})`);
+    }
+
+    if (savedAccounts.length === 0) {
+      throw new Error('Instagramビジネスアカウント情報が取得できませんでした。');
+    }
+
+    // 7. 初めての連携 or アクティブが未設定なら、最初のアカウントをアクティブに
+    const u = db.prepare('SELECT active_ig_user_id FROM users WHERE id = ?').get(userId);
+    if (!u?.active_ig_user_id) {
+      db.prepare('UPDATE users SET active_ig_user_id = ? WHERE id = ?').run(savedAccounts[0].igUserId, userId);
+    }
+
+    console.log(`✅ [FB-OAUTH] ${savedAccounts.length}件のアカウント連携完了 (user_id=${userId})`);
+    res.redirect(`/index.html?ig_connected=1&via=facebook&count=${savedAccounts.length}`);
   } catch (e) {
     console.error('❌ [FB OAUTH ERROR]', e.message);
     res.redirect('/index.html?ig_error=' + encodeURIComponent(e.message));
@@ -656,19 +720,22 @@ app.delete('/api/captions/:id', requireAuth, (req, res) => {
 // 一覧取得
 app.get('/api/posts', requireAuth, (req, res) => {
   const rows = db.prepare(
-    'SELECT id, title, caption, hashtags, scheduled_at, status, image_url, source, retry_count, last_error, last_attempt_at, first_comment, created_at FROM scheduled_posts WHERE user_id = ? ORDER BY COALESCE(scheduled_at, created_at) ASC'
+    'SELECT id, title, caption, hashtags, scheduled_at, status, image_url, source, retry_count, last_error, last_attempt_at, first_comment, ig_user_id, created_at FROM scheduled_posts WHERE user_id = ? ORDER BY COALESCE(scheduled_at, created_at) ASC'
   ).all(req.user.id);
   res.json(rows);
 });
 
 // 作成
 app.post('/api/posts', requireAuth, (req, res) => {
-  const { title, caption, hashtags, scheduled_at, image_url, source, first_comment } = req.body;
+  const { title, caption, hashtags, scheduled_at, image_url, source, first_comment, ig_user_id } = req.body;
   if (!caption) return res.status(400).json({ error: 'captionは必須です' });
   const src = ['caption', 'copywriting', 'reel'].includes(source) ? source : 'caption';
+  // 紐付け先IGアカウント: body 指定がなければアクティブを採用
+  const activeAcc = ig_user_id ? null : getActiveIgAccount(req.user.id);
+  const targetIgUserId = ig_user_id || activeAcc?.ig_user_id || '';
   const result = db.prepare(
-    'INSERT INTO scheduled_posts (user_id, title, caption, hashtags, scheduled_at, status, image_url, source, first_comment) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
-  ).run(req.user.id, title || '', caption, hashtags || '', scheduled_at || null, scheduled_at ? 'scheduled' : 'draft', image_url || '', src, first_comment || '');
+    'INSERT INTO scheduled_posts (user_id, ig_user_id, title, caption, hashtags, scheduled_at, status, image_url, source, first_comment) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+  ).run(req.user.id, targetIgUserId, title || '', caption, hashtags || '', scheduled_at || null, scheduled_at ? 'scheduled' : 'draft', image_url || '', src, first_comment || '');
   res.json({ ok: true, id: result.lastInsertRowid });
 });
 
@@ -880,7 +947,8 @@ app.get('/api/posts/:id/insights', requireAuth, async (req, res) => {
       insights = generateMockInsights(post.id);
       insights.is_mock = 1;
     } else {
-      const igAccount = db.prepare('SELECT * FROM instagram_accounts WHERE user_id = ? LIMIT 1').get(req.user.id);
+      // 投稿に紐付いた IG アカウントを優先、なければアクティブ
+      const igAccount = getIgAccountByIgUserId(req.user.id, post.ig_user_id) || getActiveIgAccount(req.user.id);
       if (!igAccount) return res.status(400).json({ error: 'Instagram連携が必要です' });
       insights = await fetchInsightsFromMeta(post.ig_post_id, igAccount.access_token, igAccount);
       insights.is_mock = 0;
@@ -1000,7 +1068,10 @@ app.post('/api/upload', requireAuth, upload.array('images', 10), async (req, res
 // Instagram 直接投稿 API（キャプションタブから）
 // ════════════════════════════════════════
 app.post('/api/publish-direct', requireAuth, async (req, res) => {
-  const igAccount = db.prepare('SELECT * FROM instagram_accounts WHERE user_id = ? LIMIT 1').get(req.user.id);
+  // body.ig_user_id で投稿先を指定できる（複数アカウント対応）。未指定はアクティブを使用
+  const igAccount = req.body.ig_user_id
+    ? getIgAccountByIgUserId(req.user.id, req.body.ig_user_id)
+    : getActiveIgAccount(req.user.id);
   if (!igAccount) return res.status(400).json({ error: 'Instagramが連携されていません' });
 
   const { image_url, image_urls, caption } = req.body;
@@ -1079,7 +1150,8 @@ app.post('/api/posts/:id/publish', requireAuth, async (req, res) => {
   const post = db.prepare('SELECT * FROM scheduled_posts WHERE id = ? AND user_id = ?').get(req.params.id, req.user.id);
   if (!post) return res.status(404).json({ error: '投稿が見つかりません' });
 
-  const igAccount = db.prepare('SELECT * FROM instagram_accounts WHERE user_id = ? LIMIT 1').get(req.user.id);
+  // 投稿に紐付いた IG アカウントを優先、なければアクティブ
+  const igAccount = getIgAccountByIgUserId(req.user.id, post.ig_user_id) || getActiveIgAccount(req.user.id);
   if (!igAccount) return res.status(400).json({ error: 'Instagramが連携されていません' });
 
   const caption = [post.caption, post.hashtags].filter(Boolean).join('\n\n');
@@ -1100,10 +1172,10 @@ app.post('/api/posts/:id/publish', requireAuth, async (req, res) => {
       db.prepare('UPDATE scheduled_posts SET first_comment = ? WHERE id = ?').run(firstComment, post.id);
     }
     const igPostId = await publishToInstagram(igAccount, image_url, caption, firstComment);
-    // 成功：ステータス更新＋エラー情報＋リトライカウントもクリア＋ig_post_id保存
-    db.prepare(`UPDATE scheduled_posts SET status='posted', last_error='', retry_count=0, ig_post_id=?, last_attempt_at=? WHERE id=?`)
-      .run(igPostId || '', attemptAt, post.id);
-    console.log(`✅ [POSTED] post_id=${post.id} ig_post_id=${igPostId}`);
+    // 成功：ステータス更新＋エラー情報＋リトライカウントもクリア＋ig_post_id保存＋紐付け先IGアカウントも記録
+    db.prepare(`UPDATE scheduled_posts SET status='posted', last_error='', retry_count=0, ig_post_id=?, ig_user_id=?, last_attempt_at=? WHERE id=?`)
+      .run(igPostId || '', igAccount.ig_user_id, attemptAt, post.id);
+    console.log(`✅ [POSTED] post_id=${post.id} ig_user_id=${igAccount.ig_user_id} ig_post_id=${igPostId}`);
     res.json({ ok: true, ig_post_id: igPostId });
   } catch (e) {
     // 失敗：エラー情報を記録（ステータスは保留）
@@ -1440,7 +1512,8 @@ cron.schedule('* * * * *', async () => {
           .run(msg, attemptAt, post.id);
         continue;
       }
-      const igAccount = db.prepare('SELECT * FROM instagram_accounts WHERE user_id = ? LIMIT 1').get(post.user_id);
+      // 投稿に紐付いた IG アカウントを優先、なければアクティブ
+      const igAccount = getIgAccountByIgUserId(post.user_id, post.ig_user_id) || getActiveIgAccount(post.user_id);
       if (!igAccount) {
         const msg = 'Instagramアカウント未連携';
         console.warn(`⚠️ [SCHEDULER] post_id=${post.id} ${msg} - failed扱い`);
@@ -1450,9 +1523,9 @@ cron.schedule('* * * * *', async () => {
       }
       const caption = [post.caption, post.hashtags].filter(Boolean).join('\n\n');
       const igPostId = await publishToInstagram(igAccount, post.image_url, caption, post.first_comment);
-      db.prepare(`UPDATE scheduled_posts SET status='posted', last_error='', retry_count=0, ig_post_id=?, last_attempt_at=? WHERE id=?`)
-        .run(igPostId || '', attemptAt, post.id);
-      console.log(`✅ [SCHEDULER] post_id=${post.id} ig_post_id=${igPostId} 自動投稿完了`);
+      db.prepare(`UPDATE scheduled_posts SET status='posted', last_error='', retry_count=0, ig_post_id=?, ig_user_id=?, last_attempt_at=? WHERE id=?`)
+        .run(igPostId || '', igAccount.ig_user_id, attemptAt, post.id);
+      console.log(`✅ [SCHEDULER] post_id=${post.id} ig_user_id=${igAccount.ig_user_id} ig_post_id=${igPostId} 自動投稿完了`);
     } catch (e) {
       const newRetryCount = (post.retry_count || 0) + 1;
       const isFinal = newRetryCount >= MAX_RETRY;

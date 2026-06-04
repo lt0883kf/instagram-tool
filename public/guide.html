@@ -65,6 +65,7 @@ body { font-family: var(--font); background: var(--bg-2); color: var(--text); fo
 .section { margin-bottom: 4rem; scroll-margin-top: 2rem; }
 .section-header { display: flex; align-items: center; gap: 12px; margin-bottom: 1.5rem; padding-bottom: 1rem; border-bottom: 0.5px solid var(--border); }
 .section-num { width: 36px; height: 36px; background: var(--accent); color: white; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 800; flex-shrink: 0; }
+code { display:inline-block; background:var(--bg-3); border:0.5px solid var(--border); border-radius:4px; padding:1px 6px; font-family:'SF Mono', Menlo, Consolas, monospace; font-size:13px; color:var(--accent); }
 .section-header h2 { font-size: 20px; font-weight: 700; }
 .section-header .section-tag { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 20px; background: var(--blue-bg); color: var(--blue); }
 
@@ -178,6 +179,11 @@ tr:last-child td { border-bottom: none; }
       <a href="#reel" class="sidebar-link"><span class="num">5</span>リール台本</a>
       <a href="#analysis" class="sidebar-link"><span class="num">6</span>競合分析</a>
       <a href="#schedule" class="sidebar-link"><span class="num">7</span>管理・予約投稿</a>
+    </div>
+    <div class="sidebar-section" style="margin-top:0.5rem;">
+      <div class="sidebar-section-label">連携ツール</div>
+      <a href="#canva" class="sidebar-link"><span class="num">8</span>Canva（画像作成）</a>
+      <a href="#capcut" class="sidebar-link"><span class="num">9</span>CapCut（動画編集）</a>
     </div>
     <div class="sidebar-section" style="margin-top:0.5rem;">
       <div class="sidebar-section-label">その他</div>
@@ -580,6 +586,310 @@ tr:last-child td { border-bottom: none; }
         <div class="callout-title">⚠️ 自動投稿に必要な条件</div>
         ① Instagramと連携済みであること<br>
         ② 投稿に画像が設定されていること（画像なしはスキップされます）
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- ── STEP 8: Canva（画像作成） ── -->
+    <div class="section" id="canva">
+      <div class="section-header">
+        <div class="section-num">8</div>
+        <h2>Canva（カルーセル画像の作成）</h2>
+        <span class="section-tag">連携ツール</span>
+      </div>
+
+      <p style="margin-bottom:1.2rem;color:var(--text-2);">
+        Willgramで生成したキャプション・画像内テキストを、実際の投稿画像（カルーセル）に仕上げるための無料デザインアプリです。スマホだけで完結します。
+      </p>
+
+      <div class="callout info">
+        <div class="callout-title">💡 Willgramとの連携イメージ</div>
+        ① Willgramの「画像内テキスト」タブでカルーセル文章を生成 →
+        ② Canvaモバイルでテンプレートを選び、テキストを貼り付け →
+        ③ 書き出した画像をWillgramの管理タブにアップロード → 予約投稿
+      </div>
+
+      <h3 style="margin-top:1.8rem;font-size:16px;font-weight:700;">準備：アプリのインストール</h3>
+      <div class="steps">
+        <div class="step">
+          <div class="step-num">1</div>
+          <div class="step-body">
+            <strong>アプリストアから「Canva」を検索してインストール</strong>
+            <p>iOS・Android両方対応。無料プランで十分カルーセル作成できます（Canva Proは月1,500円、必須ではない）。</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">2</div>
+          <div class="step-body">
+            <strong>アカウント作成・ログイン</strong>
+            <p>メール・Google・Apple・Facebookのいずれかで登録できます。普段使いのGoogleアカウント連携が一番手軽。</p>
+          </div>
+        </div>
+      </div>
+
+      <h3 style="margin-top:1.8rem;font-size:16px;font-weight:700;">カルーセル投稿の作成手順</h3>
+      <div class="steps">
+        <div class="step">
+          <div class="step-num">1</div>
+          <div class="step-body">
+            <strong>「＋」ボタンから新規デザイン</strong>
+            <p>右下の紫の「＋」をタップ → 「Instagram投稿」または「カスタムサイズ」を選択。<br>
+            <code>1080 × 1080 px</code>（正方形）または <code>1080 × 1350 px</code>（縦長 4:5）が推奨。縦長の方がフィードで目立ちます。</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">2</div>
+          <div class="step-body">
+            <strong>テンプレートを選ぶ</strong>
+            <p>画面下のメニュー「テンプレート」から検索欄に「<strong>カルーセル</strong>」「<strong>Instagram 投稿 カルーセル</strong>」と入力。<br>
+            無料テンプレートだけで数百種類あり、「冠マーク」のついてない物が無料で使えます。</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">3</div>
+          <div class="step-body">
+            <strong>テキストを編集（Willgramの文章を貼り付け）</strong>
+            <p>テキストをダブルタップで編集モードに。Willgramの「画像内テキスト」タブで生成した本文を、各スライドにコピペします。<br>
+            フォント変更は文字を選択 → 下部メニュー「フォント」から。</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">4</div>
+          <div class="step-body">
+            <strong>ページを追加（複数枚にする）</strong>
+            <p>画面下部のサムネイル一覧から「＋」をタップで新しいページが追加されます。<br>
+            既存ページの「⋯」→ <strong>「ページを複製」</strong> でデザイン統一しつつ次ページに進めます。</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">5</div>
+          <div class="step-body">
+            <strong>表紙・サンクスページの作成</strong>
+            <p>1枚目（表紙）はインパクト重視、最後のページは「保存・フォロー促進」のサンクスページにすると保存率アップ。<br>
+            例：「役に立ったら❤️」「保存して見返してね📌」「フォローしてね🙌」など。</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">6</div>
+          <div class="step-body">
+            <strong>素材の追加（画像・アイコン）</strong>
+            <p>「素材」タブで「アイコン」「写真」「グラフィック」を検索して挿入。商用利用OKです。<br>
+            自分の写真を使う場合は「アップロード」タブからスマホの写真ライブラリにアクセス。</p>
+          </div>
+        </div>
+      </div>
+
+      <h3 style="margin-top:1.8rem;font-size:16px;font-weight:700;">書き出し（ダウンロード）</h3>
+      <div class="steps">
+        <div class="step">
+          <div class="step-num">1</div>
+          <div class="step-body">
+            <strong>右上の「↑（共有）」ボタン → 「ダウンロード」</strong>
+            <p>ファイル形式は <strong>JPG</strong>（軽量・推奨）または <strong>PNG</strong>（高画質）。<br>
+            「ページを選択」で必要なスライドだけ書き出せます。「すべてのページ」でカルーセル全枚を一括取得。</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">2</div>
+          <div class="step-body">
+            <strong>スマホの写真フォルダに保存</strong>
+            <p>1枚ずつまたはZIPで保存されます。複数枚はZIPになるので、解凍してから次のステップへ。</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">3</div>
+          <div class="step-body">
+            <strong>Willgramの管理タブにアップロード</strong>
+            <p>「＋ 新規作成」モーダルで画像をまとめてアップロード。順番が変わってしまった場合は順番調整も可能。</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="callout info">
+        <div class="callout-title">🎨 ブランド統一のコツ</div>
+        <strong>① カラーパレットを固定する：</strong>常に同じ2〜3色を使い、配色を投稿シリーズで揃える。<br>
+        <strong>② フォントを固定する：</strong>見出し用と本文用で各1〜2種類に絞る（「Noto Sans JP」「M PLUS Rounded 1c」など）。<br>
+        <strong>③ 余白を一定に：</strong>テキストの上下左右に同じ余白を入れる。
+      </div>
+
+      <div class="callout warn">
+        <div class="callout-title">⚠️ Instagram連携の注意</div>
+        Canvaから直接Instagramに投稿する機能もありますが、<strong>Willgram経由の投稿の方が予約投稿・複数アカウント対応・キャプション管理ができる</strong>ので、画像はダウンロード → Willgram経由の運用を推奨します。
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- ── STEP 9: CapCut（動画編集） ── -->
+    <div class="section" id="capcut">
+      <div class="section-header">
+        <div class="section-num">9</div>
+        <h2>CapCut（リール動画の編集）</h2>
+        <span class="section-tag">連携ツール</span>
+      </div>
+
+      <p style="margin-bottom:1.2rem;color:var(--text-2);">
+        Willgramの「リール台本」タブで生成した台本・編集指示書をベースに、実際のリール動画を作るための無料動画編集アプリです。
+      </p>
+
+      <div class="callout info">
+        <div class="callout-title">💡 Willgramとの連携イメージ</div>
+        ① Willgramの「リール台本」タブでテーマを入力 →
+        ② AI生成された<strong>台本（秒数つき）+ CapCut編集指示書</strong>を表示 →
+        ③ CapCutで指示書通りに編集 → 書き出し →
+        ④ Instagramアプリで投稿
+      </div>
+
+      <h3 style="margin-top:1.8rem;font-size:16px;font-weight:700;">準備：アプリのインストール</h3>
+      <div class="steps">
+        <div class="step">
+          <div class="step-num">1</div>
+          <div class="step-body">
+            <strong>アプリストアから「CapCut」を検索してインストール</strong>
+            <p>iOS・Android両方対応。無料版で十分な編集ができます。ProはAI機能が拡張されますが必須ではない。</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">2</div>
+          <div class="step-body">
+            <strong>アカウント作成・ログイン</strong>
+            <p>TikTok・Google・電話番号・メールで登録可能。ログインしないと一部機能（クラウド保存・テンプレート共有）が使えません。</p>
+          </div>
+        </div>
+      </div>
+
+      <h3 style="margin-top:1.8rem;font-size:16px;font-weight:700;">リール動画の編集手順</h3>
+      <div class="steps">
+        <div class="step">
+          <div class="step-num">1</div>
+          <div class="step-body">
+            <strong>「新しいプロジェクト」をタップ</strong>
+            <p>ホーム画面の中央上部「＋ 新しいプロジェクト」をタップ → スマホの写真・動画ライブラリが開きます。</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">2</div>
+          <div class="step-body">
+            <strong>動画素材を選んで取り込み</strong>
+            <p>使いたい動画・画像をタップして選択（複数選択可）→ 右下の「追加」ボタン。<br>
+            撮影した動画がなければ「画像」だけでも紙芝居形式のリールが作れます。</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">3</div>
+          <div class="step-body">
+            <strong>縦型 9:16 を設定</strong>
+            <p>下部メニューを横スクロール → 「<strong>形式</strong>」または「<strong>比率</strong>」をタップ → <strong>9:16</strong> を選択。<br>
+            これでInstagramリール・TikTok向けの縦型サイズになります。</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">4</div>
+          <div class="step-body">
+            <strong>カット・トリミング（Willgram台本に沿って）</strong>
+            <p>タイムラインの動画をタップ → 「分割」「削除」で不要部分をカット。<br>
+            Willgram台本に「0:00-0:03」のような秒数指定があれば、その尺に合わせて長さを調整。</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">5</div>
+          <div class="step-body">
+            <strong>自動字幕（テロップ）を生成</strong>
+            <p>下部メニュー「<strong>テキスト</strong>」→ 「<strong>自動キャプション</strong>」をタップ。<br>
+            動画の音声を自動認識して字幕を生成（日本語対応）。生成後、誤認識箇所を手動で修正可能。<br>
+            字幕のフォント・色・アニメーションは選択して下部メニューから変更できます。</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">6</div>
+          <div class="step-body">
+            <strong>BGMの追加</strong>
+            <p>下部メニュー「<strong>オーディオ</strong>」→ 「サウンド」をタップ → CapCut内ライブラリから選択。<br>
+            <strong>商用利用OK</strong> マーク（緑のチェック）がついているものを選ぶこと。<br>
+            Instagram投稿用は<strong>「CapCutオリジナル」「商用利用可」</strong>に絞り込み推奨。</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">7</div>
+          <div class="step-body">
+            <strong>エフェクト・トランジション</strong>
+            <p>シーンの境目をタップ → 白い四角アイコンで「<strong>トランジション</strong>」（フェード・スライドなど）を追加。<br>
+            動画全体に「<strong>エフェクト</strong>」（光・ぼかし・グリッチ）を追加できます。やりすぎ注意。</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">8</div>
+          <div class="step-body">
+            <strong>テロップ（強調テキスト）の追加</strong>
+            <p>「テキスト」→ 「テキストを追加」→ 強調したい一言を入力（例：「実は…」「衝撃の事実」など）。<br>
+            位置・サイズ・色・アニメーションを下部メニューから調整。秒数も指定可能。</p>
+          </div>
+        </div>
+      </div>
+
+      <h3 style="margin-top:1.8rem;font-size:16px;font-weight:700;">書き出し（エクスポート）</h3>
+      <div class="steps">
+        <div class="step">
+          <div class="step-num">1</div>
+          <div class="step-body">
+            <strong>右上の「↑（書き出し）」ボタン</strong>
+            <p>画面右上の矢印アイコンをタップ。書き出し設定モーダルが開きます。</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">2</div>
+          <div class="step-body">
+            <strong>解像度・フレームレート設定</strong>
+            <p><strong>解像度：1080p</strong>（フルHD推奨）<br>
+            <strong>フレームレート：30fps</strong>（標準）または <strong>60fps</strong>（動きが激しい動画）<br>
+            <strong>コードレート：推奨</strong>でOK。</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">3</div>
+          <div class="step-body">
+            <strong>「書き出し」をタップ → スマホに保存</strong>
+            <p>処理中の進捗が表示されます。完了するとスマホの写真フォルダに自動保存されます。</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">4</div>
+          <div class="step-body">
+            <strong>Instagramアプリでリール投稿</strong>
+            <p>InstagramアプリのリールタブまたはホームのフィードからCapCutで作った動画を選択 → キャプション・カバー画像を設定 → 投稿。<br>
+            キャプションはWillgramで生成したものをコピペ。</p>
+          </div>
+        </div>
+      </div>
+
+      <table style="margin-top:1rem;">
+        <tr><th>項目</th><th>推奨設定</th></tr>
+        <tr><td>アスペクト比</td><td>9:16（縦型）</td></tr>
+        <tr><td>解像度</td><td>1080×1920（フルHD）</td></tr>
+        <tr><td>フレームレート</td><td>30fps（通常）/ 60fps（高速モーション）</td></tr>
+        <tr><td>長さ</td><td>15〜30秒（バズ狙い）/ 60〜90秒（情報量重視）</td></tr>
+        <tr><td>ファイルサイズ</td><td>～100MB（Instagramの上限内）</td></tr>
+      </table>
+
+      <div class="callout info">
+        <div class="callout-title">🔥 バズるリールの法則</div>
+        <strong>① 最初の1秒で目を引く：</strong>「結論から言うと」「これ知らないと損」など、続きが気になる入りに。<br>
+        <strong>② 字幕は必須：</strong>Instagramユーザーの85%は音声OFFで視聴するため。<br>
+        <strong>③ ループしやすい構成：</strong>最後と最初がつながる構成にすると平均視聴時間が伸びる。<br>
+        <strong>④ ハッシュタグはWillgramで生成：</strong>キャプションタブで生成したハッシュタグを活用。
+      </div>
+
+      <div class="callout warn">
+        <div class="callout-title">⚠️ BGM選びの注意</div>
+        <strong>音源の著作権に注意</strong>：CapCut内のサウンドライブラリは商用利用OKの物だけ使うこと（緑のチェックマーク付き）。<br>
+        ヒット曲のオリジナル音源は<strong>個人投稿用ではOKだが、企業アカウントだと利用不可</strong>になる場合があります。
+      </div>
+
+      <div class="callout info">
+        <div class="callout-title">📌 Willgram「リール台本」タブとの完璧な連携</div>
+        Willgramのリール台本タブでテーマを入力すると、<strong>秒数つきの台本 + CapCut編集指示書</strong>が自動で出てきます。<br>
+        その指示書をスマホで開いたまま、CapCutで指示通りに操作するだけで、企画から編集までAIにサポートされた高品質リールが完成します。
       </div>
     </div>
 

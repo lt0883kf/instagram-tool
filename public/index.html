@@ -3442,11 +3442,14 @@ async function forceRevokeIg(igUserId) {
     const data = await res.json();
     if (data.ok) {
       showToast(txt('✅ Meta側の権限を取り消しました', '✅ Meta-side permission revoked.'));
+      checkAuth();
+      if (typeof loadPosts === 'function') loadPosts();
     } else {
-      showToast(txt('⚠️ Meta側の取消に失敗：', '⚠️ Meta-side revoke failed: ') + (data.error || 'unknown'));
+      // 失敗時は詳細をalertで全文表示（トーストでは見切れる）
+      const detail = data.error || 'unknown';
+      const note = data.note || '';
+      alert(`Meta側の取消に失敗しました。\n\n【エラー詳細】\n${detail}\n\n${note ? '【補足】\n' + note + '\n\n' : ''}【対処法】\n1. Instagram Web (https://www.instagram.com/accounts/manage_access/) から手動取消を試す\n2. Meta アカウントセンター (https://accountscenter.facebook.com/) から取消\n3. それでもダメなら新しいIGアカウントで録画`);
     }
-    checkAuth();
-    if (typeof loadPosts === 'function') loadPosts();
   } catch (e) {
     showToast(txt('通信エラーが発生しました', 'Network error: ') + e.message);
   }

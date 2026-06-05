@@ -408,28 +408,46 @@ app.get('/auth/instagram/callback', async (req, res) => {
   }
 });
 
-// Meta側の権限を強制取り消し（DELETE /me/permissions）
+// Meta側の権限を強制取り消し
 // Instagram側のUIで「アクセスを取り消せませんでした」エラーが出るケースを救う
+// 複数パターンを試行して、成功したパターンを採用する
 async function revokeMetaPermission(igAccount) {
-  if (!igAccount?.access_token || !igAccount?.ig_user_id) {
-    return { ok: false, error: 'access_token or ig_user_id missing' };
+  if (!igAccount?.access_token) {
+    return { ok: false, error: 'access_token missing' };
   }
   const base = igApiBase(igAccount);
-  const url = `${base}/${igAccount.ig_user_id}/permissions?access_token=${igAccount.access_token}`;
-  try {
-    const res = await fetch(url, { method: 'DELETE' });
-    const data = await res.json().catch(() => ({}));
-    if (res.ok && (data.success === true || data.success === undefined)) {
-      console.log(`✅ [META-REVOKE] @${igAccount.ig_username} (${igAccount.connection_type}) Meta側権限取消成功`);
-      return { ok: true };
+  const token = igAccount.access_token;
+
+  // 試行する revoke パターン一覧
+  // /me/permissions はFB Login向け公式、{ig-user-id}/permissions はIG Graph API想定
+  const attempts = [
+    { label: '/me/permissions', url: `${base}/me/permissions?access_token=${token}` },
+    { label: `/${igAccount.ig_user_id}/permissions`, url: `${base}/${igAccount.ig_user_id}/permissions?access_token=${token}` },
+  ];
+
+  const errors = [];
+  for (const attempt of attempts) {
+    try {
+      const res = await fetch(attempt.url, { method: 'DELETE' });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && (data.success === true || data.success === undefined)) {
+        console.log(`✅ [META-REVOKE] @${igAccount.ig_username} (${igAccount.connection_type}) ${attempt.label} 成功`);
+        return { ok: true, method: attempt.label };
+      }
+      const errMsg = data.error?.message || JSON.stringify(data);
+      errors.push(`${attempt.label}: ${errMsg}`);
+      console.warn(`⚠️ [META-REVOKE] @${igAccount.ig_username} ${attempt.label} 失敗:`, errMsg);
+    } catch (e) {
+      errors.push(`${attempt.label}: ${e.message}`);
+      console.error(`❌ [META-REVOKE] @${igAccount.ig_username} ${attempt.label} 例外:`, e.message);
     }
-    const errMsg = data.error?.message || JSON.stringify(data);
-    console.warn(`⚠️ [META-REVOKE] @${igAccount.ig_username} 失敗:`, errMsg);
-    return { ok: false, error: errMsg };
-  } catch (e) {
-    console.error(`❌ [META-REVOKE] @${igAccount.ig_username} 例外:`, e.message);
-    return { ok: false, error: e.message };
   }
+
+  return {
+    ok: false,
+    error: errors.join(' | '),
+    note: 'Instagram Direct OAuth は Meta が revoke API を提供していないため、Instagram アプリ側で手動取消が必要な場合があります。'
+  };
 }
 
 // Instagram連携解除（Meta側も強制取り消し）

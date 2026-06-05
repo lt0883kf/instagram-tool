@@ -3432,6 +3432,26 @@ async function disconnectIg(igUserId) {
   if (typeof loadPosts === 'function') loadPosts();
 }
 
+// Meta側の権限を強制取り消し（Instagram UIから取り消せない場合の救済措置）
+async function forceRevokeIg(igUserId) {
+  const acc = igAllAccounts.find(a => a.ig_user_id === igUserId);
+  if (!confirm(`Meta側の権限を強制的に取り消します。\n\n@${acc?.ig_username || ''} について Meta API 経由で取消リクエストを送信します。成功すると次回連携時に新規許可ダイアログが表示されます（審査用録画などに有効）。\n\n実行しますか？`)) return;
+  showToast(txt('Meta側に取消リクエスト送信中...', 'Sending revoke request to Meta...'));
+  try {
+    const res = await fetch(`/auth/instagram/${igUserId}/force-revoke`, { method: 'POST' });
+    const data = await res.json();
+    if (data.ok) {
+      showToast(txt('✅ Meta側の権限を取り消しました', '✅ Meta-side permission revoked.'));
+    } else {
+      showToast(txt('⚠️ Meta側の取消に失敗：', '⚠️ Meta-side revoke failed: ') + (data.error || 'unknown'));
+    }
+    checkAuth();
+    if (typeof loadPosts === 'function') loadPosts();
+  } catch (e) {
+    showToast(txt('通信エラーが発生しました', 'Network error: ') + e.message);
+  }
+}
+
 // 複数IGアカウント：連携エリアの描画（1件 or 複数件で表示分岐）
 function renderIgConnectArea(accounts, activeAcc) {
   const headerStatus = document.getElementById('headerIgStatus');
@@ -3473,7 +3493,8 @@ function renderIgConnectArea(accounts, activeAcc) {
         <div style="flex:1;min-width:0;cursor:${isActive ? 'default' : 'pointer'};" ${isActive ? '' : `onclick="switchIgAccount('${acc.ig_user_id}')"`}>
           <div style="font-size:12px;font-weight:${isActive ? '600' : '500'};color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${checkmark}@${escHtml(acc.ig_username)}${viaLabel(acc)}</div>
         </div>
-        <button onclick="disconnectIg('${acc.ig_user_id}')" style="font-size:10px;color:var(--text-3);border:none;background:none;cursor:pointer;font-family:var(--font);flex-shrink:0;">×</button>
+        <button onclick="forceRevokeIg('${acc.ig_user_id}')" title="${txt('Meta側の権限を強制的に取り消す（次回連携時に新規許可ダイアログが出ます）', 'Force-revoke Meta-side permission')}" style="font-size:10px;color:#e65100;border:none;background:none;cursor:pointer;font-family:var(--font);flex-shrink:0;">🔓</button>
+        <button onclick="disconnectIg('${acc.ig_user_id}')" title="${txt('連携を解除する', 'Disconnect')}" style="font-size:10px;color:var(--text-3);border:none;background:none;cursor:pointer;font-family:var(--font);flex-shrink:0;">×</button>
       </div>`;
   }).join('');
 

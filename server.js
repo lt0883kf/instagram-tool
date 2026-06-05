@@ -408,17 +408,80 @@ app.get('/auth/instagram/callback', async (req, res) => {
   }
 });
 
-// Instagram連携解除
-app.delete('/auth/instagram/:igUserId', requireAuth, (req, res) => {
+// Meta側の権限を強制取り消し（DELETE /me/permissions）
+// Instagram側のUIで「アクセスを取り消せませんでした」エラーが出るケースを救う
+async function revokeMetaPermission(igAccount) {
+  if (!igAccount?.access_token || !igAccount?.ig_user_id) {
+    return { ok: false, error: 'access_token or ig_user_id missing' };
+  }
+  const base = igApiBase(igAccount);
+  const url = `${base}/${igAccount.ig_user_id}/permissions?access_token=${igAccount.access_token}`;
+  try {
+    const res = await fetch(url, { method: 'DELETE' });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && (data.success === true || data.success === undefined)) {
+      console.log(`✅ [META-REVOKE] @${igAccount.ig_username} (${igAccount.connection_type}) Meta側権限取消成功`);
+      return { ok: true };
+    }
+    const errMsg = data.error?.message || JSON.stringify(data);
+    console.warn(`⚠️ [META-REVOKE] @${igAccount.ig_username} 失敗:`, errMsg);
+    return { ok: false, error: errMsg };
+  } catch (e) {
+    console.error(`❌ [META-REVOKE] @${igAccount.ig_username} 例外:`, e.message);
+    return { ok: false, error: e.message };
+  }
+}
+
+// Instagram連携解除（Meta側も強制取り消し）
+app.delete('/auth/instagram/:igUserId', requireAuth, async (req, res) => {
+  // 削除前にアカウント情報を取得（Meta側revokeに必要）
+  const acc = db.prepare('SELECT * FROM instagram_accounts WHERE user_id = ? AND ig_user_id = ?')
+    .get(req.user.id, req.params.igUserId);
+
+  // Meta側の権限を取り消し（失敗してもDB側は続行）
+  let metaRevokeResult = null;
+  if (acc) {
+    metaRevokeResult = await revokeMetaPermission(acc);
+  }
+
+  // DBから削除
   db.prepare('DELETE FROM instagram_accounts WHERE user_id = ? AND ig_user_id = ?')
     .run(req.user.id, req.params.igUserId);
-  // 削除したのがアクティブIGだったら、別のアカウントをアクティブに切り替える
+
+  // アクティブIG切り替え
   const user = db.prepare('SELECT active_ig_user_id FROM users WHERE id = ?').get(req.user.id);
   if (user?.active_ig_user_id === req.params.igUserId) {
     const fallback = db.prepare('SELECT ig_user_id FROM instagram_accounts WHERE user_id = ? ORDER BY id ASC LIMIT 1').get(req.user.id);
     db.prepare('UPDATE users SET active_ig_user_id = ? WHERE id = ?').run(fallback?.ig_user_id || '', req.user.id);
   }
-  res.json({ ok: true });
+
+  res.json({
+    ok: true,
+    meta_revoke: metaRevokeResult
+  });
+});
+
+// 「DBは残しつつ、Meta側の権限だけ取り消す」エンドポイント
+// 既存連携で「次回OAuth時に必ず新規許可ダイアログを出したい」場合に使う（審査用録画など）
+app.post('/auth/instagram/:igUserId/force-revoke', requireAuth, async (req, res) => {
+  const acc = db.prepare('SELECT * FROM instagram_accounts WHERE user_id = ? AND ig_user_id = ?')
+    .get(req.user.id, req.params.igUserId);
+  if (!acc) return res.status(404).json({ error: 'IGアカウントが見つかりません' });
+
+  const result = await revokeMetaPermission(acc);
+
+  // 取り消し成功したら、DBの access_token も無効化して再連携を促す
+  if (result.ok) {
+    db.prepare('DELETE FROM instagram_accounts WHERE user_id = ? AND ig_user_id = ?')
+      .run(req.user.id, req.params.igUserId);
+    const user = db.prepare('SELECT active_ig_user_id FROM users WHERE id = ?').get(req.user.id);
+    if (user?.active_ig_user_id === req.params.igUserId) {
+      const fallback = db.prepare('SELECT ig_user_id FROM instagram_accounts WHERE user_id = ? ORDER BY id ASC LIMIT 1').get(req.user.id);
+      db.prepare('UPDATE users SET active_ig_user_id = ? WHERE id = ?').run(fallback?.ig_user_id || '', req.user.id);
+    }
+  }
+
+  res.json(result);
 });
 
 // アクティブIGアカウントを切り替え

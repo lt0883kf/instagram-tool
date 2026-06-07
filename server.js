@@ -346,7 +346,11 @@ app.get('/auth/instagram', requireAuth, (req, res) => {
     : 'instagram_business_basic,instagram_business_manage_messages,instagram_business_manage_comments,instagram_business_content_publish,instagram_business_manage_insights';
   // Meta審査用レビューアカウントは、Instagram側のOAuth画面も英語で表示させる（hl=en）
   const hl = review ? '&hl=en' : '';
-  const url = `https://www.instagram.com/oauth/authorize?force_reauth=true&client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${scope}&state=${encodeURIComponent(state)}&response_type=code${hl}`;
+  // 通常ユーザーは force_reauth=true（アカウント切替のため毎回再認証）。
+  // レビューアカウントは force_reauth を外す：強制再認証→2FA割り込みでOAuthが
+  // 途切れリダイレクトされない問題を回避。信頼済みセッションで許可ダイアログに直行する。
+  const reauth = review ? '' : 'force_reauth=true&';
+  const url = `https://www.instagram.com/oauth/authorize?${reauth}client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${scope}&state=${encodeURIComponent(state)}&response_type=code${hl}`;
   res.redirect(url);
 });
 

@@ -340,10 +340,13 @@ app.get('/auth/instagram', requireAuth, (req, res) => {
   if (!appId) return res.status(503).send('Meta App IDが設定されていません。.envを確認してください。');
 
   const state = jwt.sign({ userId: req.user.id }, JWT_SECRET, { expiresIn: '10m' });
-  const scope = isReviewEmail(req.user.email)
+  const review = isReviewEmail(req.user.email);
+  const scope = review
     ? 'instagram_business_basic,instagram_business_content_publish'
     : 'instagram_business_basic,instagram_business_manage_messages,instagram_business_manage_comments,instagram_business_content_publish,instagram_business_manage_insights';
-  const url = `https://www.instagram.com/oauth/authorize?force_reauth=true&client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${scope}&state=${encodeURIComponent(state)}&response_type=code`;
+  // Meta審査用レビューアカウントは、Instagram側のOAuth画面も英語で表示させる（hl=en）
+  const hl = review ? '&hl=en' : '';
+  const url = `https://www.instagram.com/oauth/authorize?force_reauth=true&client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${scope}&state=${encodeURIComponent(state)}&response_type=code${hl}`;
   res.redirect(url);
 });
 

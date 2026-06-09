@@ -152,4 +152,62 @@ db.exec(`
   )
 `);
 
+// ════════════════════════════════════════
+// X (Twitter) 機能用テーブル ── 既存IG機能とは完全に独立
+// ════════════════════════════════════════
+
+// X アカウント戦略プロフィール（X初期設定で設定）
+db.exec(`
+  CREATE TABLE IF NOT EXISTS x_profiles (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id          INTEGER NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+    handle           TEXT NOT NULL DEFAULT '',
+    genre            TEXT NOT NULL DEFAULT '',
+    goal             TEXT NOT NULL DEFAULT '',
+    target           TEXT NOT NULL DEFAULT '',
+    concept          TEXT NOT NULL DEFAULT '',
+    tone             TEXT NOT NULL DEFAULT '',
+    forbidden        TEXT NOT NULL DEFAULT '',
+    themes           TEXT NOT NULL DEFAULT '',
+    bio              TEXT NOT NULL DEFAULT '',
+    updated_at       TEXT NOT NULL DEFAULT (datetime('now'))
+  )
+`);
+
+// X 投稿（生成・予約・スレッド）。投稿は Web Intent でユーザー手動 → status は手動申告
+db.exec(`
+  CREATE TABLE IF NOT EXISTS x_posts (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind         TEXT NOT NULL DEFAULT 'post',
+    title        TEXT NOT NULL DEFAULT '',
+    body         TEXT NOT NULL DEFAULT '',
+    thread_json  TEXT NOT NULL DEFAULT '',
+    scheduled_at TEXT,
+    status       TEXT NOT NULL DEFAULT 'draft',
+    tweet_url    TEXT NOT NULL DEFAULT '',
+    created_at   TEXT NOT NULL DEFAULT (datetime('now'))
+  )
+`);
+
+// X インサイト（ユーザーが「更新」ボタンを押した時だけ取得 → キャッシュ）
+db.exec(`
+  CREATE TABLE IF NOT EXISTS x_insights (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    tweet_id     TEXT NOT NULL DEFAULT '',
+    tweet_url    TEXT NOT NULL DEFAULT '',
+    body         TEXT NOT NULL DEFAULT '',
+    views        INTEGER NOT NULL DEFAULT 0,
+    likes        INTEGER NOT NULL DEFAULT 0,
+    retweets     INTEGER NOT NULL DEFAULT 0,
+    replies      INTEGER NOT NULL DEFAULT 0,
+    quotes       INTEGER NOT NULL DEFAULT 0,
+    bookmarks    INTEGER NOT NULL DEFAULT 0,
+    is_mock      INTEGER NOT NULL DEFAULT 0,
+    fetched_at   TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(user_id, tweet_id)
+  )
+`);
+
 module.exports = db;

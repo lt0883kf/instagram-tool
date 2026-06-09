@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#16181a">
+<link rel="icon" type="image/svg+xml" href="/icon.svg">
+<title>Willgram for X</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --paper:oklch(99% 0.002 270);--panel:oklch(100% 0 0);
+  --rail:oklch(20% 0.012 275);--rail-2:oklch(24% 0.014 275);--rail-line:oklch(30% 0.012 275);
+  --ink:oklch(24% 0.01 275);--ink-2:oklch(48% 0.012 275);--ink-3:oklch(64% 0.01 275);
+  --line:oklch(92% 0.004 275);--line-2:oklch(95% 0.003 275);
+  --accent:oklch(54% 0.17 280);--accent-soft:oklch(95% 0.03 280);
+  --ok:oklch(58% 0.13 155);--ok-soft:oklch(95% 0.04 155);
+  --warn:oklch(62% 0.13 65);--warn-soft:oklch(95% 0.05 75);
+  --info:oklch(56% 0.12 245);--info-soft:oklch(95% 0.035 245);
+  --danger:oklch(56% 0.18 22);--danger-soft:oklch(95% 0.04 22);
+  --x-ink:oklch(22% 0.01 265);
+  --r:6px;--r-lg:9px;
+  --font:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;
+  --mono:"SF Mono",ui-monospace,"Roboto Mono",Menlo,monospace;
+  --ease:cubic-bezier(.2,0,0,1);
+}
+html,body{overflow-x:clip}
+body{font-family:var(--font);background:var(--paper);color:var(--ink);font-size:13px;line-height:1.5;-webkit-font-smoothing:antialiased}
+.ic{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.ic-sm{width:14px;height:14px;stroke-width:1.75}
+.app{display:flex;min-height:100vh}
+
+/* rail */
+.rail{width:230px;flex-shrink:0;background:var(--rail);color:oklch(82% 0.01 275);display:flex;flex-direction:column;position:sticky;top:0;height:100vh;padding:12px 10px;gap:1px;overflow-y:auto}
+.rail-top{display:flex;align-items:center;gap:9px;padding:6px 8px 10px}
+.mark{width:24px;height:24px;border-radius:6px;background:var(--x-ink);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.mark svg{width:14px;height:14px;fill:#fff}
+.wordmark{font-size:14px;font-weight:650;color:#fff;letter-spacing:-.01em}
+.sns-seg{display:flex;gap:2px;background:var(--rail-2);border-radius:8px;padding:3px;margin:0 6px 8px}
+.sns-seg a,.sns-seg button{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;padding:7px 6px;font-size:11.5px;font-weight:600;border:none;background:none;color:oklch(68% 0.01 275);border-radius:6px;cursor:pointer;font-family:inherit;text-decoration:none;transition:background .14s,color .14s}
+.sns-seg a:hover{color:#fff}
+.sns-seg .on{background:oklch(28% 0.014 275);color:#fff;box-shadow:0 1px 2px oklch(0% 0 0/.35)}
+.sns-seg .sns-dot{width:7px;height:7px;border-radius:50%;background:linear-gradient(135deg,#f09433,#bc1888)}
+.sns-seg svg{width:13px;height:13px;flex-shrink:0;fill:currentColor}
+.rail-lbl{font-size:10px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:oklch(55% 0.012 275);padding:13px 8px 4px}
+.r-item{display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:6px;color:oklch(80% 0.01 275);cursor:pointer;font-size:12.5px;font-weight:450;transition:background .12s,color .12s}
+.r-item:hover{background:var(--rail-2);color:#fff}
+.r-item.on{background:var(--rail-2);color:#fff}
+.r-item .ic{opacity:.85}
+.r-item .ct{margin-left:auto;font-family:var(--mono);font-size:10.5px;color:oklch(58% 0.01 275)}
+.rail-foot{margin-top:auto;border-top:1px solid var(--rail-line);padding-top:8px}
+.acct{display:flex;align-items:center;gap:9px;padding:6px;border-radius:6px}
+.av{width:26px;height:26px;border-radius:5px;background:var(--x-ink);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:650;font-size:13px;flex-shrink:0}
+.acct-n{font-size:12px;font-weight:550;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acct-s{font-size:10.5px;color:oklch(58% 0.01 275)}
+
+/* main */
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.bar{height:48px;flex-shrink:0;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;padding:0 18px;background:var(--paper);position:sticky;top:0;z-index:20}
+.crumb{font-size:13px;font-weight:600;letter-spacing:-.01em;display:flex;align-items:center;gap:7px}
+.crumb .badge{font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:20px;background:var(--x-ink);color:#fff}
+.sp{flex:1}
+.iconbtn{width:30px;height:30px;border:1px solid var(--line);border-radius:6px;background:var(--panel);display:flex;align-items:center;justify-content:center;color:var(--ink-2);cursor:pointer}
+.iconbtn:hover{background:var(--line-2)}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:6px;font-size:12.5px;font-weight:550;border:1px solid transparent;cursor:pointer;transition:background .12s,transform .06s var(--ease);white-space:nowrap;font-family:inherit}
+.btn:active{transform:translateY(.5px)}
+.btn-pri{background:var(--accent);color:#fff}.btn-pri:hover{background:oklch(50% 0.17 280)}
+.btn-ghost{background:var(--panel);border-color:var(--line);color:var(--ink)}.btn-ghost:hover{background:var(--line-2)}
+.btn-x{background:var(--x-ink);color:#fff}.btn-x:hover{background:#000}
+.btn-sm{padding:4px 9px;font-size:12px}
+
+.wrap{padding:18px 22px 48px;max-width:1180px;width:100%;margin:0 auto}
+.view{display:none}.view.on{display:block;animation:fade .2s var(--ease)}
+@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+.h-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.h-ttl{font-size:16px;font-weight:650;letter-spacing:-.015em}
+.h-sub{font-size:12.5px;color:var(--ink-2);margin-top:2px}
+
+.note{display:flex;gap:9px;align-items:flex-start;background:oklch(96% 0.004 265);border:1px solid var(--line);color:var(--ink-2);font-size:12px;padding:9px 13px;border-radius:7px;margin-bottom:16px;line-height:1.55}
+.note.amber{background:var(--warn-soft);border-color:oklch(88% 0.05 75);color:var(--warn)}
+.note .ic{color:var(--x-ink);margin-top:1px}
+
+.comp{display:grid;grid-template-columns:1fr 360px;gap:16px;align-items:start}
+.card{border:1px solid var(--line);border-radius:var(--r-lg);background:var(--panel)}
+.card-h{display:flex;align-items:center;justify-content:space-between;padding:11px 15px;border-bottom:1px solid var(--line-2)}
+.card-t{font-size:12.5px;font-weight:600}
+.field{padding:15px}.field+.field{border-top:1px solid var(--line-2)}
+.fl{font-size:11.5px;font-weight:600;color:var(--ink-2);margin-bottom:8px;display:flex;align-items:center;justify-content:space-between}
+textarea,input.tx,select.tx{width:100%;border:1px solid var(--line);border-radius:var(--r);padding:10px 11px;font-family:inherit;font-size:13px;color:var(--ink);resize:vertical;background:var(--panel);transition:border-color .12s,box-shadow .12s}
+textarea:focus,input.tx:focus,select.tx:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.ai-row{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.ai{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:550;padding:5px 9px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;transition:background .12s}
+.ai:hover{background:var(--line-2)}
+.ai.key{background:var(--accent);color:#fff;border-color:transparent}.ai.key:hover{background:oklch(50% 0.17 280)}
+.cnt{font-family:var(--mono);font-size:11px;color:var(--ink-3);margin-top:8px}
+.cnt .over{color:var(--danger);font-weight:700}
+.foot{display:flex;align-items:center;gap:9px;padding:13px 15px;border-top:1px solid var(--line-2)}
+
+.pv{margin:0 15px 15px}
+.pv-note{font-size:11px;color:var(--ink-3);text-align:center;margin-top:9px;line-height:1.5}
+.xcard{border:1px solid var(--line);border-radius:var(--r-lg);background:var(--panel);padding:14px;margin:13px}
+.xc-top{display:flex;gap:10px;align-items:flex-start}
+.xc-av{width:38px;height:38px;border-radius:50%;background:linear-gradient(150deg,oklch(70% 0.13 240),oklch(60% 0.15 250));flex-shrink:0}
+.xc-name{font-size:13.5px;font-weight:700}.xc-handle{font-size:12.5px;color:var(--ink-3)}
+.xc-x{margin-left:auto;color:var(--x-ink)}.xc-x svg{width:16px;height:16px;fill:currentColor}
+.xc-body{font-size:13.5px;line-height:1.6;margin-top:8px;white-space:pre-wrap;word-break:break-word}
+.xc-acts{display:flex;gap:24px;margin-top:13px;color:var(--ink-3);font-size:12px}
+.xc-acts span{display:flex;align-items:center;gap:5px}.xc-acts svg{width:14px;height:14px}
+
+.thread-item{border:1px solid var(--line);border-radius:var(--r);padding:11px;margin-bottom:10px}
+.thread-num{font-size:11px;color:var(--ink-3);font-family:var(--mono);margin-bottom:5px}
+.thread-body{font-size:13px;line-height:1.6}
+.thread-acts{display:flex;gap:7px;margin-top:9px}
+
+/* worklist */
+.wl{border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden;background:var(--panel)}
+.wl-head{display:flex;align-items:center;gap:10px;padding:9px 14px;background:oklch(98% 0.003 275);border-bottom:1px solid var(--line);font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-3)}
+.wl-row{display:flex;align-items:center;gap:12px;padding:11px 14px;border-bottom:1px solid var(--line-2);transition:background .1s}
+.wl-row:last-child{border-bottom:none}
+.wl-row:hover{background:oklch(98.5% 0.003 275)}
+.wl-ico{width:34px;height:34px;border-radius:6px;flex-shrink:0;background:var(--x-ink);display:flex;align-items:center;justify-content:center}
+.wl-ico svg{width:16px;height:16px;fill:#fff}
+.wl-mid{flex:1;min-width:0}
+.wl-t{font-size:13px;font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wl-x{font-size:11.5px;color:var(--ink-3);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:550;padding:1.5px 8px;border-radius:20px;white-space:nowrap}
+.chip::before{content:"";width:5px;height:5px;border-radius:50%;background:currentColor}
+.c-sched{background:var(--info-soft);color:var(--info)}
+.c-posted{background:var(--ok-soft);color:var(--ok)}
+.c-draft{background:var(--line-2);color:var(--ink-3)}
+
+.stat-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}
+.stat{border:1px solid var(--line);border-radius:var(--r-lg);padding:13px 15px;background:var(--panel)}
+.stat-l{font-size:11.5px;color:var(--ink-2);display:flex;align-items:center;gap:6px}
+.stat-l .ic{color:var(--ink-3)}
+.stat-v{font-size:23px;font-weight:680;letter-spacing:-.02em;font-feature-settings:"tnum";margin-top:7px;line-height:1}
+.stat-d{font-size:11px;font-weight:600;margin-top:6px;font-family:var(--mono);color:var(--ink-3)}
+
+.ph{padding:50px;text-align:center;color:var(--ink-3);border:1px solid var(--line);border-radius:var(--r-lg);background:var(--panel)}
+.ph .ic{width:30px;height:30px;margin:0 auto 8px;color:var(--x-ink)}
+.empty{padding:34px;text-align:center;color:var(--ink-3);font-size:12.5px}
+
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:8px 17px;border-radius:20px;font-size:12.5px;font-weight:550;opacity:0;transition:opacity .2s;pointer-events:none;z-index:999}
+.toast.show{opacity:1}
+
+.modal{display:none;position:fixed;inset:0;background:oklch(0% 0 0/.4);z-index:500;align-items:center;justify-content:center;padding:20px}
+.modal.on{display:flex}
+.modal-box{background:var(--panel);border-radius:var(--r-lg);max-width:380px;width:100%;padding:20px;box-shadow:0 12px 40px oklch(0% 0 0/.2)}
+.modal-box h3{font-size:15px;font-weight:700;margin-bottom:8px}
+.modal-box p{font-size:12.5px;color:var(--ink-2);line-height:1.6;margin-bottom:14px}
+.modal-acts{display:flex;gap:8px;justify-content:flex-end}
+
+@media(max-width:900px){
+  .rail{position:fixed;left:-242px;transition:left .2s;z-index:50;box-shadow:0 0 40px oklch(0% 0 0/.3)}
+  .rail.open{left:0}
+  .menu-btn{display:flex!important}
+  .comp{grid-template-columns:1fr}.stat-strip{grid-template-columns:1fr 1fr}
+  .scrim{display:none;position:fixed;inset:0;background:oklch(0% 0 0/.4);z-index:45}.scrim.on{display:block}
+}
+.menu-btn{display:none}
+@media(max-width:560px){.wrap{padding:14px}.h-row{flex-wrap:wrap;gap:10px}.wl-head{display:none}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+  <symbol id="i-thread" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.2"/><circle cx="6" cy="18" r="2.2"/><path d="M6 8.2v7.6M9 6h7a3 3 0 0 1 3 3v0a3 3 0 0 1-3 3H9"/></symbol>
+  <symbol id="i-reply" viewBox="0 0 24 24"><path d="M9 17l-5-5 5-5"/><path d="M4 12h11a5 5 0 0 1 5 5v2"/></symbol>
+  <symbol id="i-quote" viewBox="0 0 24 24"><path d="M7 7H4a1 1 0 0 0-1 1v3a1 1 0 0 0 1 1h2v2a3 3 0 0 1-2 2.8M17 7h-3a1 1 0 0 0-1 1v3a1 1 0 0 0 1 1h2v2a3 3 0 0 1-2 2.8"/></symbol>
+  <symbol id="i-idea" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.4c.7.7 1 1.1 1 2.1V16h6v-.5c0-1 .3-1.4 1-2.1A6 6 0 0 0 12 3Z"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9h18M8 2.5v4M16 2.5v4"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 21h18"/><rect x="5" y="11" width="3.4" height="8"/><rect x="10.3" y="6" width="3.4" height="13"/><rect x="15.6" y="14" width="3.4" height="5"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="i-trend" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M17 7h4v4"/></symbol>
+  <symbol id="i-cfg" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M16 5a3.5 3.5 0 0 1 0 7M21 20a6 6 0 0 0-4-5.6"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l9 8.8 8.8-8.8a5.5 5.5 0 0 0 0-7.8Z"/></symbol>
+  <symbol id="i-retweet" viewBox="0 0 24 24"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></symbol>
+  <symbol id="i-msg" viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.3 9 9 0 0 1-4-1L3 20l1.2-4A8.5 8.5 0 1 1 21 11.5Z"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.8 4.8L18.6 9.6 13.8 11.4 12 16.2 10.2 11.4 5.4 9.6 10.2 7.8Z"/><path d="M19 14l.7 1.9L21.6 17l-1.9.7L19 19.6l-.7-1.9L16.4 17l1.9-.7Z"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-15 6.7L3 16M3 21v-5h5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18.9 2H22l-7.6 8.7L23 22h-6.8l-5.3-7-6 7H1.5l8.1-9.3L1 2h6.9l4.8 6.4L18.9 2Zm-2.4 18h1.9L7.6 3.9H5.6L16.5 20Z"/></symbol>
+</svg>
+
+<div class="app">
+  <div class="scrim" id="scrim" onclick="closeRail()"></div>
+  <aside class="rail" id="rail">
+    <div class="rail-top"><div class="mark"><svg viewBox="0 0 24 24"><use href="#i-x"/></svg></div><div class="wordmark">Willgram</div></div>
+    <div class="sns-seg">
+      <a href="/index.html"><span class="sns-dot"></span>Instagram</a>
+      <a href="/x.html" class="on"><svg viewBox="0 0 24 24"><use href="#i-x"/></svg>X</a>
+    </div>
+
+    <div class="r-item on" data-v="home"><svg class="ic"><use href="#i-home"/></svg>ホーム</div>
+    <div class="rail-lbl">作る</div>
+    <div class="r-item" data-v="post"><svg class="ic"><use href="#i-pen"/></svg>投稿生成</div>
+    <div class="r-item" data-v="thread"><svg class="ic"><use href="#i-thread"/></svg>スレッド作成</div>
+    <div class="r-item" data-v="reply"><svg class="ic"><use href="#i-reply"/></svg>リプ生成</div>
+    <div class="r-item" data-v="quote"><svg class="ic"><use href="#i-quote"/></svg>引用ポスト生成</div>
+    <div class="r-item" data-v="idea"><svg class="ic"><use href="#i-idea"/></svg>投稿アイデア</div>
+    <div class="rail-lbl">管理</div>
+    <div class="r-item" data-v="schedule"><svg class="ic"><use href="#i-cal"/></svg>投稿スケジュール<span class="ct" id="schedCt"></span></div>
+    <div class="rail-lbl">伸ばす</div>
+    <div class="r-item" data-v="insight"><svg class="ic"><use href="#i-chart"/></svg>インサイト改善</div>
+    <div class="r-item" data-v="rival"><svg class="ic"><use href="#i-search"/></svg>競合分析</div>
+    <div class="rail-lbl">設定</div>
+    <div class="r-item" data-v="setup"><svg class="ic"><use href="#i-cfg"/></svg>初期設定</div>
+    <div class="r-item" data-v="profile"><svg class="ic"><use href="#i-users"/></svg>プロフィール改善</div>
+
+    <div class="rail-foot"><div class="acct"><div class="av">𝕏</div><div style="min-width:0"><div class="acct-n" id="footEmail">…</div><div class="acct-s">X (Twitter)</div></div></div></div>
+  </aside>
+
+  <div class="main">
+    <header class="bar">
+      <div class="iconbtn menu-btn" onclick="openRail()"><svg class="ic"><use href="#i-menu"/></svg></div>
+      <div class="crumb"><span class="badge">𝕏</span><span id="crumb">ホーム</span></div>
+      <div class="sp"></div>
+      <button class="btn btn-pri" onclick="go('post')"><svg class="ic ic-sm"><use href="#i-plus"/></svg>X投稿を作成</button>
+    </header>
+
+    <div class="wrap">
+      <!-- HOME -->
+      <section class="view on" id="v-home">
+        <div class="h-row"><div><div class="h-ttl">X ホーム</div><div class="h-sub">AI生成＋コピペ投稿でコスト0運用。投稿は公式の投稿画面で確認して送信します。</div></div></div>
+        <div class="note"><svg class="ic ic-sm"><use href="#i-x"/></svg>投稿は「Xで投稿」ボタン→公式の投稿画面が別タブで開きます（本文入り）。X API不要・凍結リスクゼロ。</div>
+        <div class="wl" id="homeList"><div class="empty">読み込み中…</div></div>
+      </section>
+
+      <!-- 投稿生成 -->
+      <section class="view" id="v-post">
+        <div class="comp">
+          <div class="card">
+            <div class="field"><div class="fl"><span>投稿のテーマ</span><span style="color:var(--ink-3);font-weight:400">280字ポスト</span></div>
+              <div style="display:flex;gap:8px"><input class="tx" id="postTopic" placeholder="例：AI副業の始め方を伝える告知ポスト" style="flex:1"><button class="btn btn-pri" id="postGenBtn" onclick="genPost()"><svg class="ic-sm"><use href="#i-spark"/></svg>生成</button></div>
+            </div>
+            <div class="field"><div class="fl"><span>生成ポスト</span><span style="color:var(--ink-3);font-weight:400">編集可</span></div>
+              <textarea id="postResult" rows="8" oninput="postCount()" placeholder="生成すると本文がここに入ります…"></textarea>
+              <div class="ai-row"><div class="ai" onclick="postRefine('もっとカジュアルに')">カジュアル</div><div class="ai" onclick="postRefine('もっと短く')">短く</div><div class="ai" onclick="postRefine('絵文字を足して')">絵文字</div><div class="ai" onclick="postRefine('共感を強める切り口で')">共感強化</div></div>
+              <div class="cnt"><span id="postCnt">0 / 280</span></div>
+            </div>
+            <div class="foot">
+              <button class="btn btn-ghost" onclick="copyVal('postResult')"><svg class="ic-sm"><use href="#i-copy"/></svg>コピー</button>
+              <button class="btn btn-x" onclick="postToX(document.getElementById('postResult').value)"><svg class="ic-sm" style="fill:#fff;stroke:none"><use href="#i-x"/></svg>Xで投稿</button>
+              <div class="sp"></div>
+              <button class="btn btn-ghost" onclick="savePost('post')"><svg class="ic-sm"><use href="#i-cal"/></svg>予約に保存</button>
+            </div>
+          </div>
+          <div class="card" style="position:sticky;top:62px"><div class="pv">
+            <div class="xcard"><div class="xc-top"><div class="xc-av"></div><div style="flex:1;min-width:0"><div class="xc-name" id="pvName">あなた</div><div class="xc-handle" id="pvHandle">@—</div></div><div class="xc-x"><svg viewBox="0 0 24 24"><use href="#i-x"/></svg></div></div><div class="xc-body" id="postPrev">プレビュー</div><div class="xc-acts"><span><svg class="ic"><use href="#i-msg"/></svg>—</span><span><svg class="ic"><use href="#i-retweet"/></svg>—</span><span><svg class="ic"><use href="#i-heart"/></svg>—</span></div></div>
+            <div class="pv-note">「Xで投稿」= X公式の投稿画面を別タブで開く（本文入り）</div>
+          </div></div>
+        </div>
+      </section>
+
+      <!-- スレッド作成 -->
+      <section class="view" id="v-thread">
+        <div class="card" style="max-width:720px">
+          <div class="field"><div class="fl"><span>スレッドのテーマ</span></div><div style="display:flex;gap:8px"><input class="tx" id="threadTopic" placeholder="例：AI運用で伸ばす7つのコツ" style="flex:1"><button class="btn btn-pri" id="threadGenBtn" onclick="genThread()"><svg class="ic-sm"><use href="#i-spark"/></svg>生成</button></div></div>
+          <div class="field" id="threadList"><div class="empty">テーマを入れて「生成」を押すと、連投スレッドが作られます。</div></div>
+        </div>
+      </section>
+
+      <!-- リプ生成 -->
+      <section class="view" id="v-reply">
+        <div class="card" style="max-width:720px">
+          <div class="field"><div class="fl"><span>返信したいポスト（貼り付け）</span></div><textarea class="tx" id="replySrc" rows="3" placeholder="相手のポスト本文を貼り付け…"></textarea></div>
+          <div class="field"><div class="fl"><span>返信のトーン・目的</span></div><input class="tx" id="replyIntent" placeholder="例：共感しつつ自分の意見も添える"><div style="margin-top:10px"><button class="btn btn-pri" onclick="genReply()"><svg class="ic-sm"><use href="#i-spark"/></svg>リプを生成</button></div></div>
+          <div class="field" id="replyOut" style="display:none"><div class="fl"><span>生成リプ</span></div><textarea class="tx" id="replyResult" rows="4"></textarea><div class="ai-row" style="margin-top:10px"><button class="btn btn-ghost btn-sm" onclick="copyVal('replyResult')"><svg class="ic-sm"><use href="#i-copy"/></svg>コピー</button><button class="btn btn-x btn-sm" onclick="postToX(document.getElementById('replyResult').value)"><svg class="ic-sm" style="fill:#fff;stroke:none"><use href="#i-x"/></svg>Xで投稿</button></div></div>
+        </div>
+      </section>
+
+      <!-- 引用ポスト生成 -->
+      <section class="view" id="v-quote">
+        <div class="card" style="max-width:720px">
+          <div class="field"><div class="fl"><span>引用したいポスト（貼り付け）</span></div><textarea class="tx" id="quoteSrc" rows="3" placeholder="引用元のポスト本文を貼り付け…"></textarea></div>
+          <div class="field"><div class="fl"><span>引用に添えるコメントの方向性</span></div><input class="tx" id="quoteIntent" placeholder="例：自分の経験を絡めて価値を足す"><div style="margin-top:10px"><button class="btn btn-pri" onclick="genQuote()"><svg class="ic-sm"><use href="#i-spark"/></svg>引用コメントを生成</button></div></div>
+          <div class="field" id="quoteOut" style="display:none"><div class="fl"><span>生成コメント</span></div><textarea class="tx" id="quoteResult" rows="4"></textarea><div class="ai-row" style="margin-top:10px"><button class="btn btn-ghost btn-sm" onclick="copyVal('quoteResult')"><svg class="ic-sm"><use href="#i-copy"/></svg>コピー</button><button class="btn btn-x btn-sm" onclick="postToX(document.getElementById('quoteResult').value)"><svg class="ic-sm" style="fill:#fff;stroke:none"><use href="#i-x"/></svg>Xで投稿</button></div></div>
+        </div>
+      </section>
+
+      <!-- 投稿アイデア -->
+      <section class="view" id="v-idea">
+        <div class="card" style="max-width:720px">
+          <div class="field"><div class="fl"><span>テーマ・ジャンル</span></div><div style="display:flex;gap:8px"><input class="tx" id="ideaTopic" placeholder="例：AI副業・フリーランス" style="flex:1"><button class="btn btn-pri" onclick="genIdea()"><svg class="ic-sm"><use href="#i-spark"/></svg>アイデア10個</button></div></div>
+          <div class="field" id="ideaList"><div class="empty">テーマを入れると、投稿ネタを10個提案します。気に入ったものは「これで作る」で投稿生成へ。</div></div>
+        </div>
+      </section>
+
+      <!-- 投稿スケジュール -->
+      <section class="view" id="v-schedule">
+        <div class="h-row"><div><div class="h-ttl">投稿スケジュール</div><div class="h-sub">予約＝リマインダー方式。時間が来たら「Xで投稿」を押して送信→「投稿した」で完了。</div></div></div>
+        <div class="note"><svg class="ic ic-sm"><use href="#i-cal"/></svg>自動投稿ではありません（コスト0・凍結ゼロ）。各ポストの「Xで投稿」で公式画面を開き、送信後に手動で完了にします。</div>
+        <div class="wl" id="schedList"><div class="empty">読み込み中…</div></div>
+      </section>
+
+      <!-- インサイト改善（更新ボタン式） -->
+      <section class="view" id="v-insight">
+        <div class="h-row"><div><div class="h-ttl">インサイト改善</div><div class="h-sub">自分のポストのviews（表示回数）を取得してAIが改善提案。更新ボタンを押した時だけ取得します。</div></div></div>
+        <div class="note amber"><svg class="ic ic-sm"><use href="#i-refresh"/></svg>コスト最適化のため「更新ボタン方式」。ポストURLを入れて更新 → views等を取得（無料枠で運用）。現在モックデータ表示中。</div>
+        <div class="card" style="margin-bottom:16px"><div class="field"><div class="fl"><span>ポストURLを追加して取得</span></div><div style="display:flex;gap:8px"><input class="tx" id="insUrl" placeholder="https://x.com/yuka_x/status/123…" style="flex:1"><button class="btn btn-x" id="insBtn" onclick="refreshInsight()"><svg class="ic-sm" style="stroke:#fff;fill:none"><use href="#i-refresh"/></svg>取得・更新</button></div></div></div>
+        <div class="wl" id="insList"><div class="empty">まだデータがありません。上の欄にポストURLを入れて「取得・更新」を押してください。</div></div>
+      </section>
+
+      <!-- 競合分析 -->
+      <section class="view" id="v-rival">
+        <div class="h-row"><div><div class="h-ttl">競合分析</div><div class="h-sub">競合のポストを貼り付け → AIが「伸びる型」を分析。RapidAPI連携で自動取得も将来対応。</div></div></div>
+        <div class="card" style="max-width:760px">
+          <div class="field"><div class="fl"><span>競合アカウント or 分析したいポスト群（貼り付け）</span></div><textarea class="tx" id="rivalSrc" rows="5" placeholder="競合の投稿をいくつか貼り付け（本文・いいね数など）…"></textarea><div style="margin-top:10px"><button class="btn btn-pri" onclick="genRival()"><svg class="ic-sm"><use href="#i-spark"/></svg>分析する</button></div></div>
+          <div class="field" id="rivalOut" style="display:none"><div class="fl"><span>AI分析結果</span></div><div id="rivalResult" style="font-size:13px;line-height:1.7;white-space:pre-wrap"></div></div>
+        </div>
+      </section>
+
+      <!-- 初期設定 -->
+      <section class="view" id="v-setup">
+        <div class="h-row"><div><div class="h-ttl">X初期設定</div><div class="h-sub">アカウントの軸を設定。各生成タブのAIがこの内容を踏まえて投稿を作ります。</div></div></div>
+        <div class="card" style="max-width:680px">
+          <div class="field"><div class="fl"><span>Xアカウント名（@なし）</span></div><input class="tx" id="setHandle" placeholder="yuka_x"></div>
+          <div class="field"><div class="fl"><span>ジャンル</span></div><input class="tx" id="setGenre" placeholder="例：AI副業・フリーランス"></div>
+          <div class="field"><div class="fl"><span>目的</span></div><input class="tx" id="setGoal" placeholder="例：フォロワーを増やして商品に繋げる"></div>
+          <div class="field"><div class="fl"><span>ターゲット</span></div><input class="tx" id="setTarget" placeholder="例：副業を始めたい20-30代会社員"></div>
+          <div class="field"><div class="fl"><span>コンセプト・文体</span></div><textarea class="tx" id="setConcept" rows="2" placeholder="例：難しいことを噛み砕いて、背中を押す"></textarea></div>
+          <div class="field"><div class="fl"><span>NG表現</span></div><input class="tx" id="setForbidden" placeholder="例：煽り過ぎ・断定しすぎ"></div>
+          <div class="foot"><div class="sp"></div><button class="btn btn-pri" onclick="saveSetup()">保存する</button></div>
+        </div>
+      </section>
+
+      <!-- プロフィール改善 -->
+      <section class="view" id="v-profile">
+        <div class="card" style="max-width:680px">
+          <div class="field"><div class="fl"><span>現在のbio（貼り付け）</span></div><textarea class="tx" id="bioSrc" rows="3" placeholder="今のプロフィール文を貼り付け…"></textarea><div style="margin-top:10px"><button class="btn btn-pri" onclick="genBio()"><svg class="ic-sm"><use href="#i-spark"/></svg>改善案を3つ生成</button></div></div>
+          <div class="field" id="bioOut" style="display:none"><div class="fl"><span>改善案</span></div><div id="bioResult" style="font-size:13px;line-height:1.7;white-space:pre-wrap"></div></div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- 投稿したか確認モーダル -->
+<div class="modal" id="postedModal">
+  <div class="modal-box">
+    <h3>Xに投稿しましたか？</h3>
+    <p>別タブのXで「ポスト」を押したら「投稿した」を選んでください。ステータスが「投稿済み」になります。</p>
+    <div class="modal-acts"><button class="btn btn-ghost" onclick="closePostedModal(false)">まだ</button><button class="btn btn-pri" onclick="closePostedModal(true)">投稿した</button></div>
+  </div>
+</div>
+
+<script>
+let xProfile = {};
+let pendingPostId = null;
+
+const T={home:'ホーム',post:'投稿生成',thread:'スレッド作成',reply:'リプ生成',quote:'引用ポスト生成',idea:'投稿アイデア',schedule:'投稿スケジュール',insight:'インサイト改善',rival:'競合分析',setup:'初期設定',profile:'プロフィール改善'};
+function go(v){document.querySelectorAll('.view').forEach(e=>e.classList.remove('on'));document.getElementById('v-'+v).classList.add('on');document.getElementById('crumb').textContent=T[v]||'';document.querySelectorAll('.r-item').forEach(r=>r.classList.remove('on'));const m=[...document.querySelectorAll('.r-item')].find(r=>r.dataset.v===v);if(m)m.classList.add('on');if(v==='home'||v==='schedule')loadPosts();if(v==='insight')loadInsights();closeRail();window.scrollTo(0,0);}
+document.querySelectorAll('.r-item[data-v]').forEach(r=>r.addEventListener('click',()=>go(r.dataset.v)));
+function openRail(){document.getElementById('rail').classList.add('open');document.getElementById('scrim').classList.add('on');}
+function closeRail(){document.getElementById('rail').classList.remove('open');document.getElementById('scrim').classList.remove('on');}
+function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),2200);}
+function esc(s){return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+
+// ── 認証 & プロフィール ──
+async function init(){
+  try{
+    const me=await fetch('/auth/me');
+    if(me.status===401){location.href='/login.html';return;}
+    const u=await me.json();
+    document.getElementById('footEmail').textContent=u.email||'';
+    const p=await (await fetch('/api/x/profile')).json();
+    xProfile=p||{};
+    if(p.handle){document.getElementById('pvHandle').textContent='@'+p.handle;document.getElementById('setHandle').value=p.handle;}
+    document.getElementById('setGenre').value=p.genre||'';document.getElementById('setGoal').value=p.goal||'';
+    document.getElementById('setTarget').value=p.target||'';document.getElementById('setConcept').value=p.concept||'';
+    document.getElementById('setForbidden').value=p.forbidden||'';
+    loadPosts();
+  }catch{location.href='/login.html';}
+}
+
+function profileCtx(){
+  const p=xProfile;
+  if(!p||!p.genre)return '';
+  return `【Xアカウント設定】\nジャンル:${p.genre||''}\n目的:${p.goal||''}\nターゲット:${p.target||''}\nコンセプト/文体:${p.concept||''}\nNG表現:${p.forbidden||''}\n上記を踏まえて作成。\n\n`;
+}
+
+// ── Gemini 呼び出し共通 ──
+async function gen(system, user){
+  const res=await fetch('/api/claude',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({system,messages:[{role:'user',content:user}],max_tokens:1500})});
+  const d=await res.json();
+  if(!res.ok)throw new Error(d.error||'生成失敗');
+  return (d.content?.[0]?.text||'').trim();
+}
+
+// ── 投稿生成 ──
+function postCount(){const v=document.getElementById('postResult').value;const n=v.length;document.getElementById('postCnt').innerHTML=(n>280?'<span class="over">':'')+n+' / 280'+(n>280?'（超過）</span>':'');document.getElementById('postPrev').textContent=v||'プレビュー';}
+async function genPost(){const topic=document.getElementById('postTopic').value.trim();if(!topic)return toast('テーマを入れてください');const b=document.getElementById('postGenBtn');b.disabled=true;b.textContent='生成中…';
+  try{const out=await gen(profileCtx()+'あなたはXでバズるポストを量産するプロです。280字以内・改行を活かす・1ポストで完結・ハッシュタグは付けすぎない・マークダウン禁止。本文のみ出力。',`テーマ:${topic}\nこのテーマで反応の取れるXポストを1つ作成。`);
+    document.getElementById('postResult').value=out;postCount();toast('生成しました');}catch(e){toast(e.message);}
+  b.disabled=false;b.innerHTML='<svg class="ic-sm"><use href="#i-spark"/></svg>生成';}
+async function postRefine(how){const cur=document.getElementById('postResult').value.trim();if(!cur)return toast('先に生成してください');
+  try{const out=await gen('Xポストを指示通り調整。280字以内・本文のみ・マークダウン禁止。',`元のポスト:\n${cur}\n\n指示:${how}`);document.getElementById('postResult').value=out;postCount();}catch(e){toast(e.message);}}
+
+// ── スレッド ──
+async function genThread(){const topic=document.getElementById('threadTopic').value.trim();if(!topic)return toast('テーマを入れてください');const b=document.getElementById('threadGenBtn');b.disabled=true;b.textContent='生成中…';
+  try{const out=await gen(profileCtx()+'あなたはXのスレッド設計の専門家です。指定テーマで5〜7本の連投スレッドを作成。各ポストは280字以内。1本目はフック、最後はまとめ＋フォロー誘導。各ポストを「---」で区切って本文のみ出力。番号やマークダウンは不要。',`テーマ:${topic}`);
+    const parts=out.split(/\n?-{3,}\n?/).map(s=>s.trim()).filter(Boolean);
+    renderThread(parts);toast('スレッドを生成しました');}catch(e){toast(e.message);}
+  b.disabled=false;b.innerHTML='<svg class="ic-sm"><use href="#i-spark"/></svg>生成';}
+function renderThread(parts){
+  const el=document.getElementById('threadList');
+  el.innerHTML=parts.map((p,i)=>`<div class="thread-item"><div class="thread-num">${i+1} / ${parts.length}</div><div class="thread-body">${esc(p)}</div><div class="thread-acts"><button class="btn btn-ghost btn-sm" onclick="copyText(${JSON.stringify(p).replace(/"/g,'&quot;')})"><svg class="ic-sm"><use href="#i-copy"/></svg>コピー</button><button class="btn btn-x btn-sm" onclick="postToX(${JSON.stringify(p).replace(/"/g,'&quot;')})"><svg class="ic-sm" style="fill:#fff;stroke:none"><use href="#i-x"/></svg>Xで投稿</button></div></div>`).join('')
+    +`<div style="margin-top:6px"><button class="btn btn-ghost btn-sm" onclick='saveThread(${JSON.stringify(parts)})'><svg class="ic-sm"><use href="#i-cal"/></svg>スレッドを予約に保存</button></div>`;
+}
+
+// ── リプ/引用 ──
+async function genReply(){const src=document.getElementById('replySrc').value.trim();const intent=document.getElementById('replyIntent').value.trim();if(!src)return toast('相手のポストを貼ってください');
+  try{const out=await gen(profileCtx()+'Xのリプライを作成。140字程度・自然で感じが良い・本文のみ。',`相手のポスト:\n${src}\n\n返信の方向性:${intent||'自然に好印象な返信'}`);document.getElementById('replyResult').value=out;document.getElementById('replyOut').style.display='';}catch(e){toast(e.message);}}
+async function genQuote(){const src=document.getElementById('quoteSrc').value.trim();const intent=document.getElementById('quoteIntent').value.trim();if(!src)return toast('引用元を貼ってください');
+  try{const out=await gen(profileCtx()+'X引用ポストに添えるコメントを作成。200字程度・価値を足す・本文のみ。',`引用元:\n${src}\n\n方向性:${intent||'自分の視点で価値を足す'}`);document.getElementById('quoteResult').value=out;document.getElementById('quoteOut').style.display='';}catch(e){toast(e.message);}}
+
+// ── 投稿アイデア ──
+async function genIdea(){const topic=document.getElementById('ideaTopic').value.trim();if(!topic)return toast('テーマを入れてください');
+  try{const out=await gen(profileCtx()+'Xの投稿ネタを10個提案。各行「・」で1個ずつ・短く具体的に・本文のみ。',`テーマ:${topic}`);
+    const items=out.split('\n').map(s=>s.replace(/^[・\-\d.\s]+/,'').trim()).filter(Boolean);
+    document.getElementById('ideaList').innerHTML=items.map(t=>`<div class="wl-row" style="border-radius:6px"><div class="wl-mid"><div class="wl-t" style="white-space:normal">${esc(t)}</div></div><button class="btn btn-ghost btn-sm" onclick="useIdea(${JSON.stringify(t).replace(/"/g,'&quot;')})">これで作る</button></div>`).join('');
+  }catch(e){toast(e.message);}}
+function useIdea(t){go('post');document.getElementById('postTopic').value=t;}
+
+// ── 競合・プロフィール ──
+async function genRival(){const src=document.getElementById('rivalSrc').value.trim();if(!src)return toast('競合のポストを貼ってください');
+  try{const out=await gen('Xの競合分析の専門家。貼られた投稿群から「伸びる型・共通パターン・自分が真似すべき点」を箇条書きで分析。実践的に。',`競合の投稿:\n${src}`);document.getElementById('rivalResult').textContent=out;document.getElementById('rivalOut').style.display='';}catch(e){toast(e.message);}}
+async function genBio(){const src=document.getElementById('bioSrc').value.trim();if(!src)return toast('現在のbioを貼ってください');
+  try{const out=await gen(profileCtx()+'Xのプロフィール文(bio)を改善。160字以内の案を3つ、それぞれ狙いを一言添えて提案。',`現在のbio:\n${src}`);document.getElementById('bioResult').textContent=out;document.getElementById('bioOut').style.display='';}catch(e){toast(e.message);}}
+
+// ── 初期設定保存 ──
+async function saveSetup(){
+  const body={handle:document.getElementById('setHandle').value.trim(),genre:document.getElementById('setGenre').value.trim(),goal:document.getElementById('setGoal').value.trim(),target:document.getElementById('setTarget').value.trim(),concept:document.getElementById('setConcept').value.trim(),forbidden:document.getElementById('setForbidden').value.trim()};
+  const r=await fetch('/api/x/profile',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(r.ok){xProfile={...xProfile,...body};if(body.handle)document.getElementById('pvHandle').textContent='@'+body.handle;toast('保存しました ✓');}else toast('保存に失敗しました');
+}
+
+// ── 投稿アクション（Web Intent） ──
+function copyVal(id){const t=document.getElementById(id).value;navigator.clipboard&&navigator.clipboard.writeText(t);toast('コピーしました 📋');}
+function copyText(t){navigator.clipboard&&navigator.clipboard.writeText(t);toast('コピーしました 📋');}
+function postToX(t){if(!t||!t.trim())return toast('本文がありません');window.open('https://twitter.com/intent/tweet?text='+encodeURIComponent(t),'_blank');toast('Xの投稿画面を開きました');}
+
+// ── 保存（予約） ──
+async function savePost(kind){const body=document.getElementById('postResult').value.trim();if(!body)return toast('本文がありません');
+  const r=await fetch('/api/x/posts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind,body,title:body.slice(0,24)})});
+  if(r.ok){toast('予約に保存しました');loadPosts();}else toast('保存に失敗しました');}
+async function saveThread(parts){const r=await fetch('/api/x/posts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:'thread',thread_json:JSON.stringify(parts),title:(parts[0]||'スレッド').slice(0,24)})});if(r.ok){toast('スレッドを保存しました');loadPosts();}else toast('保存に失敗しました');}
+
+// ── 一覧 ──
+async function loadPosts(){
+  try{const rows=await (await fetch('/api/x/posts')).json();
+    document.getElementById('schedCt').textContent=rows.filter(p=>p.status==='scheduled').length||'';
+    const ico=k=>k==='thread'?'i-thread':k==='reply'?'i-reply':k==='quote'?'i-quote':'i-x';
+    const chip=s=>s==='posted'?'<span class="chip c-posted">投稿済み</span>':s==='scheduled'?'<span class="chip c-sched">予約済み</span>':'<span class="chip c-draft">下書き</span>';
+    const render=list=>list.length?list.map(p=>{
+      const body=p.kind==='thread'?(JSON.parse(p.thread_json||'[]')[0]||''):p.body;
+      const when=p.scheduled_at?p.scheduled_at.replace('T',' ').slice(5,16):'';
+      return `<div class="wl-row"><div class="wl-ico"><svg viewBox="0 0 24 24"><use href="#${ico(p.kind)}"/></svg></div><div class="wl-mid"><div class="wl-t">${esc(p.title||body.slice(0,30))}</div><div class="wl-x">${esc(body.slice(0,46))}</div></div><div style="font-family:var(--mono);font-size:11px;color:var(--ink-3);width:78px">${when}</div><div style="width:78px">${chip(p.status)}</div><button class="btn btn-x btn-sm" onclick="postSaved(${p.id})"><svg class="ic-sm" style="fill:#fff;stroke:none"><use href="#i-x"/></svg>投稿</button></div>`;
+    }).join(''):'<div class="empty">まだ投稿がありません。「投稿生成」から作って「予約に保存」してください。</div>';
+    document.getElementById('homeList').innerHTML=render(rows.slice(0,8));
+    document.getElementById('schedList').innerHTML=render(rows);
+    window._xposts=rows;
+  }catch{}
+}
+function postSaved(id){const p=(window._xposts||[]).find(x=>x.id===id);if(!p)return;const t=p.kind==='thread'?(JSON.parse(p.thread_json||'[]')[0]||''):p.body;window.open('https://twitter.com/intent/tweet?text='+encodeURIComponent(t),'_blank');pendingPostId=id;document.getElementById('postedModal').classList.add('on');}
+function closePostedModal(done){document.getElementById('postedModal').classList.remove('on');if(done&&pendingPostId){fetch('/api/x/posts/'+pendingPostId+'/mark-posted',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({})}).then(()=>{toast('投稿済みにしました ✓');loadPosts();});}pendingPostId=null;}
+
+// ── インサイト（更新ボタン式） ──
+async function refreshInsight(){const url=document.getElementById('insUrl').value.trim();if(!url)return toast('ポストURLを入れてください');const b=document.getElementById('insBtn');b.disabled=true;b.textContent='取得中…';
+  try{const r=await fetch('/api/x/insights/refresh',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({tweet_url:url})});const d=await r.json();if(!r.ok)throw new Error(d.error);document.getElementById('insUrl').value='';toast('取得しました');loadInsights();}catch(e){toast(e.message);}
+  b.disabled=false;b.innerHTML='<svg class="ic-sm" style="stroke:#fff;fill:none"><use href="#i-refresh"/></svg>取得・更新';}
+async function loadInsights(){
+  try{const rows=await (await fetch('/api/x/insights')).json();
+    if(!rows.length){document.getElementById('insList').innerHTML='<div class="empty">まだデータがありません。ポストURLを入れて「取得・更新」を押してください。</div>';return;}
+    const fmt=n=>n>=1000?(n/1000).toFixed(1)+'k':n;
+    document.getElementById('insList').innerHTML='<div class="wl-head"><span style="flex:1">ポスト</span><span style="width:60px">表示</span><span style="width:50px">♥</span><span style="width:50px">🔁</span><span style="width:60px"></span></div>'+rows.map(r=>{
+      const eng=r.views?(((r.likes+r.retweets+r.replies)/r.views*100).toFixed(1)+'%'):'—';
+      return `<div class="wl-row"><div class="wl-ico"><svg viewBox="0 0 24 24"><use href="#i-x"/></svg></div><div class="wl-mid"><div class="wl-t">${esc(r.body||r.tweet_url)}</div><div class="wl-x">エンゲージ率 ${eng}${r.is_mock?' ・ モック':''}</div></div><div style="width:60px;font-family:var(--mono);font-weight:600">${fmt(r.views)}</div><div style="width:50px;font-family:var(--mono)">${fmt(r.likes)}</div><div style="width:50px;font-family:var(--mono)">${fmt(r.retweets)}</div><button class="btn btn-ghost btn-sm" onclick="aiImprove(${JSON.stringify(r.body||'').replace(/"/g,'&quot;')},${r.views},${r.likes})">AI改善</button></div>`;
+    }).join('');
+  }catch{}
+}
+async function aiImprove(body,views,likes){
+  toast('AIが改善案を作成中…');
+  try{const out=await gen(profileCtx()+'Xポストのインサイトを見て改善提案。「なぜ伸びた/伸びなかったか」「次にどう改善するか」を簡潔に。',`ポスト:\n${body}\n表示:${views} いいね:${likes}\nこの投稿の改善点を3つ。`);
+    alert(out);}catch(e){toast(e.message);}
+}
+
+init();
+</script>
+</body>
+</html>

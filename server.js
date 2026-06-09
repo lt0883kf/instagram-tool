@@ -773,6 +773,140 @@ app.put('/api/profile', requireAuth, (req, res) => {
 });
 
 // ════════════════════════════════════════
+// X (Twitter) 機能 API ── 既存IG機能とは完全独立・追加のみ
+// 生成はすべて /api/claude（Gemini）を流用。投稿は Web Intent（フロント側）。
+// ════════════════════════════════════════
+
+// ── X プロフィール（初期設定） ──
+app.get('/api/x/profile', requireAuth, (req, res) => {
+  const p = db.prepare('SELECT * FROM x_profiles WHERE user_id = ?').get(req.user.id);
+  res.json(p || {});
+});
+app.put('/api/x/profile', requireAuth, (req, res) => {
+  const { handle, genre, goal, target, concept, tone, forbidden, themes, bio } = req.body;
+  db.prepare(`
+    INSERT INTO x_profiles (user_id, handle, genre, goal, target, concept, tone, forbidden, themes, bio)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(user_id) DO UPDATE SET
+      handle=excluded.handle, genre=excluded.genre, goal=excluded.goal, target=excluded.target,
+      concept=excluded.concept, tone=excluded.tone, forbidden=excluded.forbidden,
+      themes=excluded.themes, bio=excluded.bio, updated_at=datetime('now')
+  `).run(req.user.id, handle||'', genre||'', goal||'', target||'', concept||'', tone||'', forbidden||'', themes||'', bio||'');
+  res.json({ ok: true });
+});
+
+// ── X 投稿（生成結果の保存・予約・スレッド） ──
+app.get('/api/x/posts', requireAuth, (req, res) => {
+  const rows = db.prepare(
+    'SELECT id, kind, title, body, thread_json, scheduled_at, status, tweet_url, created_at FROM x_posts WHERE user_id = ? ORDER BY COALESCE(scheduled_at, created_at) DESC'
+  ).all(req.user.id);
+  res.json(rows);
+});
+app.post('/api/x/posts', requireAuth, (req, res) => {
+  const { kind, title, body, thread_json, scheduled_at } = req.body;
+  if (!body && !thread_json) return res.status(400).json({ error: '本文かスレッドが必要です' });
+  const k = ['post','thread','reply','quote'].includes(kind) ? kind : 'post';
+  const r = db.prepare(
+    'INSERT INTO x_posts (user_id, kind, title, body, thread_json, scheduled_at, status) VALUES (?, ?, ?, ?, ?, ?, ?)'
+  ).run(req.user.id, k, title||'', body||'', thread_json||'', scheduled_at||null, scheduled_at ? 'scheduled' : 'draft');
+  res.json({ ok: true, id: r.lastInsertRowid });
+});
+app.put('/api/x/posts/:id', requireAuth, (req, res) => {
+  const { title, body, thread_json, scheduled_at, status, tweet_url } = req.body;
+  const st = ['draft','scheduled','posted'].includes(status) ? status : undefined;
+  if (st) {
+    db.prepare('UPDATE x_posts SET title=?, body=?, thread_json=?, scheduled_at=?, status=?, tweet_url=? WHERE id=? AND user_id=?')
+      .run(title||'', body||'', thread_json||'', scheduled_at||null, st, tweet_url||'', req.params.id, req.user.id);
+  } else {
+    db.prepare('UPDATE x_posts SET title=?, body=?, thread_json=?, scheduled_at=?, tweet_url=? WHERE id=? AND user_id=?')
+      .run(title||'', body||'', thread_json||'', scheduled_at||null, tweet_url||'', req.params.id, req.user.id);
+  }
+  res.json({ ok: true });
+});
+// 「Xに投稿しましたか？はい」で手動ステータス更新
+app.patch('/api/x/posts/:id/mark-posted', requireAuth, (req, res) => {
+  db.prepare(`UPDATE x_posts SET status='posted', tweet_url=? WHERE id=? AND user_id=?`)
+    .run(req.body.tweet_url || '', req.params.id, req.user.id);
+  res.json({ ok: true });
+});
+app.delete('/api/x/posts/:id', requireAuth, (req, res) => {
+  db.prepare('DELETE FROM x_posts WHERE id=? AND user_id=?').run(req.params.id, req.user.id);
+  res.json({ ok: true });
+});
+
+// ── X インサイト（更新ボタン方式・RapidAPIスクレイピング） ──
+// 自分のツイートの views/likes/RT を取得。MOCK_MODE中はダミー返却。
+const X_INSIGHTS_MOCK_MODE = true; // ← RapidAPIキー設定＋本番化時に false
+
+async function fetchXTweetStats(tweetUrlOrId) {
+  // 実装メモ: RapidAPI の Twitterスクレイパーで views を含む統計を取得。
+  // 例: GET https://<scraper>.p.rapidapi.com/tweet?id=... → { views, likes, retweets, ... }
+  const apiKey = process.env.RAPIDAPI_KEY;
+  const host = process.env.X_SCRAPER_HOST; // 例: twitter-scraper2.p.rapidapi.com
+  if (!apiKey || !host) throw new Error('RAPIDAPI_KEY / X_SCRAPER_HOST が未設定です');
+  const id = (String(tweetUrlOrId).match(/status\/(\d+)/) || [])[1] || tweetUrlOrId;
+  const url = `https://${host}/tweet?id=${encodeURIComponent(id)}`;
+  const r = await fetch(url, { headers: { 'x-rapidapi-host': host, 'x-rapidapi-key': apiKey } });
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.message || 'X stats取得失敗');
+  // レスポンス形はAPIによって異なるため、よくあるキーを吸収
+  const num = v => parseInt(String(v ?? '0').replace(/[^\d]/g, ''), 10) || 0;
+  return {
+    views: num(d.views ?? d.view_count ?? d.viewCount),
+    likes: num(d.likes ?? d.favorite_count ?? d.favoriteCount),
+    retweets: num(d.retweets ?? d.retweet_count ?? d.retweetCount),
+    replies: num(d.replies ?? d.reply_count ?? d.replyCount),
+    quotes: num(d.quotes ?? d.quote_count ?? d.quoteCount),
+    bookmarks: num(d.bookmarks ?? d.bookmark_count)
+  };
+}
+
+function genMockXStats(seedStr) {
+  let seed = 0; for (const ch of String(seedStr)) seed = (seed * 31 + ch.charCodeAt(0)) % 100000;
+  const rnd = m => Math.floor((seed * m) % 900) + 100 + Math.floor(Math.random() * 200);
+  const views = 4000 + rnd(7);
+  return {
+    views,
+    likes: Math.floor(views * 0.03 + rnd(2) % 60),
+    retweets: Math.floor(views * 0.006 + rnd(3) % 15),
+    replies: Math.floor(views * 0.004 + rnd(4) % 10),
+    quotes: Math.floor(views * 0.002),
+    bookmarks: Math.floor(views * 0.01)
+  };
+}
+
+// 更新ボタン：URL（または最近の保存ポスト）の統計を取得してキャッシュ
+app.post('/api/x/insights/refresh', requireAuth, async (req, res) => {
+  const { tweet_url, body } = req.body;
+  if (!tweet_url) return res.status(400).json({ error: 'ツイートURLが必要です' });
+  const tweetId = (String(tweet_url).match(/status\/(\d+)/) || [])[1] || tweet_url;
+  try {
+    let stats, isMock = 0;
+    if (X_INSIGHTS_MOCK_MODE || !process.env.RAPIDAPI_KEY || !process.env.X_SCRAPER_HOST) {
+      stats = genMockXStats(tweetId); isMock = 1;
+    } else {
+      stats = await fetchXTweetStats(tweet_url);
+    }
+    db.prepare(`
+      INSERT INTO x_insights (user_id, tweet_id, tweet_url, body, views, likes, retweets, replies, quotes, bookmarks, is_mock, fetched_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+      ON CONFLICT(user_id, tweet_id) DO UPDATE SET
+        tweet_url=excluded.tweet_url, body=excluded.body, views=excluded.views, likes=excluded.likes,
+        retweets=excluded.retweets, replies=excluded.replies, quotes=excluded.quotes,
+        bookmarks=excluded.bookmarks, is_mock=excluded.is_mock, fetched_at=excluded.fetched_at
+    `).run(req.user.id, tweetId, tweet_url, body||'', stats.views, stats.likes, stats.retweets, stats.replies, stats.quotes, stats.bookmarks, isMock);
+    const row = db.prepare('SELECT * FROM x_insights WHERE user_id=? AND tweet_id=?').get(req.user.id, tweetId);
+    res.json({ ok: true, insight: row });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+app.get('/api/x/insights', requireAuth, (req, res) => {
+  const rows = db.prepare('SELECT * FROM x_insights WHERE user_id=? ORDER BY fetched_at DESC LIMIT 50').all(req.user.id);
+  res.json(rows);
+});
+
+// ════════════════════════════════════════
 // キャプション保存 API
 // ════════════════════════════════════════
 

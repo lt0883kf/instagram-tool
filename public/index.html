@@ -69,6 +69,8 @@ body { font-family: var(--font); background: var(--bg-3); color: var(--text); fo
 .tabs { display: flex; border-bottom: 0.5px solid var(--border); flex-shrink: 0; }
 .tab-btn { flex: 1; padding: 10px; font-size: 12px; font-weight: 500; color: var(--text-3); border: none; background: none; cursor: pointer; border-bottom: 2px solid transparent; transition: all 0.15s; font-family: var(--font); }
 .tab-btn.active { color: var(--text); border-bottom-color: var(--text); }
+#snsSwitchMenu.open { display: block !important; }
+#snsSwitchMenu a:hover { background: var(--bg-2); }
 .tab-btn:hover:not(.active) { color: var(--text-2); background: var(--bg-2); }
 
 .pane { display: none; flex-direction: column; flex: 1; overflow: hidden; }
@@ -375,8 +377,24 @@ body { font-family: var(--font); background: var(--bg-3); color: var(--text); fo
 <div class="app">
   <!-- Header -->
   <div class="app-header">
-    <div>
+    <div style="display:flex;align-items:center;gap:8px;">
       <h1>Willgram</h1>
+      <!-- SNS切替（レビューモードでは非表示） -->
+      <div id="snsSwitchWrap" style="position:relative;display:none;">
+        <button id="snsSwitchBtn" onclick="event.stopPropagation();document.getElementById('snsSwitchMenu').classList.toggle('open')" style="display:flex;align-items:center;gap:5px;padding:3px 9px;font-size:11px;font-weight:600;color:#fff;background:linear-gradient(135deg,#f09433,#dc2743,#bc1888);border:none;border-radius:20px;cursor:pointer;font-family:var(--font);">📷 Instagram <span style="font-size:8px;opacity:.8;">▼</span></button>
+        <div id="snsSwitchMenu" style="display:none;position:absolute;left:0;top:calc(100% + 5px);background:var(--bg);border:0.5px solid var(--border);border-radius:var(--r-lg);box-shadow:0 4px 20px rgba(0,0,0,0.13);min-width:200px;z-index:200;padding:5px;">
+          <div style="font-size:10px;font-weight:600;color:var(--text-3);text-transform:uppercase;letter-spacing:.08em;padding:6px 9px 3px;">SNSを切り替え</div>
+          <div style="display:flex;align-items:center;gap:9px;padding:8px 9px;border-radius:var(--r-md);background:var(--bg-2);">
+            <div style="width:26px;height:26px;border-radius:7px;background:linear-gradient(135deg,#f09433,#dc2743,#bc1888);"></div>
+            <div style="flex:1;"><div style="font-size:12.5px;font-weight:600;">Instagram</div><div style="font-size:10.5px;color:var(--text-3);">現在のSNS</div></div>
+            <span style="color:var(--info);font-weight:700;">✓</span>
+          </div>
+          <a href="/x.html" style="display:flex;align-items:center;gap:9px;padding:8px 9px;border-radius:var(--r-md);text-decoration:none;color:var(--text);">
+            <div style="width:26px;height:26px;border-radius:7px;background:#16181a;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;">𝕏</div>
+            <div style="flex:1;"><div style="font-size:12.5px;font-weight:600;">X (Twitter)</div><div style="font-size:10.5px;color:var(--text-3);">ポスト・スレッド生成</div></div>
+          </a>
+        </div>
+      </div>
     </div>
     <div style="display:flex;align-items:center;gap:8px;">
     <div class="ig-badge"><div class="ig-dot"></div><span id="headerIgStatus">Instagram</span></div>
@@ -3389,6 +3407,11 @@ async function checkAuth() {
       }
     }
 
+    // SNS切替（X）導線：レビューモード（Meta審査用）では非表示にして
+    // 審査担当者にはIGフローだけ見せる。通常ユーザーには表示。
+    const snsWrap = document.getElementById('snsSwitchWrap');
+    if (snsWrap) snsWrap.style.display = REVIEW_EN ? 'none' : '';
+
     // プロフィールを読み込む（初期設定の自動反映のため）
     await loadProfile();
 
@@ -3544,6 +3567,12 @@ document.addEventListener('click', e => {
   const menu = document.getElementById('accountMenu');
   if (!btn?.contains(e.target) && !menu?.contains(e.target)) {
     if (menu) menu.style.display = 'none';
+  }
+  // SNS切替メニューも外クリックで閉じる
+  const snsBtn = document.getElementById('snsSwitchBtn');
+  const snsMenu = document.getElementById('snsSwitchMenu');
+  if (snsMenu && !snsBtn?.contains(e.target) && !snsMenu.contains(e.target)) {
+    snsMenu.classList.remove('open');
   }
 });
 

@@ -783,15 +783,15 @@ app.get('/api/x/profile', requireAuth, (req, res) => {
   res.json(p || {});
 });
 app.put('/api/x/profile', requireAuth, (req, res) => {
-  const { handle, genre, goal, target, concept, tone, forbidden, themes, bio } = req.body;
+  const { handle, genre, goal, target, concept, tone, forbidden, themes, bio, strategy_json } = req.body;
   db.prepare(`
-    INSERT INTO x_profiles (user_id, handle, genre, goal, target, concept, tone, forbidden, themes, bio)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO x_profiles (user_id, handle, genre, goal, target, concept, tone, forbidden, themes, bio, strategy_json)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(user_id) DO UPDATE SET
       handle=excluded.handle, genre=excluded.genre, goal=excluded.goal, target=excluded.target,
       concept=excluded.concept, tone=excluded.tone, forbidden=excluded.forbidden,
-      themes=excluded.themes, bio=excluded.bio, updated_at=datetime('now')
-  `).run(req.user.id, handle||'', genre||'', goal||'', target||'', concept||'', tone||'', forbidden||'', themes||'', bio||'');
+      themes=excluded.themes, bio=excluded.bio, strategy_json=excluded.strategy_json, updated_at=datetime('now')
+  `).run(req.user.id, handle||'', genre||'', goal||'', target||'', concept||'', tone||'', forbidden||'', themes||'', bio||'', strategy_json||'');
   res.json({ ok: true });
 });
 

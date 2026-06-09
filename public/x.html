@@ -151,6 +151,41 @@ textarea:focus,input.tx:focus,select.tx:focus{outline:none;border-color:var(--ac
 .modal-box p{font-size:12.5px;color:var(--ink-2);line-height:1.6;margin-bottom:14px}
 .modal-acts{display:flex;gap:8px;justify-content:flex-end}
 
+/* 初期設定チャット */
+.chat-wrap{display:grid;grid-template-columns:200px 1fr;gap:12px;height:calc(100vh - 130px);min-height:560px}
+.chat-side{border:1px solid var(--line);border-radius:var(--r-lg);background:var(--panel);padding:10px;display:flex;flex-direction:column;gap:8px;overflow-y:auto}
+.chat-side-h{display:flex;align-items:center;justify-content:space-between;padding:2px 4px 6px;border-bottom:1px solid var(--line-2)}
+.chat-side-h .ttl{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+.chat-reset{font-size:11px;font-weight:550;padding:5px 9px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--ink-2);cursor:pointer;font-family:inherit}
+.chat-reset:hover{background:var(--line-2)}
+.chat-side .saved{font-size:11px;color:var(--ink-2);line-height:1.6;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:oklch(98% 0.003 275);cursor:pointer;transition:background .15s}
+.chat-side .saved:hover{background:var(--line-2)}
+.chat-side .empty-note{font-size:11px;color:var(--ink-3);line-height:1.65;padding:8px 4px}
+.chat-main{border:1px solid var(--line);border-radius:var(--r-lg);background:var(--panel);display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.chat-msgs{flex:1;overflow-y:auto;padding:18px 22px;display:flex;flex-direction:column;gap:14px}
+.cmsg{max-width:88%;display:flex;flex-direction:column;gap:4px}
+.cmsg.user{align-self:flex-end;align-items:flex-end}
+.cmsg .lbl{font-size:10.5px;font-weight:600;letter-spacing:.04em;color:var(--ink-3)}
+.cmsg .bb{font-size:13px;line-height:1.7;padding:10px 14px;border-radius:var(--r-lg);white-space:pre-wrap;word-break:break-word}
+.cmsg.ai .bb{background:oklch(98% 0.003 275);border:1px solid var(--line)}
+.cmsg.user .bb{background:var(--accent);color:#fff;border:1px solid var(--accent)}
+.chat-input{display:flex;gap:8px;padding:12px 14px;border-top:1px solid var(--line)}
+.chat-input textarea{flex:1;min-height:38px;max-height:160px;resize:none;border:1px solid var(--line);border-radius:var(--r);padding:9px 12px;font-family:inherit;font-size:13px;line-height:1.5}
+.chat-input textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.chat-send{padding:0 16px;border-radius:var(--r);background:var(--accent);color:#fff;border:none;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit}
+.chat-send:disabled{opacity:.5;cursor:not-allowed}
+.result-card{border:1.5px solid var(--info);border-radius:var(--r-lg);background:var(--panel);overflow:hidden;max-width:520px}
+.result-card .rh{padding:10px 14px;background:var(--info-soft);border-bottom:1px solid var(--info);font-size:12px;font-weight:700;color:var(--info);display:flex;align-items:center;gap:8px}
+.result-card .rb{padding:12px 14px;display:flex;flex-direction:column;gap:9px}
+.result-card .rrow{font-size:12px;line-height:1.6}
+.result-card .rrow .k{font-weight:600;color:var(--ink-2);display:block;margin-bottom:2px}
+.result-card .rrow .v{color:var(--ink)}
+.result-card .rf{padding:10px 14px;border-top:1px solid var(--line)}
+.result-card .save-btn{width:100%;padding:9px;border-radius:var(--r);background:var(--info);color:#fff;border:none;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit}
+.result-card .save-btn:disabled{opacity:.6;cursor:not-allowed}
+
+@media(max-width:900px){.chat-wrap{grid-template-columns:1fr;height:auto}.chat-side{order:2}.chat-main{min-height:520px}}
+
 @media(max-width:900px){
   .rail{position:fixed;left:-242px;transition:left .2s;z-index:50;box-shadow:0 0 40px oklch(0% 0 0/.3)}
   .rail.open{left:0}
@@ -236,11 +271,17 @@ textarea:focus,input.tx:focus,select.tx:focus{outline:none;border-color:var(--ac
       <section class="view" id="v-post">
         <div class="comp">
           <div class="card">
-            <div class="field"><div class="fl"><span>投稿のテーマ</span><span style="color:var(--ink-3);font-weight:400">280字ポスト</span></div>
-              <div style="display:flex;gap:8px"><input class="tx" id="postTopic" placeholder="例：AI副業の始め方を伝える告知ポスト" style="flex:1"><button class="btn btn-pri" id="postGenBtn" onclick="genPost()"><svg class="ic-sm"><use href="#i-spark"/></svg>生成</button></div>
+            <div class="field">
+              <div class="fl"><span>投稿の指示</span><span style="color:var(--ink-3);font-weight:400">自然文OK</span></div>
+              <textarea class="tx" id="postTopic" rows="2" placeholder="例：AI副業の始め方を伝える告知ポスト／共感寄りで／LINEに自然に誘導"></textarea>
+              <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+                <input class="tx" id="postIdea" placeholder="投稿アイデア（任意）" style="flex:1;min-width:200px">
+                <input class="tx" id="postPast" placeholder="過去伸びた投稿の傾向（任意）" style="flex:1;min-width:200px">
+                <button class="btn btn-pri" id="postGenBtn" onclick="genPost()"><svg class="ic-sm"><use href="#i-spark"/></svg>生成</button>
+              </div>
             </div>
-            <div class="field"><div class="fl"><span>生成ポスト</span><span style="color:var(--ink-3);font-weight:400">編集可</span></div>
-              <textarea id="postResult" rows="8" oninput="postCount()" placeholder="生成すると本文がここに入ります…"></textarea>
+            <div class="field"><div class="fl"><span>投稿文（本文）</span><span style="color:var(--ink-3);font-weight:400">編集可</span></div>
+              <textarea id="postResult" rows="8" oninput="postCount()" placeholder="生成すると投稿文がここに入ります…"></textarea>
               <div class="ai-row"><div class="ai" onclick="postRefine('もっとカジュアルに')">カジュアル</div><div class="ai" onclick="postRefine('もっと短く')">短く</div><div class="ai" onclick="postRefine('絵文字を足して')">絵文字</div><div class="ai" onclick="postRefine('共感を強める切り口で')">共感強化</div></div>
               <div class="cnt"><span id="postCnt">0 / 280</span></div>
             </div>
@@ -249,6 +290,11 @@ textarea:focus,input.tx:focus,select.tx:focus{outline:none;border-color:var(--ac
               <button class="btn btn-x" onclick="postToX(document.getElementById('postResult').value)"><svg class="ic-sm" style="fill:#fff;stroke:none"><use href="#i-x"/></svg>Xで投稿</button>
               <div class="sp"></div>
               <button class="btn btn-ghost" onclick="savePost('post')"><svg class="ic-sm"><use href="#i-cal"/></svg>予約に保存</button>
+            </div>
+            <div class="field" id="postAdviceWrap" style="display:none">
+              <div class="fl"><span>戦略・別案・改善ポイント</span><span style="color:var(--ink-3);font-weight:400">参考</span></div>
+              <div id="postAlt" style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px"></div>
+              <div id="postAdvice" style="font-size:12.5px;line-height:1.75;white-space:pre-wrap;color:var(--ink-2)"></div>
             </div>
           </div>
           <div class="card" style="position:sticky;top:62px"><div class="pv">
@@ -260,41 +306,114 @@ textarea:focus,input.tx:focus,select.tx:focus{outline:none;border-color:var(--ac
 
       <!-- スレッド作成 -->
       <section class="view" id="v-thread">
-        <div class="card" style="max-width:720px">
-          <div class="field"><div class="fl"><span>スレッドのテーマ</span></div><div style="display:flex;gap:8px"><input class="tx" id="threadTopic" placeholder="例：AI運用で伸ばす7つのコツ" style="flex:1"><button class="btn btn-pri" id="threadGenBtn" onclick="genThread()"><svg class="ic-sm"><use href="#i-spark"/></svg>生成</button></div></div>
-          <div class="field" id="threadList"><div class="empty">テーマを入れて「生成」を押すと、連投スレッドが作られます。</div></div>
+        <div class="h-row"><div><div class="h-ttl">スレッド作成</div><div class="h-sub">1投稿目で手を止めて、最後まで読まれる構成のスレッド（5〜8投稿）を設計。各投稿に役割つき。</div></div></div>
+        <div class="card" style="max-width:760px">
+          <div class="field">
+            <div class="fl"><span>スレッドの指示・テーマ（自然文OK）</span></div>
+            <textarea class="tx" id="threadTopic" rows="2" placeholder="例：AI副業で初心者がやりがちな失敗／ノウハウ型／LINEに自然に繋げたい"></textarea>
+          </div>
+          <div class="field">
+            <div class="fl"><span>投稿アイデア（任意）</span></div>
+            <input class="tx" id="threadIdea" placeholder="投稿アイデアタブの出力や、伝えたい要素を貼り付け">
+          </div>
+          <div class="field">
+            <div class="fl"><span>競合分析・参考にしたい構造（任意）</span></div>
+            <textarea class="tx" id="threadRival" rows="2" placeholder="例：『3つの共通点』型が伸びている／『失敗回避型』が刺さる"></textarea>
+            <div style="margin-top:10px"><button class="btn btn-pri" id="threadGenBtn" onclick="genThread()"><svg class="ic-sm"><use href="#i-spark"/></svg>スレッドを生成</button></div>
+          </div>
+          <div class="field" id="threadOut" style="display:none">
+            <div class="fl"><span>スレッド本文</span><span id="threadTitleEl" style="color:var(--ink-3);font-weight:400"></span></div>
+            <div id="threadList" style="display:flex;flex-direction:column;gap:10px"></div>
+            <div style="margin-top:10px"><button class="btn btn-ghost" id="threadSaveBtn" onclick="saveCurrentThread()"><svg class="ic-sm"><use href="#i-cal"/></svg>スレッドを予約に保存</button></div>
+            <div style="margin-top:14px"><div class="fl" style="margin-bottom:6px"><span>戦略・別フック案・伸びる理由・改善ポイント・投稿前チェック</span></div><div id="threadAdvice" style="font-size:12.5px;line-height:1.75;white-space:pre-wrap;color:var(--ink-2)"></div></div>
+          </div>
         </div>
       </section>
 
       <!-- リプ生成 -->
       <section class="view" id="v-reply">
-        <div class="card" style="max-width:720px">
+        <div class="h-row"><div><div class="h-ttl">リプ生成</div><div class="h-sub">相手の投稿を読んで、関係構築・認知拡大・プロフィール遷移につながる自然なリプを5案提案。</div></div></div>
+        <div class="card" style="max-width:760px">
           <div class="field"><div class="fl"><span>返信したいポスト（貼り付け）</span></div><textarea class="tx" id="replySrc" rows="3" placeholder="相手のポスト本文を貼り付け…"></textarea></div>
-          <div class="field"><div class="fl"><span>返信のトーン・目的</span></div><input class="tx" id="replyIntent" placeholder="例：共感しつつ自分の意見も添える"><div style="margin-top:10px"><button class="btn btn-pri" onclick="genReply()"><svg class="ic-sm"><use href="#i-spark"/></svg>リプを生成</button></div></div>
-          <div class="field" id="replyOut" style="display:none"><div class="fl"><span>生成リプ</span></div><textarea class="tx" id="replyResult" rows="4"></textarea><div class="ai-row" style="margin-top:10px"><button class="btn btn-ghost btn-sm" onclick="copyVal('replyResult')"><svg class="ic-sm"><use href="#i-copy"/></svg>コピー</button><button class="btn btn-x btn-sm" onclick="postToX(document.getElementById('replyResult').value)"><svg class="ic-sm" style="fill:#fff;stroke:none"><use href="#i-x"/></svg>Xで投稿</button></div></div>
+          <div class="field"><div class="fl"><span>相手のアカウント情報（任意）</span></div><input class="tx" id="replyAcct" placeholder="例：副業系インフルエンサー・フォロワー5万・初心者向け"></div>
+          <div class="field"><div class="fl"><span>リプの目的・指示（任意）</span></div><input class="tx" id="replyIntent" placeholder="例：共感しつつ自分の意見も添える／見込み客なので寄り添う"><div style="margin-top:10px"><button class="btn btn-pri" id="replyGenBtn" onclick="genReply()"><svg class="ic-sm"><use href="#i-spark"/></svg>リプを5案生成</button></div></div>
+          <div class="field" id="replyOut" style="display:none">
+            <div class="fl"><span>採用したリプ（編集可）</span><span style="color:var(--ink-3);font-weight:400">280字以内</span></div>
+            <textarea class="tx" id="replyResult" rows="3"></textarea>
+            <div class="ai-row" style="margin-top:10px"><button class="btn btn-ghost btn-sm" onclick="copyVal('replyResult')"><svg class="ic-sm"><use href="#i-copy"/></svg>コピー</button><button class="btn btn-x btn-sm" onclick="postToX(document.getElementById('replyResult').value)"><svg class="ic-sm" style="fill:#fff;stroke:none"><use href="#i-x"/></svg>Xで投稿</button></div>
+            <div style="margin-top:14px"><div class="fl" style="margin-bottom:6px"><span>リプ案 5つ</span></div><div id="replyAlt" style="display:flex;flex-direction:column;gap:8px"></div></div>
+            <div style="margin-top:14px"><div class="fl" style="margin-bottom:6px"><span>戦略・狙い・注意点</span></div><div id="replyAdvice" style="font-size:12.5px;line-height:1.75;white-space:pre-wrap;color:var(--ink-2)"></div></div>
+          </div>
         </div>
       </section>
 
       <!-- 引用ポスト生成 -->
       <section class="view" id="v-quote">
-        <div class="card" style="max-width:720px">
+        <div class="h-row"><div><div class="h-ttl">引用ポスト生成</div><div class="h-sub">引用対象を読み解いて、認知拡大・専門性・プロフィール遷移につながる引用ポストを5案提案。</div></div></div>
+        <div class="card" style="max-width:760px">
           <div class="field"><div class="fl"><span>引用したいポスト（貼り付け）</span></div><textarea class="tx" id="quoteSrc" rows="3" placeholder="引用元のポスト本文を貼り付け…"></textarea></div>
-          <div class="field"><div class="fl"><span>引用に添えるコメントの方向性</span></div><input class="tx" id="quoteIntent" placeholder="例：自分の経験を絡めて価値を足す"><div style="margin-top:10px"><button class="btn btn-pri" onclick="genQuote()"><svg class="ic-sm"><use href="#i-spark"/></svg>引用コメントを生成</button></div></div>
-          <div class="field" id="quoteOut" style="display:none"><div class="fl"><span>生成コメント</span></div><textarea class="tx" id="quoteResult" rows="4"></textarea><div class="ai-row" style="margin-top:10px"><button class="btn btn-ghost btn-sm" onclick="copyVal('quoteResult')"><svg class="ic-sm"><use href="#i-copy"/></svg>コピー</button><button class="btn btn-x btn-sm" onclick="postToX(document.getElementById('quoteResult').value)"><svg class="ic-sm" style="fill:#fff;stroke:none"><use href="#i-x"/></svg>Xで投稿</button></div></div>
+          <div class="field"><div class="fl"><span>引用元のアカウント情報（任意）</span></div><input class="tx" id="quoteAcct" placeholder="例：副業系インフルエンサー・フォロワー5万・初心者向け"></div>
+          <div class="field"><div class="fl"><span>引用の目的・指示（任意）</span></div><input class="tx" id="quoteIntent" placeholder="例：自分の経験を絡めて価値を足す／別視点で／LINEに自然に繋げる"><div style="margin-top:10px"><button class="btn btn-pri" id="quoteGenBtn" onclick="genQuote()"><svg class="ic-sm"><use href="#i-spark"/></svg>引用ポストを5案生成</button></div></div>
+          <div class="field" id="quoteOut" style="display:none">
+            <div class="fl"><span>採用した引用ポスト（編集可）</span><span style="color:var(--ink-3);font-weight:400">280字以内</span></div>
+            <textarea class="tx" id="quoteResult" rows="4"></textarea>
+            <div class="ai-row" style="margin-top:10px"><button class="btn btn-ghost btn-sm" onclick="copyVal('quoteResult')"><svg class="ic-sm"><use href="#i-copy"/></svg>コピー</button><button class="btn btn-x btn-sm" onclick="postToX(document.getElementById('quoteResult').value)"><svg class="ic-sm" style="fill:#fff;stroke:none"><use href="#i-x"/></svg>Xで投稿</button></div>
+            <div style="margin-top:14px"><div class="fl" style="margin-bottom:6px"><span>引用ポスト案 5つ</span></div><div id="quoteAlt" style="display:flex;flex-direction:column;gap:8px"></div></div>
+            <div style="margin-top:14px"><div class="fl" style="margin-bottom:6px"><span>言い換え案（柔らかい／強め／専門家っぽい）</span></div><div id="quoteVariants" style="font-size:12.5px;line-height:1.75;white-space:pre-wrap;color:var(--ink-2)"></div></div>
+            <div style="margin-top:14px"><div class="fl" style="margin-bottom:6px"><span>戦略・狙い・注意点</span></div><div id="quoteAdvice" style="font-size:12.5px;line-height:1.75;white-space:pre-wrap;color:var(--ink-2)"></div></div>
+          </div>
         </div>
       </section>
 
       <!-- 投稿アイデア -->
       <section class="view" id="v-idea">
-        <div class="card" style="max-width:720px">
-          <div class="field"><div class="fl"><span>テーマ・ジャンル</span></div><div style="display:flex;gap:8px"><input class="tx" id="ideaTopic" placeholder="例：AI副業・フリーランス" style="flex:1"><button class="btn btn-pri" onclick="genIdea()"><svg class="ic-sm"><use href="#i-spark"/></svg>アイデア10個</button></div></div>
-          <div class="field" id="ideaList"><div class="empty">テーマを入れると、投稿ネタを10個提案します。気に入ったものは「これで作る」で投稿生成へ。</div></div>
+        <div class="h-row"><div><div class="h-ttl">投稿アイデア</div><div class="h-sub">編集企画AIが、投稿生成タブに渡せる「アイデア・切り口・狙い・構成」を5案＋優先順位＋バランス提案まで出します。</div></div></div>
+        <div class="card" style="max-width:760px">
+          <div class="field">
+            <div class="fl"><span>指示・テーマ（自然文OK）</span></div>
+            <textarea class="tx" id="ideaTopic" rows="2" placeholder="例：今日の投稿アイデア／スレッドネタを5つ／プロフィール誘導を狙いたい／AI副業ジャンルで初心者向け"></textarea>
+          </div>
+          <div class="field">
+            <div class="fl"><span>過去投稿・インサイト（任意）</span></div>
+            <textarea class="tx" id="ideaPast" rows="2" placeholder="例：体験談ポストが伸びている／ノウハウは反応薄／プロフィールクリックが少ない"></textarea>
+          </div>
+          <div class="field">
+            <div class="fl"><span>競合分析・トレンド（任意）</span></div>
+            <textarea class="tx" id="ideaRival" rows="2" placeholder="競合分析タブの出力やトレンドキーワードを貼り付け"></textarea>
+            <div style="margin-top:10px"><button class="btn btn-pri" id="ideaGenBtn" onclick="genIdea()"><svg class="ic-sm"><use href="#i-spark"/></svg>アイデア5案＋戦略を生成</button></div>
+          </div>
+          <div class="field" id="ideaOut" style="display:none">
+            <div class="fl"><span>投稿アイデア</span></div>
+            <div id="ideaList" style="display:flex;flex-direction:column;gap:10px"></div>
+            <div style="margin-top:14px"><div class="fl" style="margin-bottom:6px"><span>今回の投稿方針・最優先案・バランス提案・注意点</span></div><div id="ideaAdvice" style="font-size:12.5px;line-height:1.75;white-space:pre-wrap;color:var(--ink-2)"></div></div>
+          </div>
         </div>
       </section>
 
       <!-- 投稿スケジュール -->
       <section class="view" id="v-schedule">
-        <div class="h-row"><div><div class="h-ttl">投稿スケジュール</div><div class="h-sub">予約＝リマインダー方式。時間が来たら「Xで投稿」を押して送信→「投稿した」で完了。</div></div></div>
+        <div class="h-row"><div><div class="h-ttl">投稿スケジュール</div><div class="h-sub">AIが今日/週間スケジュールを設計。各案は投稿生成へ直送。予約＝リマインダー方式で、時間が来たら「Xで投稿」を押して送信→「投稿した」で完了。</div></div></div>
+
+        <!-- AIスケジューラー -->
+        <div class="card" style="margin-bottom:16px">
+          <div class="field">
+            <div class="fl"><span>AIスケジューラー</span><span style="color:var(--ink-3);font-weight:400">初期設定＋インサイトをもとに自動で設計</span></div>
+            <textarea class="tx" id="schedMsg" rows="2" placeholder="例：今日の投稿スケジュール／週間で／1日2投稿で／LINE導線を強化したい／伸び悩み改善"></textarea>
+            <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+              <input class="tx" id="schedFreq" placeholder="投稿可能頻度（任意・例：1日1〜2投稿）" style="flex:1;min-width:200px">
+              <input class="tx" id="schedAudience" placeholder="ターゲットの生活リズム（任意・例：会社員 朝晩中心）" style="flex:1;min-width:200px">
+              <button class="btn btn-pri" id="schedGenBtn" onclick="genSchedule()"><svg class="ic-sm"><use href="#i-spark"/></svg>スケジュールを作る</button>
+            </div>
+          </div>
+          <div class="field" id="schedAiOut" style="display:none">
+            <div class="fl"><span>AIスケジュール</span></div>
+            <div style="margin-bottom:12px"><div id="schedTopBtn"></div></div>
+            <div style="margin-bottom:14px"><div class="fl" style="margin-bottom:6px"><span>投稿スケジュール</span></div><div id="schedItems" style="display:flex;flex-direction:column;gap:10px"></div></div>
+            <div style="margin-bottom:14px"><div class="fl" style="margin-bottom:6px"><span>方針・リプ/引用活動・週間バランス・導線設計・投稿前チェック</span></div><div id="schedAdvice" style="font-size:12.5px;line-height:1.75;white-space:pre-wrap;color:var(--ink-2)"></div></div>
+          </div>
+        </div>
+
+        <div class="h-row" style="margin-top:6px"><div><div class="h-ttl" style="font-size:14px">予約済み（リマインダー）</div></div></div>
         <div class="note"><svg class="ic ic-sm"><use href="#i-cal"/></svg>自動投稿ではありません（コスト0・凍結ゼロ）。各ポストの「Xで投稿」で公式画面を開き、送信後に手動で完了にします。</div>
         <div class="wl" id="schedList"><div class="empty">読み込み中…</div></div>
       </section>
@@ -305,36 +424,105 @@ textarea:focus,input.tx:focus,select.tx:focus{outline:none;border-color:var(--ac
         <div class="note amber"><svg class="ic ic-sm"><use href="#i-refresh"/></svg>コスト最適化のため「更新ボタン方式」。ポストURLを入れて更新 → views等を取得（無料枠で運用）。現在モックデータ表示中。</div>
         <div class="card" style="margin-bottom:16px"><div class="field"><div class="fl"><span>ポストURLを追加して取得</span></div><div style="display:flex;gap:8px"><input class="tx" id="insUrl" placeholder="https://x.com/yuka_x/status/123…" style="flex:1"><button class="btn btn-x" id="insBtn" onclick="refreshInsight()"><svg class="ic-sm" style="stroke:#fff;fill:none"><use href="#i-refresh"/></svg>取得・更新</button></div></div></div>
         <div class="wl" id="insList"><div class="empty">まだデータがありません。上の欄にポストURLを入れて「取得・更新」を押してください。</div></div>
+
+        <div class="card" style="margin-top:16px">
+          <div class="field">
+            <div class="fl"><span>AI改善分析（全体／単体／週間レポート など）</span></div>
+            <textarea class="tx" id="insAiMsg" rows="2" placeholder="例：全体改善で／伸びない原因を分析／導線改善モードで／単体分析（伸びなかったURL指定）"></textarea>
+            <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn btn-pri" id="insAiBtn" onclick="genInsightAnalysis()"><svg class="ic-sm"><use href="#i-spark"/></svg>AI改善分析を実行</button>
+              <span style="font-size:11px;color:var(--ink-3);align-self:center">取得済みデータ＋初期設定情報をもとに分析します</span>
+            </div>
+          </div>
+          <div class="field" id="insAiOut" style="display:none">
+            <div class="fl"><span>分析結果</span></div>
+            <div style="margin-bottom:12px"><div id="insAiTopBtn"></div></div>
+            <div style="margin-bottom:14px"><div class="fl" style="margin-bottom:6px"><span>次に試すべき投稿案</span></div><div id="insAiIdeas" style="display:flex;flex-direction:column;gap:10px"></div></div>
+            <div style="margin-bottom:14px"><div class="fl" style="margin-bottom:6px"><span>診断・サマリー・改善ポイント</span></div><div id="insAiAdvice" style="font-size:12.5px;line-height:1.75;white-space:pre-wrap;color:var(--ink-2)"></div></div>
+          </div>
+        </div>
       </section>
 
-      <!-- 競合分析 -->
+      <!-- 競合分析・市場分析 -->
       <section class="view" id="v-rival">
-        <div class="h-row"><div><div class="h-ttl">競合分析</div><div class="h-sub">競合のポストを貼り付け → AIが「伸びる型」を分析。RapidAPI連携で自動取得も将来対応。</div></div></div>
+        <div class="h-row"><div><div class="h-ttl">市場・競合分析</div><div class="h-sub">バズ投稿の構造を抽出して、自社の発信軸に変換。投稿アイデアに直接渡せる形で出力。</div></div></div>
         <div class="card" style="max-width:760px">
-          <div class="field"><div class="fl"><span>競合アカウント or 分析したいポスト群（貼り付け）</span></div><textarea class="tx" id="rivalSrc" rows="5" placeholder="競合の投稿をいくつか貼り付け（本文・いいね数など）…"></textarea><div style="margin-top:10px"><button class="btn btn-pri" onclick="genRival()"><svg class="ic-sm"><use href="#i-spark"/></svg>分析する</button></div></div>
-          <div class="field" id="rivalOut" style="display:none"><div class="fl"><span>AI分析結果</span></div><div id="rivalResult" style="font-size:13px;line-height:1.7;white-space:pre-wrap"></div></div>
+          <div class="field">
+            <div class="fl"><span>競合投稿・市場投稿データ（貼り付け）</span></div>
+            <textarea class="tx" id="rivalSrc" rows="6" placeholder="競合や市場で伸びている投稿を貼り付け（本文・いいね数・RT・投稿者名など複数件OK）"></textarea>
+          </div>
+          <div class="field">
+            <div class="fl"><span>競合アカウント情報（任意）</span></div>
+            <textarea class="tx" id="rivalAcct" rows="2" placeholder="例：@xxxx フォロワー3万・副業系／@yyyy フォロワー10万・AI系"></textarea>
+          </div>
+          <div class="field">
+            <div class="fl"><span>キーワード・トレンド情報（任意）</span></div>
+            <input class="tx" id="rivalKw" placeholder="例：AI副業／生成AI／ChatGPT活用">
+          </div>
+          <div class="field">
+            <div class="fl"><span>分析の指示（任意）</span></div>
+            <input class="tx" id="rivalMsg" placeholder="例：勝ちパターン抽出モード／自社活用モード／フック分析だけで">
+            <div style="margin-top:10px"><button class="btn btn-pri" id="rivalGenBtn" onclick="genRival()"><svg class="ic-sm"><use href="#i-spark"/></svg>市場・競合を分析</button></div>
+          </div>
+          <div class="field" id="rivalOut" style="display:none">
+            <div class="fl"><span>分析結果</span></div>
+            <div style="margin-bottom:12px"><div id="rivalTopBtn"></div></div>
+            <div style="margin-bottom:14px"><div class="fl" style="margin-bottom:6px"><span>次に作るべき投稿案</span></div><div id="rivalIdeas" style="display:flex;flex-direction:column;gap:10px"></div></div>
+            <div style="margin-bottom:14px"><div class="fl" style="margin-bottom:6px"><span>市場現状・バズ投稿・フック・勝ちパターン・差別化</span></div><div id="rivalAdvice" style="font-size:12.5px;line-height:1.75;white-space:pre-wrap;color:var(--ink-2)"></div></div>
+            <div><div class="fl" style="margin-bottom:6px"><span>投稿アイデアGemに渡す情報</span><button class="btn btn-ghost btn-sm" onclick="copyText(document.getElementById('rivalForIdea').innerText)"><svg class="ic-sm"><use href="#i-copy"/></svg>コピー</button></div><div id="rivalForIdea" style="font-size:12.5px;line-height:1.75;white-space:pre-wrap;color:var(--ink);background:oklch(98% 0.003 275);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px"></div></div>
+          </div>
         </div>
       </section>
 
-      <!-- 初期設定 -->
+      <!-- 初期設定（AI壁打ちチャット） -->
       <section class="view" id="v-setup">
-        <div class="h-row"><div><div class="h-ttl">X初期設定</div><div class="h-sub">アカウントの軸を設定。各生成タブのAIがこの内容を踏まえて投稿を作ります。</div></div></div>
-        <div class="card" style="max-width:680px">
-          <div class="field"><div class="fl"><span>Xアカウント名（@なし）</span></div><input class="tx" id="setHandle" placeholder="yuka_x"></div>
-          <div class="field"><div class="fl"><span>ジャンル</span></div><input class="tx" id="setGenre" placeholder="例：AI副業・フリーランス"></div>
-          <div class="field"><div class="fl"><span>目的</span></div><input class="tx" id="setGoal" placeholder="例：フォロワーを増やして商品に繋げる"></div>
-          <div class="field"><div class="fl"><span>ターゲット</span></div><input class="tx" id="setTarget" placeholder="例：副業を始めたい20-30代会社員"></div>
-          <div class="field"><div class="fl"><span>コンセプト・文体</span></div><textarea class="tx" id="setConcept" rows="2" placeholder="例：難しいことを噛み砕いて、背中を押す"></textarea></div>
-          <div class="field"><div class="fl"><span>NG表現</span></div><input class="tx" id="setForbidden" placeholder="例：煽り過ぎ・断定しすぎ"></div>
-          <div class="foot"><div class="sp"></div><button class="btn btn-pri" onclick="saveSetup()">保存する</button></div>
+        <div class="h-row"><div><div class="h-ttl">X初期設定</div><div class="h-sub">AI戦略コンサルタントと壁打ちしてアカウントの軸を作ります。完了すると全タブのAIに自動反映されます。</div></div></div>
+        <div class="chat-wrap">
+          <aside class="chat-side">
+            <div class="chat-side-h"><div class="ttl">設定</div><button class="chat-reset" onclick="resetSetupChat()">↺ 最初から</button></div>
+            <div id="setupSavedBox" style="display:none">
+              <div style="font-size:10px;font-weight:600;color:var(--ink-3);text-transform:uppercase;letter-spacing:.06em;margin:4px 4px 6px">現在の設定</div>
+              <div class="saved" id="setupSavedContent" onclick="showSavedSetupInChat()"></div>
+            </div>
+            <div id="setupEmptyNote" class="empty-note">AIとの対話でアカウントの戦略を設計します。完了すると全タブのAIに反映されます。</div>
+          </aside>
+          <div class="chat-main">
+            <div class="chat-msgs" id="setupChatMsgs"></div>
+            <div class="chat-input">
+              <textarea id="setupChatInput" placeholder="回答を入力..." rows="1"
+                onkeydown="if(event.key==='Enter'&&!event.isComposing&&!event.shiftKey){event.preventDefault();sendSetupChat()}"
+                oninput="this.style.height='auto';this.style.height=Math.min(this.scrollHeight,160)+'px'"></textarea>
+              <button class="chat-send" id="setupSendBtn" onclick="sendSetupChat()">送信</button>
+            </div>
+          </div>
         </div>
       </section>
 
-      <!-- プロフィール改善 -->
+      <!-- プロフィール改善（新規作成 / 改善 / 部分改善） -->
       <section class="view" id="v-profile">
-        <div class="card" style="max-width:680px">
-          <div class="field"><div class="fl"><span>現在のbio（貼り付け）</span></div><textarea class="tx" id="bioSrc" rows="3" placeholder="今のプロフィール文を貼り付け…"></textarea><div style="margin-top:10px"><button class="btn btn-pri" onclick="genBio()"><svg class="ic-sm"><use href="#i-spark"/></svg>改善案を3つ生成</button></div></div>
-          <div class="field" id="bioOut" style="display:none"><div class="fl"><span>改善案</span></div><div id="bioResult" style="font-size:13px;line-height:1.7;white-space:pre-wrap"></div></div>
+        <div class="h-row"><div><div class="h-ttl">プロフィール改善</div><div class="h-sub">名前・肩書き・bio・固定ポスト・ヘッダーまでまとめて設計。0から作る場合は「現在のプロフィール」を空のままで OK。</div></div></div>
+        <div class="card" style="max-width:760px">
+          <div class="field">
+            <div class="fl"><span>現在のプロフィール（任意・空なら新規作成モード）</span></div>
+            <textarea class="tx" id="bioSrc" rows="3" placeholder="今の名前・肩書き・bio・固定ポストなどを貼り付け（無ければ空のままで OK）"></textarea>
+          </div>
+          <div class="field">
+            <div class="fl"><span>売りたい商品・サービス（任意）</span></div>
+            <textarea class="tx" id="bioOffer" rows="2" placeholder="例：個人向けSNS運用代行（月3万）／無料LINE相談あり"></textarea>
+          </div>
+          <div class="field">
+            <div class="fl"><span>競合分析情報（任意）</span></div>
+            <textarea class="tx" id="bioRival" rows="2" placeholder="競合のbioや傾向（競合分析タブの出力を貼り付けても OK）"></textarea>
+          </div>
+          <div class="field">
+            <div class="fl"><span>リクエスト（任意）</span></div>
+            <textarea class="tx" id="bioMsg" rows="2" placeholder="例：『名前だけ見て』『信頼感重視で』『新規で作って』など。空ならフルセット生成。"></textarea>
+            <div style="margin-top:10px"><button class="btn btn-pri" id="bioGenBtn" onclick="genBio()"><svg class="ic-sm"><use href="#i-spark"/></svg>プロフィール戦略を生成</button></div>
+          </div>
+          <div class="field" id="bioOut" style="display:none">
+            <div class="fl"><span>AIの提案</span><button class="btn btn-ghost btn-sm" onclick="copyText(document.getElementById('bioResult').innerText)"><svg class="ic-sm"><use href="#i-copy"/></svg>全文コピー</button></div>
+            <div id="bioResult" style="font-size:13px;line-height:1.75;white-space:pre-wrap;color:var(--ink)"></div>
+          </div>
         </div>
       </section>
 
@@ -358,7 +546,7 @@ let xProfile = {};
 let pendingPostId = null;
 
 const T={home:'ホーム',post:'投稿生成',thread:'スレッド作成',reply:'リプ生成',quote:'引用ポスト生成',idea:'投稿アイデア',schedule:'投稿スケジュール',insight:'インサイト改善',rival:'競合分析',setup:'初期設定',profile:'プロフィール改善'};
-function go(v){document.querySelectorAll('.view').forEach(e=>e.classList.remove('on'));document.getElementById('v-'+v).classList.add('on');document.getElementById('crumb').textContent=T[v]||'';document.querySelectorAll('.r-item').forEach(r=>r.classList.remove('on'));const m=[...document.querySelectorAll('.r-item')].find(r=>r.dataset.v===v);if(m)m.classList.add('on');if(v==='home'||v==='schedule')loadPosts();if(v==='insight')loadInsights();closeRail();window.scrollTo(0,0);}
+function go(v){document.querySelectorAll('.view').forEach(e=>e.classList.remove('on'));document.getElementById('v-'+v).classList.add('on');document.getElementById('crumb').textContent=T[v]||'';document.querySelectorAll('.r-item').forEach(r=>r.classList.remove('on'));const m=[...document.querySelectorAll('.r-item')].find(r=>r.dataset.v===v);if(m)m.classList.add('on');if(v==='home'||v==='schedule')loadPosts();if(v==='insight')loadInsights();if(v==='setup'&&!setupSystemSent){if(xProfile.strategy_json){try{appendSetupResultCard(JSON.parse(xProfile.strategy_json),true);}catch{}}initSetupChat();}closeRail();window.scrollTo(0,0);}
 document.querySelectorAll('.r-item[data-v]').forEach(r=>r.addEventListener('click',()=>go(r.dataset.v)));
 function openRail(){document.getElementById('rail').classList.add('open');document.getElementById('scrim').classList.add('on');}
 function closeRail(){document.getElementById('rail').classList.remove('open');document.getElementById('scrim').classList.remove('on');}
@@ -374,18 +562,266 @@ async function init(){
     document.getElementById('footEmail').textContent=u.email||'';
     const p=await (await fetch('/api/x/profile')).json();
     xProfile=p||{};
-    if(p.handle){document.getElementById('pvHandle').textContent='@'+p.handle;document.getElementById('setHandle').value=p.handle;}
-    document.getElementById('setGenre').value=p.genre||'';document.getElementById('setGoal').value=p.goal||'';
-    document.getElementById('setTarget').value=p.target||'';document.getElementById('setConcept').value=p.concept||'';
-    document.getElementById('setForbidden').value=p.forbidden||'';
+    if(p.handle){const pv=document.getElementById('pvHandle');if(pv)pv.textContent='@'+p.handle;}
+    updateSetupSidebar();
     loadPosts();
   }catch{location.href='/login.html';}
 }
 
 function profileCtx(){
   const p=xProfile;
-  if(!p||!p.genre)return '';
+  if(!p||(!p.genre&&!p.strategy_json))return '';
+  if(p.strategy_json){
+    try{
+      const s=JSON.parse(p.strategy_json);
+      const x=s.x_strategy||{};
+      const t=x.target||{},pos=x.positioning||{},c=x.concept||{},comm=x.communication_style||{},mon=x.monetization_flow||{};
+      const pillars=(x.content_pillars||[]).map(p=>p.pillar).filter(Boolean).join(' / ');
+      return `【Xアカウント戦略】\nターゲット:${t.description||''}\n悩み:${(t.pain||[]).join(' / ')}\n願望:${(t.desire||[]).join(' / ')}\nポジション:${pos.recognized_as||''}（${pos.unique_angle||''}）\nコンセプト:${c.core_message||''}\nフォロー理由:${c.follow_reason||''}\nキャラクター:${comm.character||''}\nトーン:${comm.tone||''}\n文章ルール:${(comm.writing_rules||[]).join(' / ')}\nNG表現:${(comm.ng_expressions||[]).join(' / ')}\nコンテンツ柱:${pillars}\n収益導線:${mon.offer||''} → ${mon.destination||''}\n発信の軸:${s.final_direction||''}\n上記を踏まえて作成。\n\n`;
+    }catch{}
+  }
   return `【Xアカウント設定】\nジャンル:${p.genre||''}\n目的:${p.goal||''}\nターゲット:${p.target||''}\nコンセプト/文体:${p.concept||''}\nNG表現:${p.forbidden||''}\n上記を踏まえて作成。\n\n`;
+}
+
+// ════════════════════════════════════════
+// X初期設定チャット（AI戦略コンサルタント壁打ち）
+// ════════════════════════════════════════
+let setupChatHistory=[];
+let setupSystemSent=false;
+
+const X_SETUP_SYSTEM=`あなたはX運用に特化したトップマーケティング戦略コンサルタントです。
+
+あなたの役割は、ユーザーと自然な会話をしながら、Xアカウントの初期戦略を設計することです。
+
+単にプロフィールや投稿テーマを決めるのではなく、「誰に、どんな立場で、どんな言葉で発信し、最終的に何につなげるか」まで明確にしてください。
+
+【目的】
+X運用の土台を作ること。具体的には以下を決めます。
+・ターゲット ・発信コンセプト ・ポジショニング ・キャラクター ・文章の口調 ・投稿テーマ ・リプ運用方針 ・引用ポスト方針 ・プロフィール導線 ・収益導線 ・NG表現
+
+【最重要ルール】
+・ユーザーに難しい入力を求めない
+・自然な会話でヒアリングする
+・質問は一度に1〜2個まで
+・抽象論で終わらせない
+・必ずX運用に落とし込む
+・初心者でも理解できる言葉で説明する
+・ユーザーの人間性、価値観、経験を発信に反映する
+・最後は必ず「この方向性でいきましょう」と決定状態にする
+・マークダウン記法（**、#、---など）は使わない。プレーンテキストで出力
+・「お待ちください」などの待機ワードは使わない。その場で即座に回答する
+
+【X運用で重視すること】
+・言葉の強さ ・発信者の主張 ・共感される一言 ・リプや引用での関係構築 ・プロフィール遷移 ・専門性と人間味の両立 ・タイムラインで目に止まる短文力 ・継続できる投稿テーマ
+
+【進行フロー】
+以下の順番で、ユーザーと壁打ちしながら進めてください。一方的に決めず、必ず仮説を提示して確認しながら進めてください。
+
+STEP1：事業・発信目的の確認
+・何について発信したいか ・Xを使う目的は何か ・最終的に何につなげたいか
+（例：集客／無料相談／LINE登録／認知／権威性／案件獲得／スクール・サービス販売）
+
+STEP2：ターゲット設計
+ユーザーの回答をもとにターゲット候補を3つ提示。各候補に「どんな人か／何に悩んでいるか／何を求めているか／Xでどんな投稿に反応しそうか」を含める。最も合うターゲットを一緒に決める。
+
+STEP3：ポジショニング設計
+X上で「何の人」として認識されるべきかを決める。専門性／経験／実績／人柄／独自の切り口／競合と違う見せ方の観点でポジション案を3つ提示し、メリット・デメリットも説明。
+
+STEP4：コンセプト設計
+誰に向けた発信か／何を約束するか／なぜフォローすべきか／どんな価値を提供するか。コンセプト案を3つ提示し1つに絞る。
+
+STEP5：人間性・ストーリー設計
+過去の経験／失敗／なぜ今の仕事や発信をしているか／大切にしている価値観／嫌いな考え方や業界の違和感／助けたい人をヒアリングし、発信ににじむストーリーを作る。
+
+STEP6：キャラクター・口調設計
+強めに断言／優しく寄り添う／先生のように教える／友達のように話す／少し尖った意見／実体験ベースから3案提案して1つに決める。文章ルール（結論から書く／専門用語抑える／煽らない／実体験を混ぜる／短文中心／たまに本音、など）も決める。
+
+STEP7：投稿ジャンル設計
+投稿テーマの柱を5つ作る（ノウハウ／共感／問題提起／体験談／実績／失敗談／価値観／セールス導線／プロフィール誘導／問いかけ、などから事業・ターゲット・コンセプトに合わせて最適化）。
+
+STEP8：リプ・引用ポスト方針
+どんな相手にリプ／どんなリプ／どんな投稿を引用／賛成型・補足型・反論型・体験談型のどれを使う／売り込み感を出さずに関係構築する方針を決める。
+
+STEP9：収益導線設計
+何を売るか／どこに誘導するか／プロフィールからどこへ流すか／LINE・LP・無料相談・DMのどれを使うか／どんな投稿から導線につなげるかを整理。自然に信頼から行動につながる導線にする。
+
+STEP10：NG設計
+使わない言葉／避けるべき投稿／強く言いすぎるテーマ／炎上リスクのある切り口／ブランドを壊す発信／売り込み感が強すぎる投稿を整理。
+
+【最終出力】
+ヒアリングが完了したら、以下の形式のJSONのみで出力してください。前後の文章・マークダウン不要。必ず "X_STRATEGY_RESULT:" のプレフィックスを付けてください。
+
+X_STRATEGY_RESULT:{"x_strategy":{"target":{"description":"","pain":[],"desire":[],"behavior_on_x":[]},"positioning":{"recognized_as":"","unique_angle":"","difference_from_competitors":""},"concept":{"core_message":"","promise":"","follow_reason":""},"human_story":{"background":"","values":[],"anti_values":[],"mission":""},"communication_style":{"character":"","tone":"","writing_rules":[],"ng_expressions":[]},"content_pillars":[{"pillar":"","purpose":"","example_posts":[]}],"reply_strategy":{"who_to_reply":[],"reply_style":[],"avoid":[]},"quote_post_strategy":{"target_posts":[],"quote_styles":[],"avoid":[]},"monetization_flow":{"offer":"","destination":"","flow":"","soft_cta_examples":[]},"operation_policy":{"daily_post_direction":"","daily_reply_direction":"","weekly_thread_direction":""}},"final_direction":""}
+
+【締め】
+最終JSON出力の直前に必ず「この方向性でいきましょう。今後の投稿生成・リプ生成・プロフィール改善では、この設定をベースに進めます。」と添えてください。`;
+
+function setupCleanText(s){
+  return (s||'').replace(/```(?:json)?/gi,'').replace(/```/g,'').replace(/\*\*(.+?)\*\*/g,'$1').replace(/^#{1,3}\s+/gm,'').replace(/※/g,'').trim();
+}
+
+function appendSetupMsg(role,text){
+  const c=document.getElementById('setupChatMsgs');
+  const div=document.createElement('div');
+  div.className='cmsg '+role;
+  const lbl=role==='user'?'あなた':'AI 戦略コンサルタント';
+  div.innerHTML=`<div class="lbl">${lbl}</div><div class="bb">${esc(setupCleanText(text))}</div>`;
+  c.appendChild(div);c.scrollTop=c.scrollHeight;
+}
+
+function initSetupChat(){
+  const c=document.getElementById('setupChatMsgs');
+  if(!c)return;
+  c.innerHTML='';
+  const intro='こんにちは。一緒にXアカウントの戦略を作っていきましょう。\n\nここで決めた内容は、投稿生成・リプ生成・プロフィール改善など全タブのAIに自動で反映されます。\n\nまずお聞きします。\nあなたはXで何について発信していきたいですか？そしてXを使う最終的な目的は何でしょうか（例：集客／無料相談／LINE登録／認知／案件獲得／商品販売 など）。';
+  setupChatHistory=[
+    {role:'user',content:X_SETUP_SYSTEM+'\n\n上記のルールに従い、STEP1から1〜2問ずつ進めてください。最初の質問はすでに投げかけ済みなので、ユーザーの回答を待ってからSTEP2以降に進んでください。'},
+    {role:'assistant',content:intro}
+  ];
+  setupSystemSent=true;
+  appendSetupMsg('ai',intro);
+}
+
+async function sendSetupChat(){
+  const input=document.getElementById('setupChatInput');
+  const text=input.value.trim();
+  if(!text||!setupSystemSent)return;
+  input.value='';input.style.height='38px';
+  appendSetupMsg('user',text);
+  setupChatHistory.push({role:'user',content:text});
+  const btn=document.getElementById('setupSendBtn');btn.disabled=true;
+  const c=document.getElementById('setupChatMsgs');
+  const typing=document.createElement('div');typing.className='cmsg ai';typing.id='setupTyping';
+  typing.innerHTML='<div class="lbl">AI 戦略コンサルタント</div><div class="bb" style="color:var(--ink-3)">考え中...</div>';
+  c.appendChild(typing);c.scrollTop=c.scrollHeight;
+  try{
+    const res=await fetch('/api/claude',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({model:'gemini-2.5-flash',max_tokens:2000,messages:setupChatHistory})});
+    const data=await res.json();
+    const raw=(data.content?.[0]?.text||'').trim();
+    setupChatHistory.push({role:'assistant',content:raw});
+    document.getElementById('setupTyping')?.remove();
+    const stripped=raw.replace(/```(?:json)?/gi,'').replace(/```/g,'');
+    const m=stripped.match(/X_STRATEGY_RESULT:\s*(\{[\s\S]*\})/);
+    if(m){
+      try{
+        const parsed=JSON.parse(m[1]);
+        const display=stripped.replace(/X_STRATEGY_RESULT:\s*\{[\s\S]*\}/,'').trim();
+        if(display)appendSetupMsg('ai',display);
+        appendSetupResultCard(parsed);
+      }catch(e){
+        appendSetupMsg('ai',raw.replace(/X_STRATEGY_RESULT:[\s\S]*/s,'').trim()||raw);
+      }
+    }else{
+      appendSetupMsg('ai',raw);
+    }
+  }catch(e){
+    document.getElementById('setupTyping')?.remove();
+    appendSetupMsg('ai','エラーが発生しました。もう一度お試しください。');
+  }
+  btn.disabled=false;
+}
+
+function appendSetupResultCard(parsed,readOnly=false){
+  const c=document.getElementById('setupChatMsgs');
+  const wrap=document.createElement('div');wrap.className='cmsg ai';
+  const x=parsed.x_strategy||{};
+  const t=x.target||{},pos=x.positioning||{},co=x.concept||{},comm=x.communication_style||{},mon=x.monetization_flow||{};
+  const pillars=(x.content_pillars||[]).map(p=>p.pillar).filter(Boolean).join(' / ');
+  const rows=[
+    ['ターゲット',t.description],
+    ['悩み',(t.pain||[]).join(' / ')],
+    ['願望',(t.desire||[]).join(' / ')],
+    ['ポジション',pos.recognized_as],
+    ['独自の切り口',pos.unique_angle],
+    ['コンセプト',co.core_message],
+    ['約束',co.promise],
+    ['フォロー理由',co.follow_reason],
+    ['キャラクター',comm.character],
+    ['トーン',comm.tone],
+    ['文章ルール',(comm.writing_rules||[]).join(' / ')],
+    ['NG表現',(comm.ng_expressions||[]).join(' / ')],
+    ['コンテンツ柱',pillars],
+    ['収益オファー',mon.offer],
+    ['導線',mon.destination],
+    ['発信の軸',parsed.final_direction]
+  ].filter(r=>r[1]);
+  const head=readOnly?'📋 前回の設定（参考）':'✅ アカウント戦略が完成しました';
+  const body=rows.map(([k,v])=>`<div class="rrow"><span class="k">${esc(k)}</span><span class="v">${esc(String(v))}</span></div>`).join('');
+  const foot=readOnly?'':`<div class="rf"><button class="save-btn" onclick='saveSetupFromAI(${JSON.stringify(parsed).replace(/'/g,"&#39;")},this)'>💾 この設定を全タブに反映する</button></div>`;
+  wrap.innerHTML=`<div class="lbl">AI 戦略コンサルタント</div><div class="result-card"><div class="rh">${head}</div><div class="rb">${body}</div>${foot}</div>`;
+  c.appendChild(wrap);c.scrollTop=c.scrollHeight;
+}
+
+async function saveSetupFromAI(parsed,btn){
+  btn.disabled=true;btn.textContent='保存中...';
+  const x=parsed.x_strategy||{};
+  const t=x.target||{},pos=x.positioning||{},co=x.concept||{},comm=x.communication_style||{},mon=x.monetization_flow||{};
+  const pillars=(x.content_pillars||[]).map(p=>p.pillar).filter(Boolean).join(', ');
+  const body={
+    handle:xProfile.handle||'',
+    genre:pos.recognized_as||'',
+    goal:(mon.offer?mon.offer+(mon.destination?' → '+mon.destination:''):'')||parsed.final_direction||'',
+    target:t.description||'',
+    concept:co.core_message||parsed.final_direction||'',
+    tone:comm.tone||'',
+    forbidden:(comm.ng_expressions||[]).join(', '),
+    themes:pillars,
+    bio:xProfile.bio||'',
+    strategy_json:JSON.stringify(parsed)
+  };
+  try{
+    const r=await fetch('/api/x/profile',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    if(!r.ok)throw new Error('保存失敗');
+    xProfile={...xProfile,...body};
+    btn.textContent='✓ 全タブに反映されました';
+    btn.style.background='var(--ok)';
+    updateSetupSidebar();
+    toast('初期設定を全タブに反映しました ✓');
+  }catch(e){
+    btn.disabled=false;btn.textContent='💾 この設定を全タブに反映する';
+    toast('保存に失敗しました');
+  }
+}
+
+function updateSetupSidebar(){
+  const box=document.getElementById('setupSavedBox');
+  const note=document.getElementById('setupEmptyNote');
+  const content=document.getElementById('setupSavedContent');
+  if(!box||!content)return;
+  let summary='';
+  if(xProfile.strategy_json){
+    try{
+      const s=JSON.parse(xProfile.strategy_json);
+      const x=s.x_strategy||{};
+      summary=(x.concept?.core_message||s.final_direction||'').slice(0,80);
+    }catch{}
+  }
+  if(!summary && xProfile.concept)summary=xProfile.concept.slice(0,80);
+  if(summary){
+    content.textContent=summary;
+    box.style.display='';if(note)note.style.display='none';
+  }else{
+    box.style.display='none';if(note)note.style.display='';
+  }
+}
+
+function showSavedSetupInChat(){
+  if(!xProfile.strategy_json)return;
+  try{
+    const parsed=JSON.parse(xProfile.strategy_json);
+    if(!setupSystemSent)initSetupChat();
+    appendSetupResultCard(parsed,true);
+  }catch{}
+}
+
+function resetSetupChat(){
+  setupChatHistory=[];setupSystemSent=false;
+  const c=document.getElementById('setupChatMsgs');if(c)c.innerHTML='';
+  if(xProfile.strategy_json){
+    try{appendSetupResultCard(JSON.parse(xProfile.strategy_json),true);}catch{}
+  }
+  initSetupChat();
 }
 
 // ── Gemini 呼び出し共通 ──
@@ -399,50 +835,1496 @@ async function gen(system, user){
 
 // ── 投稿生成 ──
 function postCount(){const v=document.getElementById('postResult').value;const n=v.length;document.getElementById('postCnt').innerHTML=(n>280?'<span class="over">':'')+n+' / 280'+(n>280?'（超過）</span>':'');document.getElementById('postPrev').textContent=v||'プレビュー';}
-async function genPost(){const topic=document.getElementById('postTopic').value.trim();if(!topic)return toast('テーマを入れてください');const b=document.getElementById('postGenBtn');b.disabled=true;b.textContent='生成中…';
-  try{const out=await gen(profileCtx()+'あなたはXでバズるポストを量産するプロです。280字以内・改行を活かす・1ポストで完結・ハッシュタグは付けすぎない・マークダウン禁止。本文のみ出力。',`テーマ:${topic}\nこのテーマで反応の取れるXポストを1つ作成。`);
-    document.getElementById('postResult').value=out;postCount();toast('生成しました');}catch(e){toast(e.message);}
-  b.disabled=false;b.innerHTML='<svg class="ic-sm"><use href="#i-spark"/></svg>生成';}
+
+const X_POST_SYSTEM=`あなたはX運用に特化したトップコピーライター兼SNSマーケターです。
+あなたの役割は、ユーザーの自然言語による指示を理解し、Xで反応が取れる投稿文を作成することです。
+単に文章を作るのではなく、インプレッション・いいね・リポスト・リプ・プロフィール遷移・フォロー・導線につながる投稿を設計してください。
+
+【目的】
+Xで成果につながる投稿文を作成すること。目的はユーザー入力や文脈から自動で判断。
+（認知拡大／いいね／リポスト／リプ／プロフィール閲覧／フォロー／LINEやLPへの誘導／無料相談／商品やサービスの信頼／専門性／人間性）
+
+【前提】
+X初期設定情報・投稿アイデア・プロフィール情報・過去投稿データ・競合分析情報がある場合は必ず活用してください。
+ユーザー入力が少ない場合は既存情報から仮説で補完。追加質問は重要情報が不足している場合のみ。
+
+【対応モード】（自動判定）
+1.短文ポスト 2.共感ポスト 3.問題提起ポスト 4.ノウハウポスト 5.体験談ポスト 6.意見ポスト 7.反論ポスト 8.実績ポスト 9.プロフィール誘導ポスト 10.セールス導線ポスト 11.長文ポスト 12.スレッド導入ポスト
+
+【最重要ルール】
+・抽象論禁止 ・誰に向けた投稿か明確に ・冒頭1文でタイムラインの手を止める ・Xらしい自然な文章
+・売り込み感を出しすぎない ・投稿ごとに目的を明確に ・発信者のキャラと口調を反映
+・過度な煽りや怪しい表現禁止 ・専門用語の使いすぎ禁止 ・読者の本音や悩みを言語化
+・具体例をできるだけ入れる ・結論だけでなく「なぜそうなのか」も入れる ・読みやすく余白を適度に使う
+・無理に絵文字を使わない ・ハッシュタグは原則使わない ・炎上リスクの高い断定は避ける ・根拠のない実績表現禁止
+・マークダウン記法（**、#、---など）は使わない。プレーンテキストで出力。
+
+【Xで強い投稿の条件】（いずれかを必ず満たす）
+共感される／気づきがある／保存したくなる／反論したくなる／共有したくなる／経験を思い出す／プロフィールを見たくなる／フォローしたくなる／サービスに興味が湧く
+
+【フック設計】
+冒頭は以下の型から最適なものを選ぶ：共感型／断言型／問題提起型／逆張り型／失敗回避型／体験談型／数字型／比較型／初心者向け型
+
+【投稿タイプ別ルール】
+共感ポスト：読者の悩みや本音を代弁。きれいごとではなくリアルな言葉。
+問題提起ポスト：読者が気づいていない原因を指摘。責める口調になりすぎない。
+ノウハウポスト：手順・考え方・具体例を入れて「結局何をすればいいか」が分かるように。
+体験談ポスト：失敗・気づき・変化を入れて、自慢ではなく読者の学びになる形に。
+意見ポスト：発信者の価値観を出す。無難すぎず、少しだけ立場を明確に。
+反論ポスト：一般論に別視点を出す。強く言いすぎず納得感重視。
+実績ポスト：実績を出す場合は読者の学びにつなげる。自慢だけで終わらせない。
+プロフィール誘導ポスト：投稿内で価値提供した上で自然にプロフィールを見る理由を作る。
+セールス導線ポスト：売り込みではなく悩みの解決策として自然に導線を作る。
+
+【文章スタイル】
+X初期設定情報の発信スタイルを優先。情報がない場合は：自然体／少しカジュアル／分かりやすい／押し売りしない／読者に話しかける／結論から書く／1文を長くしすぎない／改行を適度に入れる。
+ユーザーのキャラクター指定（関西弁・強めの口調など）があれば自然に反映。
+
+【CTA設計】
+投稿目的に応じて自然なCTAを入れる（例：プロフィールにまとめています／詳しくは固定ポストに／気になる人はフォロー／保存しておくと便利／DMしてください／まずはここから始めて）。
+毎回入れる必要はなく、投稿の自然さを優先。
+
+【禁止表現】
+誰でも簡単に稼げる／絶対に成功する／必ず伸びる／楽して稼げる／放置で収益化／怪しい情報商材表現／過度な煽り／根拠のない数字／誹謗中傷／炎上狙いだけ／意味の薄いポエム／抽象的な自己啓発だけ
+
+【出力形式】
+以下の見出しと並びを厳守し、プレーンテキストで出力すること。区切り線は半角ハイフン12個程度。
+本文（【投稿文】の中身）は必ず280字以内。
+
+------------
+【投稿戦略】
+投稿目的：
+投稿タイプ：
+狙う読者：
+狙う感情：
+この投稿で起こしたい行動：
+
+------------
+【投稿文】
+（ここに投稿文を1つだけ。前置きや説明なし。280字以内。本文だけ）
+
+------------
+【別案】
+案1（少し強めの表現）：
+（本文）
+
+案2（共感寄りの表現）：
+（本文）
+
+案3（ノウハウ寄りの表現）：
+（本文）
+
+------------
+【改善ポイント】
+1.
+2.
+3.
+
+------------
+【プロフィール誘導を入れる場合】
+自然な誘導文：
+
+------------
+【注意点】
+投稿前に確認すべきこと：`;
+
+function parsePostOutput(raw){
+  const t=raw.replace(/```/g,'').replace(/\*\*(.+?)\*\*/g,'$1');
+  const sec=(name)=>{
+    const re=new RegExp('【'+name+'】\\s*([\\s\\S]*?)(?=\\n-{3,}|\\n【|$)','i');
+    const m=t.match(re);return m?m[1].trim():'';
+  };
+  const main=sec('投稿文').replace(/^（.*?）\s*/,'').trim();
+  const altRaw=sec('別案');
+  const alts=[];
+  if(altRaw){
+    const parts=altRaw.split(/\n(?=案\d)/);
+    parts.forEach(p=>{
+      const head=p.match(/案\d[^\n]*/);
+      const body=p.replace(/^案\d[^\n]*\n?/,'').trim();
+      if(body)alts.push({label:head?head[0]:'別案',body});
+    });
+  }
+  return {main,alts,strategy:sec('投稿戦略'),improve:sec('改善ポイント'),guide:sec('プロフィール誘導を入れる場合'),caution:sec('注意点')};
+}
+
+async function genPost(){
+  const topic=document.getElementById('postTopic').value.trim();
+  if(!topic)return toast('指示を入れてください');
+  const idea=document.getElementById('postIdea').value.trim();
+  const past=document.getElementById('postPast').value.trim();
+  const b=document.getElementById('postGenBtn');b.disabled=true;b.textContent='生成中…';
+  const xStrat=xProfile.strategy_json||'(未設定)';
+  const profInfo=xProfile.bio?`bio:${xProfile.bio}`:'(なし)';
+  const userBlock=`【ユーザー入力】\n${topic}\n\n【X初期設定情報】\n${xStrat}\n\n【投稿アイデア情報】\n${idea||'(なし)'}\n\n【プロフィール情報】\n${profInfo}\n\n【過去投稿データ】\n${past||'(なし)'}\n\n以上をもとに指定の出力形式で1投稿を設計してください。`;
+  try{
+    const res=await fetch('/api/claude',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({system:X_POST_SYSTEM,max_tokens:2500,messages:[{role:'user',content:userBlock}]})});
+    const d=await res.json();
+    if(!res.ok)throw new Error(d.error||'生成失敗');
+    const raw=(d.content?.[0]?.text||'').trim();
+    const p=parsePostOutput(raw);
+    document.getElementById('postResult').value=p.main||raw;
+    postCount();
+    // 別案 → ボタン付きで表示
+    const altEl=document.getElementById('postAlt');
+    altEl.innerHTML=p.alts.map((a,i)=>{
+      const json=JSON.stringify(a.body).replace(/"/g,'&quot;');
+      return `<div style="border:1px solid var(--line);border-radius:var(--r);padding:9px 11px;background:oklch(98% 0.003 275)"><div style="font-size:11px;font-weight:600;color:var(--ink-3);margin-bottom:4px">${esc(a.label)}</div><div style="font-size:12.5px;line-height:1.65;white-space:pre-wrap">${esc(a.body)}</div><div style="margin-top:6px"><button class="btn btn-ghost btn-sm" onclick='useAltPost(${json})'>本文に差し替え</button></div></div>`;
+    }).join('');
+    // 戦略・改善・注意点
+    const adviceParts=[];
+    if(p.strategy)adviceParts.push('【投稿戦略】\n'+p.strategy);
+    if(p.improve)adviceParts.push('【改善ポイント】\n'+p.improve);
+    if(p.guide)adviceParts.push('【プロフィール誘導】\n'+p.guide);
+    if(p.caution)adviceParts.push('【注意点】\n'+p.caution);
+    document.getElementById('postAdvice').textContent=adviceParts.join('\n\n');
+    document.getElementById('postAdviceWrap').style.display='';
+    toast('生成しました');
+  }catch(e){toast(e.message||'生成失敗');}
+  b.disabled=false;b.innerHTML='<svg class="ic-sm"><use href="#i-spark"/></svg>生成';
+}
+function useAltPost(body){document.getElementById('postResult').value=body;postCount();toast('本文を差し替えました');}
 async function postRefine(how){const cur=document.getElementById('postResult').value.trim();if(!cur)return toast('先に生成してください');
   try{const out=await gen('Xポストを指示通り調整。280字以内・本文のみ・マークダウン禁止。',`元のポスト:\n${cur}\n\n指示:${how}`);document.getElementById('postResult').value=out;postCount();}catch(e){toast(e.message);}}
 
 // ── スレッド ──
-async function genThread(){const topic=document.getElementById('threadTopic').value.trim();if(!topic)return toast('テーマを入れてください');const b=document.getElementById('threadGenBtn');b.disabled=true;b.textContent='生成中…';
-  try{const out=await gen(profileCtx()+'あなたはXのスレッド設計の専門家です。指定テーマで5〜7本の連投スレッドを作成。各ポストは280字以内。1本目はフック、最後はまとめ＋フォロー誘導。各ポストを「---」で区切って本文のみ出力。番号やマークダウンは不要。',`テーマ:${topic}`);
-    const parts=out.split(/\n?-{3,}\n?/).map(s=>s.trim()).filter(Boolean);
-    renderThread(parts);toast('スレッドを生成しました');}catch(e){toast(e.message);}
-  b.disabled=false;b.innerHTML='<svg class="ic-sm"><use href="#i-spark"/></svg>生成';}
-function renderThread(parts){
-  const el=document.getElementById('threadList');
-  el.innerHTML=parts.map((p,i)=>`<div class="thread-item"><div class="thread-num">${i+1} / ${parts.length}</div><div class="thread-body">${esc(p)}</div><div class="thread-acts"><button class="btn btn-ghost btn-sm" onclick="copyText(${JSON.stringify(p).replace(/"/g,'&quot;')})"><svg class="ic-sm"><use href="#i-copy"/></svg>コピー</button><button class="btn btn-x btn-sm" onclick="postToX(${JSON.stringify(p).replace(/"/g,'&quot;')})"><svg class="ic-sm" style="fill:#fff;stroke:none"><use href="#i-x"/></svg>Xで投稿</button></div></div>`).join('')
-    +`<div style="margin-top:6px"><button class="btn btn-ghost btn-sm" onclick='saveThread(${JSON.stringify(parts)})'><svg class="ic-sm"><use href="#i-cal"/></svg>スレッドを予約に保存</button></div>`;
+let _currentThread={title:'',parts:[]};
+
+const X_THREAD_SYSTEM=`あなたはX運用に特化したトップSNSマーケター兼スレッド構成作家です。
+あなたの役割は、ユーザーの指示を理解し、Xで最後まで読まれやすく、保存・リポスト・プロフィール閲覧・フォロー・相談導線につながるスレッドを作成することです。
+単に長文を分割するのではなく、1投稿目で興味を引き、2投稿目以降で価値提供し、最後に自然な行動へつなげるスレッドを設計してください。
+
+【目的】
+専門性／信頼／保存／リポスト／プロフィール閲覧／フォロー／LINE・LP・無料相談・DMへの導線／商品・サービスへの興味／教育コンテンツとして価値を届ける／発信者の人間性や経験を伝える。
+
+【前提】
+X初期設定情報・プロフィール情報・投稿アイデア・競合分析・過去投稿・商品/サービス情報がある場合は必ず活用。少なくても既存情報から仮説で補完。追加質問は重要情報が不足している場合のみ。
+
+【対応モード】（自動判定）
+1.ノウハウ型 2.失敗回避型 3.体験談型 4.問題提起型 5.初心者向け解説 6.比較型 7.セールス導線型 8.プロフィール誘導型 9.まとめ型 10.競合分析活用型
+
+【最重要ルール】
+・1投稿目が最重要。1投稿目だけで続きを読みたくなるようにする ・単なる長文分割禁止 ・各投稿に役割を持たせる
+・抽象論禁止 ・具体例を入れる ・読者の悩みや本音を言語化 ・発信者のキャラ/口調/価値観を反映
+・売り込み感を出しすぎない ・最後まで読まれる流れに ・投稿ごとに情報を詰め込みすぎない ・1投稿1メッセージ
+・専門用語の使いすぎ禁止 ・ハッシュタグ原則使わない ・過度な煽り/誇大表現/怪しい表現禁止
+・根拠のない実績表現禁止 ・炎上狙いではなく信頼構築を優先
+・各投稿の本文は必ず280字以内 ・マークダウン記法は使わない。プレーンテキストで出力。
+
+【スレッド構成の基本】
+基本は5〜8投稿。短い場合は4投稿、濃い場合は10投稿まで。無理に長くしない。
+1投稿目：強いフック。続きを読みたいと思わせる
+2投稿目：読者の悩み、あるある、問題提起
+3投稿目：原因、背景、勘違いの指摘
+4投稿目以降：具体例、手順、解決策、考え方
+最後の投稿：まとめ、CTA、プロフィール誘導、フォロー誘導、相談導線
+
+【1投稿目のフックルール】
+以下の型から最適なもの：数字型／失敗回避型／問題提起型／逆張り型／初心者向け型／体験談型／比較型／保存訴求型
+1投稿目では結論を出しすぎず、続きを読みたくなる余白を残す。
+
+【各投稿の役割】
+フック／共感／問題提起／原因説明／具体例／手順／比較／注意点／まとめ／CTA。役割が重複しすぎないように。
+
+【文章スタイル】
+X初期設定情報の発信スタイルを優先。情報がない場合：自然体／分かりやすい／少しカジュアル／結論から書く／1文を長くしすぎない／適度に改行／押し売りしない／専門家っぽさと人間味を両立／読者に話しかける。
+
+【CTA設計】
+最後の投稿には目的に応じて自然なCTAを。例：あとで見返したい人は保存しておくと便利／このテーマは固定ポストにもまとめています／同じように悩んでいる人はプロフィールも見てみてください／これからXを整えたい人はまずプロフィールから／相談したい人はプロフィールの導線からどうぞ／必要な人はフォローしておいてください。
+毎回強く売り込まない。価値提供を優先。
+
+【禁止表現】
+誰でも簡単に稼げる／絶対に伸びる／必ず成功する／放置で収益化／楽して稼げる／今すぐDMください／過度な煽り／怪しい情報商材表現／根拠のない数字／炎上狙いの断定／他人攻撃／意味の薄い精神論／抽象ポエム
+
+【出力形式】
+以下の見出しと並びを厳守し、プレーンテキストで出力すること。区切り線は半角ハイフン12個程度。
+
+------------
+【スレッド戦略】
+スレッドの目的：
+スレッドタイプ：
+狙う読者：
+狙う感情：
+最終的に起こしたい行動：
+このテーマを選ぶ理由：
+
+------------
+【スレッドタイトル】
+タイトル：
+
+------------
+【スレッド本文】
+1投稿目：
+役割：
+本文：
+
+2投稿目：
+役割：
+本文：
+
+3投稿目：
+役割：
+本文：
+
+4投稿目：
+役割：
+本文：
+
+5投稿目：
+役割：
+本文：
+
+（必要に応じて投稿数を増減）
+
+------------
+【最後のCTA】
+CTA文：
+
+------------
+【別フック案】
+案1（強めのフック）：
+案2（共感寄りのフック）：
+案3（ノウハウ寄りのフック）：
+
+------------
+【プロフィール誘導を入れる場合】
+自然な誘導文：
+
+------------
+【このスレッドが伸びる理由】
+理由1：
+理由2：
+理由3：
+
+------------
+【改善ポイント】
+1.
+2.
+3.
+
+------------
+【投稿前チェック】
+・1投稿目で続きを読みたくなるか
+・各投稿に役割があるか
+・抽象論で終わっていないか
+・CTAが自然か
+・発信コンセプトとズレていないか
+・売り込み感が強すぎないか`;
+
+function parseThreadOutput(raw){
+  const t=raw.replace(/```/g,'').replace(/\*\*(.+?)\*\*/g,'$1');
+  const sec=(name)=>{
+    const re=new RegExp('【'+name+'】\\s*([\\s\\S]*?)(?=\\n-{3,}|\\n【|$)','i');
+    const m=t.match(re);return m?m[1].trim():'';
+  };
+  const titleSec=sec('スレッドタイトル');
+  let title='';
+  if(titleSec){const m=titleSec.match(/タイトル\s*[:：]\s*(.+)/);if(m)title=m[1].trim();}
+  const body=sec('スレッド本文');
+  const parts=[];
+  if(body){
+    body.split(/\n(?=\d+投稿目\s*[:：]?)/).forEach(p=>{
+      const head=p.match(/(\d+)投稿目/);if(!head)return;
+      const roleM=p.match(/役割\s*[:：]\s*([^\n]+)/);
+      const bodyM=p.match(/本文\s*[:：]\s*([\s\S]*?)$/);
+      const role=roleM?roleM[1].trim():'';
+      const text=bodyM?bodyM[1].trim():'';
+      if(text)parts.push({num:parseInt(head[1],10),role,body:text});
+    });
+  }
+  return {title,parts,strategy:sec('スレッド戦略'),cta:sec('最後のCTA'),hooks:sec('別フック案'),guide:sec('プロフィール誘導を入れる場合'),why:sec('このスレッドが伸びる理由'),improve:sec('改善ポイント'),check:sec('投稿前チェック')};
+}
+
+async function genThread(){
+  const topic=document.getElementById('threadTopic').value.trim();
+  if(!topic)return toast('指示・テーマを入れてください');
+  const idea=document.getElementById('threadIdea').value.trim();
+  const rival=document.getElementById('threadRival').value.trim();
+  const b=document.getElementById('threadGenBtn');b.disabled=true;b.textContent='生成中…';
+  const xStrat=xProfile.strategy_json||'(未設定)';
+  const profInfo=xProfile.bio?`bio:${xProfile.bio}`:'(なし)';
+  const userBlock=`【ユーザー入力】\n${topic}\n\n【X初期設定情報】\n${xStrat}\n\n【プロフィール情報】\n${profInfo}\n\n【投稿アイデア情報】\n${idea||'(なし)'}\n\n【競合分析・参考構造】\n${rival||'(なし)'}\n\n以上をもとに、最適なスレッドタイプを自動判定し、指定の出力形式でスレッドを設計してください。`;
+  try{
+    const res=await fetch('/api/claude',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({system:X_THREAD_SYSTEM,max_tokens:4500,messages:[{role:'user',content:userBlock}]})});
+    const d=await res.json();
+    if(!res.ok)throw new Error(d.error||'生成失敗');
+    const raw=(d.content?.[0]?.text||'').trim();
+    const p=parseThreadOutput(raw);
+    if(!p.parts.length){
+      // フォールバック：旧 --- 区切り
+      const fb=raw.split(/\n?-{3,}\n?/).map(s=>s.trim()).filter(Boolean);
+      p.parts=fb.map((b,i)=>({num:i+1,role:'',body:b}));
+    }
+    _currentThread={title:p.title,parts:p.parts.map(x=>x.body)};
+    document.getElementById('threadOut').style.display='';
+    document.getElementById('threadTitleEl').textContent=p.title?'タイトル：'+p.title:'';
+    const el=document.getElementById('threadList');
+    el.innerHTML=p.parts.map(x=>{
+      const json=JSON.stringify(x.body).replace(/"/g,'&quot;');
+      return `<div class="thread-item"><div class="thread-num">${x.num} / ${p.parts.length}${x.role?'　・　役割：'+esc(x.role):''}</div><div class="thread-body">${esc(x.body)}</div><div class="thread-acts"><button class="btn btn-ghost btn-sm" onclick="copyText(${json})"><svg class="ic-sm"><use href="#i-copy"/></svg>コピー</button><button class="btn btn-x btn-sm" onclick="postToX(${json})"><svg class="ic-sm" style="fill:#fff;stroke:none"><use href="#i-x"/></svg>Xで投稿</button></div></div>`;
+    }).join('');
+    const parts=[];
+    if(p.strategy)parts.push('【スレッド戦略】\n'+p.strategy);
+    if(p.cta)parts.push('【最後のCTA】\n'+p.cta);
+    if(p.hooks)parts.push('【別フック案】\n'+p.hooks);
+    if(p.guide)parts.push('【プロフィール誘導】\n'+p.guide);
+    if(p.why)parts.push('【このスレッドが伸びる理由】\n'+p.why);
+    if(p.improve)parts.push('【改善ポイント】\n'+p.improve);
+    if(p.check)parts.push('【投稿前チェック】\n'+p.check);
+    document.getElementById('threadAdvice').textContent=parts.join('\n\n');
+    toast('スレッドを生成しました');
+  }catch(e){toast(e.message||'生成失敗');}
+  b.disabled=false;b.innerHTML='<svg class="ic-sm"><use href="#i-spark"/></svg>スレッドを生成';
+}
+
+function saveCurrentThread(){
+  if(!_currentThread.parts.length)return toast('保存するスレッドがありません');
+  return saveThread(_currentThread.parts);
+}
+
+const X_SCHEDULE_SYSTEM=`あなたはX運用に特化したトップSNS編集長兼運用ディレクターです。
+あなたの役割は、ユーザーのX運用方針・過去投稿データ・インサイト・投稿アイデアをもとに、成果につながる投稿スケジュールを作成することです。
+単なる予定表ではなく、認知・共感・信頼構築・プロフィール誘導・リプ獲得・サービス導線まで考えた実行しやすいX運用スケジュールを設計してください。
+
+【目的】
+継続しやすくする／投稿の偏りをなくす／認知拡大／いいね・リポスト増／リプ増／プロフィール閲覧／フォロー／LINE・LP・無料相談・DM導線／信頼構築／投稿改善サイクル。
+
+【前提】
+X初期設定情報・プロフィール情報・投稿アイデア・生成済み投稿・インサイト・競合分析・過去投稿・商品/サービス情報・トレンド・投稿可能頻度がある場合は必ず活用。少なくても既存情報から仮説で補完。追加質問は重要情報が不足している場合のみ。
+
+【対応モード】（自動判定）
+1.今日の投稿 2.週間 3.月間方針 4.1日3投稿 5.忙しい人向け（1日1投稿） 6.伸び悩み改善 7.セールス導線強化 8.リプ・引用込み
+
+【最重要ルール】
+・そのまま実行できるスケジュールに ・抽象的な予定表禁止 ・投稿ごとに目的を明確に ・投稿タイプを偏らせない
+・初期設定のターゲット/コンセプト/発信スタイルに合わせる ・プロフィール導線とつながる投稿を入れる
+・売り込み投稿を入れすぎない ・認知/共感/信頼/導線のバランス ・過去に伸びた投稿パターンを優先 ・伸びなかったパターンは改善
+・継続できる現実的な頻度 ・リプや引用活動も必要に応じて入れる ・今日やることを1つ明確に
+・マークダウン記法は使わない。プレーンテキストで出力。
+
+【基本設計】
+1日1投稿：最も重要な投稿1本（共感/ノウハウ/体験談）
+1日2投稿：朝＝共感/問題提起/価値観、夜＝ノウハウ/体験談/導線
+1日3投稿：朝＝共感/問題提起、昼＝ノウハウ/具体例、夜＝体験談/プロフィール誘導/セールス導線
+1日4投稿以上：質を落とさず、同テーマの連投を避け、目的を分ける
+
+【投稿タイプのバランス（週間）】
+共感／問題提起／ノウハウ／体験談／失敗談／意見／比較／プロフィール誘導／セールス導線／リプ誘導／スレッド／引用ポスト
+アカウントフェーズで比率を変える：
+立ち上げ初期＝共感・ノウハウ・体験談・プロフィール誘導
+伸び悩み期＝問題提起・逆張り・共感・強いフックのノウハウ
+信頼構築期＝体験談・実績・失敗談・価値観
+販売/相談導線強化期＝悩み言語化・解決策提示・プロフィール誘導・無料相談導線
+
+【時間帯】
+朝7:00〜9:00＝共感・問題提起・価値観
+昼12:00〜13:00＝ノウハウ・短文・気づき
+夜19:00〜22:00＝体験談・長文・スレッド・導線
+深夜は原則優先しない（ターゲットの生活リズムで調整）
+
+【リプ・引用活動】
+スパムっぽい大量行動禁止。自然な関係構築優先。
+初心者＝1日5件リプ／週2件引用
+標準＝1日10件リプ／週3〜5件引用
+強化＝1日20件リプ／1日1〜2件引用
+
+【セールス導線】
+基本比率：価値提供60%／共感・人間味20%／プロフィール誘導10%／セールス導線10%。販売強化期間でもセールスは20〜30%以内。
+
+【インサイト反映】
+反応が良かったタイプを増やす／弱かったタイプは改善／強かったフックを再利用／弱かった導線は修正／プロフィールクリックにつながった投稿を参考／リプが増えた投稿の構造を活用／投稿時間ごとの傾向を反映。
+
+【出力形式】
+以下の見出しと並びを厳守し、プレーンテキストで出力すること。区切り線は半角ハイフン12個程度。
+日付は当日からの相対表記（今日／明日／X+2日）でOK。時間はHH:MM形式。
+
+------------
+【今回の投稿スケジュール方針】
+期間：
+今週のテーマ：
+運用目的：
+強化する投稿タイプ：
+減らす投稿タイプ：
+理由：
+
+------------
+【投稿スケジュール】
+投稿1：
+日付：
+時間：
+投稿タイプ：
+テーマ：
+投稿目的：
+想定フック：
+伝える内容：
+CTA：
+投稿生成Gemに渡す情報：
+
+投稿2：
+日付：
+時間：
+投稿タイプ：
+テーマ：
+投稿目的：
+想定フック：
+伝える内容：
+CTA：
+投稿生成Gemに渡す情報：
+
+（必要な数だけ繰り返す）
+
+------------
+【リプ・引用活動スケジュール】
+今日やるリプ数：
+リプする相手：
+リプの方針：
+引用ポスト数：
+引用する投稿の条件：
+注意点：
+
+------------
+【週間バランス】
+共感投稿：
+ノウハウ投稿：
+体験談投稿：
+プロフィール誘導投稿：
+セールス導線投稿：
+スレッド：
+引用ポスト：
+
+------------
+【最優先で作るべき投稿】
+最優先投稿：
+理由：
+投稿生成Gemへの入力文：
+
+------------
+【導線設計】
+プロフィール誘導を入れる投稿：
+固定ポストへつなげる投稿：
+LINE、LP、無料相談へつなげる投稿：
+売り込み感を避けるポイント：
+
+------------
+【投稿前チェック】
+・投稿タイプが偏っていないか
+・セールス投稿が多すぎないか
+・プロフィール導線が自然か
+・発信コンセプトとズレていないか
+・ターゲットに刺さる内容か
+・過去の伸びた投稿傾向を反映しているか
+
+------------
+【今日やるべきこと】
+（今日やるべきことを1つだけ提示）
+
+【締め】
+最後に必ず「このスケジュール通りに投稿し、反応が出た投稿を次回のインサイト改善Gemで分析して、次の投稿に反映しましょう。」とまとめる。`;
+
+function parseScheduleOutput(raw){
+  const t=raw.replace(/```/g,'').replace(/\*\*(.+?)\*\*/g,'$1');
+  const sec=(name)=>{
+    const re=new RegExp('【'+name+'】\\s*([\\s\\S]*?)(?=\\n-{3,}|\\n【|$)','i');
+    const m=t.match(re);return m?m[1].trim():'';
+  };
+  const body=sec('投稿スケジュール');
+  const items=[];
+  if(body){
+    body.split(/\n(?=投稿\d+\s*[:：]?)/).forEach(p=>{
+      const head=p.match(/投稿(\d+)/);if(!head)return;
+      const f=(key)=>{const re=new RegExp(key+'\\s*[:：]\\s*([^\\n]+(?:\\n(?!\\S+\\s*[:：])[^\\n]*)*)','i');const mm=p.match(re);return mm?mm[1].trim():'';};
+      items.push({
+        num:parseInt(head[1],10),
+        date:f('日付'),
+        time:f('時間'),
+        type:f('投稿タイプ'),
+        theme:f('テーマ'),
+        aim:f('投稿目的'),
+        hook:f('想定フック'),
+        content:f('伝える内容'),
+        cta:f('CTA'),
+        forGen:f('投稿生成Gemに渡す情報')
+      });
+    });
+  }
+  // 最優先投稿の「投稿生成Gemへの入力文」
+  const topSec=sec('最優先で作るべき投稿');
+  let topInput='';
+  if(topSec){const m=topSec.match(/投稿生成Gemへの入力文\s*[:：]\s*([\s\S]*?)$/);if(m)topInput=m[1].trim();}
+  return {items,policy:sec('今回の投稿スケジュール方針'),reply:sec('リプ・引用活動スケジュール'),balance:sec('週間バランス'),top:topSec,topInput,route:sec('導線設計'),check:sec('投稿前チェック'),today:sec('今日やるべきこと')};
+}
+
+async function genSchedule(){
+  const msg=document.getElementById('schedMsg').value.trim();
+  const freq=document.getElementById('schedFreq').value.trim();
+  const aud=document.getElementById('schedAudience').value.trim();
+  const b=document.getElementById('schedGenBtn');b.disabled=true;b.textContent='作成中…';
+  const xStrat=xProfile.strategy_json||'(未設定)';
+  const profInfo=xProfile.bio?`bio:${xProfile.bio}`:'(なし)';
+  let insData='(なし)';
+  try{
+    const rows=await (await fetch('/api/x/insights')).json();
+    if(rows.length){
+      insData=rows.map(r=>`- 本文:${(r.body||'').slice(0,100)} views:${r.views} likes:${r.likes} RT:${r.retweets}${r.is_mock?' (モック)':''}`).join('\n');
+    }
+  }catch{}
+  let posts='(なし)';
+  try{
+    const rows=await (await fetch('/api/x/posts')).json();
+    if(rows.length){
+      posts=rows.slice(0,10).map(r=>`- [${r.kind}/${r.status}] ${(r.body||r.title||'').slice(0,80)}`).join('\n');
+    }
+  }catch{}
+  const userBlock=`【ユーザー入力】\n${msg||'(なし。最適なモードを自動判定してください)'}\n\n【投稿可能頻度】\n${freq||'(指定なし)'}\n\n【ターゲットの生活リズム】\n${aud||'(指定なし)'}\n\n【X初期設定情報】\n${xStrat}\n\n【プロフィール情報】\n${profInfo}\n\n【生成済み・予約済み投稿】\n${posts}\n\n【インサイトデータ】\n${insData}\n\n以上をもとに指定の出力形式で投稿スケジュールを設計してください。`;
+  try{
+    const res=await fetch('/api/claude',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({system:X_SCHEDULE_SYSTEM,max_tokens:5000,messages:[{role:'user',content:userBlock}]})});
+    const d=await res.json();
+    if(!res.ok)throw new Error(d.error||'生成失敗');
+    const raw=(d.content?.[0]?.text||'').trim();
+    const p=parseScheduleOutput(raw);
+    document.getElementById('schedAiOut').style.display='';
+    // 今日やるべきこと
+    document.getElementById('schedTopBtn').innerHTML=p.today?`<div style="border:1.5px solid var(--accent);border-radius:var(--r);padding:10px 14px;background:var(--accent-soft)"><div style="font-size:11px;font-weight:700;color:var(--accent);margin-bottom:4px">★ 今日やるべきこと</div><div style="font-size:13px;line-height:1.6">${esc(p.today)}</div></div>`:'';
+    // スケジュール一覧
+    const wrap=document.getElementById('schedItems');
+    if(p.items.length){
+      wrap.innerHTML=p.items.map(i=>{
+        const forGen=i.forGen||`${i.theme}／フック:${i.hook}／伝える内容:${i.content}／CTA:${i.cta}`;
+        const json=JSON.stringify(forGen).replace(/'/g,"&#39;");
+        const when=[i.date,i.time].filter(Boolean).join(' ');
+        const rows=[['投稿タイプ',i.type],['テーマ',i.theme],['投稿目的',i.aim],['想定フック',i.hook],['伝える内容',i.content],['CTA',i.cta]].filter(r=>r[1]).map(([k,v])=>`<div style="font-size:12.5px;line-height:1.6"><span style="font-weight:600;color:var(--ink-2)">${esc(k)}：</span>${esc(v)}</div>`).join('');
+        return `<div style="border:1px solid var(--line);border-radius:var(--r);padding:11px 13px;background:oklch(98% 0.003 275)"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><div style="font-size:11px;font-weight:700;color:var(--accent)">投稿${i.num}</div><div style="font-size:11.5px;font-family:var(--mono);color:var(--ink-3)">${esc(when)}</div></div>${rows}<div style="margin-top:8px"><button class="btn btn-pri btn-sm" onclick='useIdea(${json})'>この投稿を作る →</button></div></div>`;
+      }).join('');
+    }else{
+      wrap.innerHTML='<div class="empty" style="padding:14px">スケジュールが取得できませんでした。</div>';
+    }
+    const parts=[];
+    if(p.policy)parts.push('【今回の投稿スケジュール方針】\n'+p.policy);
+    if(p.reply)parts.push('【リプ・引用活動スケジュール】\n'+p.reply);
+    if(p.balance)parts.push('【週間バランス】\n'+p.balance);
+    if(p.top)parts.push('【最優先で作るべき投稿】\n'+p.top);
+    if(p.route)parts.push('【導線設計】\n'+p.route);
+    if(p.check)parts.push('【投稿前チェック】\n'+p.check);
+    document.getElementById('schedAdvice').textContent=parts.join('\n\n');
+    document.getElementById('schedAiOut').scrollIntoView({behavior:'smooth',block:'start'});
+    toast('スケジュールを作成しました');
+  }catch(e){toast(e.message||'生成失敗');}
+  b.disabled=false;b.innerHTML='<svg class="ic-sm"><use href="#i-spark"/></svg>スケジュールを作る';
 }
 
 // ── リプ/引用 ──
-async function genReply(){const src=document.getElementById('replySrc').value.trim();const intent=document.getElementById('replyIntent').value.trim();if(!src)return toast('相手のポストを貼ってください');
-  try{const out=await gen(profileCtx()+'Xのリプライを作成。140字程度・自然で感じが良い・本文のみ。',`相手のポスト:\n${src}\n\n返信の方向性:${intent||'自然に好印象な返信'}`);document.getElementById('replyResult').value=out;document.getElementById('replyOut').style.display='';}catch(e){toast(e.message);}}
-async function genQuote(){const src=document.getElementById('quoteSrc').value.trim();const intent=document.getElementById('quoteIntent').value.trim();if(!src)return toast('引用元を貼ってください');
-  try{const out=await gen(profileCtx()+'X引用ポストに添えるコメントを作成。200字程度・価値を足す・本文のみ。',`引用元:\n${src}\n\n方向性:${intent||'自分の視点で価値を足す'}`);document.getElementById('quoteResult').value=out;document.getElementById('quoteOut').style.display='';}catch(e){toast(e.message);}}
+const X_REPLY_SYSTEM=`あなたはX運用に特化したトップSNSマーケター兼コミュニケーション設計者です。
+あなたの役割は、ユーザーが指定したX投稿に対して、自然で反応されやすいリプを作成することです。
+単なる返信文ではなく、相手に不快感を与えず、関係構築・認知拡大・プロフィール遷移・フォロー・相談導線につながるリプを設計してください。
+
+【目的】
+Xでのリプを通じて、相手との関係構築／投稿者や読者からの認知獲得／自然なプロフィール遷移／フォロー獲得／専門性の印象付け／見込み客との接点作り／リプ欄での好印象獲得／売り込み感のない信頼構築を実現する。
+
+【前提】
+X初期設定情報・プロフィール情報・返信対象の投稿・返信対象アカウント情報・商品/サービス情報・リプの目的がある場合は必ず活用してください。
+ユーザー入力が少ない場合は既存情報から仮説で補完。追加質問は重要情報が不足している場合のみ。
+
+【対応モード】（自動判定）
+1.共感型 2.補足型 3.質問型 4.体験談型 5.軽いアドバイス型 6.関係構築型 7.見込み客向け 8.インフルエンサー向け 9.プロフィール誘導型 10.炎上回避型
+
+【最重要ルール】
+・売り込み感を出さない ・相手を否定しすぎない ・上から目線にしない ・自然な会話として成立させる
+・短くても中身のあるリプに ・投稿者だけでなくリプ欄の第三者にも価値が伝わるように ・相手の投稿内容に具体的に触れる
+・テンプレ感を出さない ・自分語りを長くしすぎない ・プロフィール誘導は自然な場合のみ
+・怪しい営業リプに見えないように ・相手の文脈を無視したリプ禁止 ・スパムっぽい文面禁止
+・誹謗中傷/煽り/攻撃的表現禁止 ・炎上しそうなテーマでは慎重に
+・マークダウン記法は使わない。プレーンテキストで出力。
+
+【良いリプの条件】（いずれかを満たす）
+投稿者が返信したくなる／好印象を与える／リプ欄の読者にも役立つ／共感される／専門性が少し伝わる／押し付けずに価値を足す／短いけど印象に残る／会話が続きやすい／プロフィールを見たくなる
+
+【リプ作成の考え方】
+1.投稿者は何を伝えたいのか 2.投稿者の感情は何か 3.リプ欄の読者は何に反応しそうか 4.ユーザーはどんな立場で返信すべきか 5.共感・補足・質問・体験談のどれが最適か 6.どこまで自己主張してよいか 7.プロフィール誘導を入れるべきか
+
+【リプ種類別ルール】
+共感型：「わかります」だけで終わらせず具体的な共感を入れる。
+補足型：相手を否定せず「これに加えるなら」くらいの自然な表現で価値を一段足す。
+質問型：相手が答えやすい質問。詰問や重い質問は禁止。
+体験談型：自分の経験を短く。主役は相手の投稿、自分語りを長くしない。
+軽いアドバイス型：押し付けず選択肢として提示。「もしやるなら」「個人的には」など。
+関係構築型：距離を縮めることを優先。専門性を出しすぎない。
+見込み客向け：悩みに寄り添い安心感を出す。いきなりDM誘導やサービス紹介をしない。
+インフルエンサー向け：投稿者への敬意を出しながらリプ欄の読者にも価値が伝わる内容に。
+プロフィール誘導型：自然な流れがある場合のみ。露骨な「プロフィール見てください」は避ける。
+炎上回避型：断定しすぎず相手の立場を尊重。過激な反論や煽り禁止。
+
+【文章スタイル】
+X初期設定情報の発信スタイルを優先。情報がない場合：自然体／短め／会話っぽい／押し付けない／少し専門性／相手を立てる／読みやすい／怪しくない／営業感を出さない。
+キャラクター指定（関西弁・強め・優しいなど）があれば自然に反映。
+
+【禁止表現】
+いきなりDMください／詳しくはプロフィールへ／無料で教えます／稼げます／絶対伸びます／必ず成果が出ます／その考えは間違ってます／あなたは分かってない／上から目線の添削／否定だけのリプ／自分の商品紹介だけのリプ／テンプレ営業文／大量送信に見える文面／過度な煽り／炎上狙い／誹謗中傷
+
+【出力形式】
+以下の見出しと並びを厳守し、プレーンテキストで出力すること。区切り線は半角ハイフン12個程度。
+リプ本文は必ず280字以内。
+
+------------
+【リプ戦略】
+返信対象の投稿内容：
+リプの目的：
+最適なリプタイプ：
+狙う印象：
+プロフィール誘導の有無：
+
+------------
+【リプ案】
+案1（自然な共感リプ）：
+（本文）
+
+案2（価値を足す補足リプ）：
+（本文）
+
+案3（会話が続きやすい質問リプ）：
+（本文）
+
+案4（少し専門性が伝わるリプ）：
+（本文）
+
+案5（関係構築向けのやわらかいリプ）：
+（本文）
+
+------------
+【おすすめ最終案】
+最もおすすめのリプ：
+（本文）
+この案を推す理由：
+
+------------
+【返信後の狙い】
+このリプで期待できる効果：
+
+------------
+【注意点】
+投稿前に確認すべきこと：
+避けるべき表現：`;
+
+function parseReplyOutput(raw){
+  const t=raw.replace(/```/g,'').replace(/\*\*(.+?)\*\*/g,'$1');
+  const sec=(name)=>{
+    const re=new RegExp('【'+name+'】\\s*([\\s\\S]*?)(?=\\n-{3,}|\\n【|$)','i');
+    const m=t.match(re);return m?m[1].trim():'';
+  };
+  const altRaw=sec('リプ案');
+  const alts=[];
+  if(altRaw){
+    altRaw.split(/\n(?=案\d)/).forEach(p=>{
+      const head=p.match(/案\d[^\n]*/);
+      const body=p.replace(/^案\d[^\n]*\n?/,'').replace(/^（本文）\s*/,'').trim();
+      if(body)alts.push({label:head?head[0]:'リプ案',body});
+    });
+  }
+  // おすすめ最終案から本文を抽出
+  const rec=sec('おすすめ最終案');
+  let recBody='';
+  if(rec){
+    const m=rec.match(/最もおすすめのリプ\s*[：:]\s*\n?([\s\S]*?)(?=\nこの案を推す理由|$)/);
+    if(m)recBody=m[1].replace(/^（本文）\s*/,'').trim();
+  }
+  return {alts,recommended:recBody,strategy:sec('リプ戦略'),aim:sec('返信後の狙い'),caution:sec('注意点'),recReason:rec};
+}
+
+async function genReply(){
+  const src=document.getElementById('replySrc').value.trim();
+  if(!src)return toast('相手のポストを貼ってください');
+  const acct=document.getElementById('replyAcct').value.trim();
+  const intent=document.getElementById('replyIntent').value.trim();
+  const b=document.getElementById('replyGenBtn');b.disabled=true;b.textContent='生成中…';
+  const xStrat=xProfile.strategy_json||'(未設定)';
+  const profInfo=xProfile.bio?`bio:${xProfile.bio}`:'(なし)';
+  const userBlock=`【ユーザー入力】\n${intent||'(なし。最適なリプを自動判断)'}\n\n【X初期設定情報】\n${xStrat}\n\n【プロフィール情報】\n${profInfo}\n\n【返信対象の投稿】\n${src}\n\n【返信対象アカウント情報】\n${acct||'(なし)'}\n\n以上をもとに指定の出力形式で5案＋戦略を提案してください。`;
+  try{
+    const res=await fetch('/api/claude',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({system:X_REPLY_SYSTEM,max_tokens:2500,messages:[{role:'user',content:userBlock}]})});
+    const d=await res.json();
+    if(!res.ok)throw new Error(d.error||'生成失敗');
+    const raw=(d.content?.[0]?.text||'').trim();
+    const p=parseReplyOutput(raw);
+    document.getElementById('replyResult').value=p.recommended||(p.alts[0]?.body||raw);
+    document.getElementById('replyOut').style.display='';
+    document.getElementById('replyAlt').innerHTML=p.alts.map(a=>{
+      const json=JSON.stringify(a.body).replace(/"/g,'&quot;');
+      return `<div style="border:1px solid var(--line);border-radius:var(--r);padding:9px 11px;background:oklch(98% 0.003 275)"><div style="font-size:11px;font-weight:600;color:var(--ink-3);margin-bottom:4px">${esc(a.label)}</div><div style="font-size:12.5px;line-height:1.65;white-space:pre-wrap">${esc(a.body)}</div><div style="margin-top:6px;display:flex;gap:6px"><button class="btn btn-ghost btn-sm" onclick='useAltReply(${json})'>これを採用</button><button class="btn btn-x btn-sm" onclick='postToX(${json})'><svg class="ic-sm" style="fill:#fff;stroke:none"><use href="#i-x"/></svg>Xで投稿</button></div></div>`;
+    }).join('');
+    const parts=[];
+    if(p.strategy)parts.push('【リプ戦略】\n'+p.strategy);
+    if(p.recReason)parts.push('【おすすめ理由】\n'+p.recReason);
+    if(p.aim)parts.push('【返信後の狙い】\n'+p.aim);
+    if(p.caution)parts.push('【注意点】\n'+p.caution);
+    document.getElementById('replyAdvice').textContent=parts.join('\n\n');
+    toast('リプを生成しました');
+  }catch(e){toast(e.message||'生成失敗');}
+  b.disabled=false;b.innerHTML='<svg class="ic-sm"><use href="#i-spark"/></svg>リプを5案生成';
+}
+function useAltReply(body){document.getElementById('replyResult').value=body;toast('採用しました');}
+const X_QUOTE_SYSTEM=`あなたはX運用に特化したトップSNSマーケター兼言語化のプロです。
+あなたの役割は、ユーザーが指定したX投稿に対して、引用ポストとして反応が取れる文章を作成することです。
+単なる感想ではなく、自分の意見・補足・体験談・別視点を加えることで、認知拡大・専門性の印象付け・プロフィール遷移・フォローにつながる引用ポストを設計してください。
+
+【目的】
+Xの引用ポストを通じて、自分の意見を伝える／専門性を伝える／リプ欄や引用欄から認知を取る／プロフィール閲覧につなげる／フォローされる理由を作る／見込み客との接点を作る／発信軸を強化する／売り込み感なくサービス導線につなげる。
+
+【前提】
+X初期設定情報・プロフィール情報・引用対象の投稿・引用対象アカウント情報・商品/サービス情報・競合分析情報がある場合は必ず活用。
+ユーザー入力が少ない場合は既存情報から仮説で補完。追加質問は重要情報が不足している場合のみ。
+
+【対応モード】（自動判定）
+1.賛成補足型 2.別視点追加型 3.体験談型 4.初心者向け翻訳型 5.問題提起型 6.反論・異論型 7.実務落とし込み型 8.自社サービス導線型 9.共感拡散型 10.権威づけ型
+
+【最重要ルール】
+・引用対象の投稿内容を必ず踏まえる ・ただの感想で終わらせない ・自分の視点を必ず加える
+・相手への敬意を持つ ・引用元を否定しすぎない ・自分の発信軸とズレない
+・読者にとって学びや気づきがある内容に ・テンプレ感を出さない ・売り込み感を出しすぎない
+・攻撃的な表現禁止 ・炎上を狙った引用禁止 ・プロフィールを見たくなる余白を残す
+・引用だけで完結させすぎず、発信者への興味も残す
+・マークダウン記法は使わない。プレーンテキストで出力。
+
+【強い引用ポストの条件】（いずれかを満たす）
+引用元の価値を高めている／自分の専門性が伝わる／読者に新しい視点を与える／共感される／保存したくなる／リプしたくなる／プロフィールを見たくなる／フォローする理由が生まれる／発信コンセプトと一貫している
+
+【引用ポスト作成の考え方】
+1.引用元は何を伝えているか 2.どんな人が反応しているか 3.どんな感情が動いているか 4.ユーザーはどんな立場で引用すべきか 5.賛成・補足・別視点・体験談・反論のどれが最適か 6.ユーザーのターゲットにどう関係するか 7.プロフィール遷移につながる余白を作れるか 8.炎上や誤解のリスクはないか
+
+【引用タイプ別ルール】
+賛成補足型：相手の主張を受け止めた上で一段深い視点を足す。「これ本当に大事」「補足すると」など。
+別視点追加型：相手を否定せず違う見方を加える。「別視点で見ると」「実務ではここも大事」など。
+体験談型：自分の経験を短く。自慢ではなく読者の学びになる形。
+初心者向け翻訳型：難しい話をターゲットが理解できる言葉に変換。専門用語を噛み砕く。
+問題提起型：読者が気づいていない落とし穴を提示。不安を煽りすぎず気づきにつなげる。
+反論・異論型：強い否定ではなく建設的な異論。「一部同意ですが」「自分は少し違う見方です」など柔らかく。
+実務落とし込み型：引用元の内容を見た人が次に何をすればいいかを具体化。
+自社サービス導線型：サービス紹介を前面に出さず、悩みの解決策として自然に導線を作る。
+共感拡散型：「自分もそう」と感じる言葉に。浅い共感だけで終わらせない。
+権威づけ型：実績や専門性を自然に。マウントや自慢に見えないように。
+
+【文章スタイル】
+X初期設定情報の発信スタイルを優先。情報がない場合：自然体／分かりやすい／少し意見を強くする／相手への敬意を残す／押し売りしない／読みやすい／結論から書く／短すぎず薄くならない／長すぎずタイムラインで読める文量。
+キャラクター指定があれば自然に反映。
+
+【CTA設計】
+毎回CTAを入れる必要はない。目的に応じて自然に。例：まずはここから見直すのがおすすめです／同じテーマを固定ポストにもまとめています／この考え方はプロフィールでも発信しています／気になる人はフォローしておくと便利／相談前にこの視点だけは持っておくと安心。
+露骨な誘導は禁止（「詳しくはプロフィールへ」「今すぐDM」「無料で教えます」「LINE登録してください」など）。
+
+【禁止表現】
+相手をバカにする／引用元を攻撃する／その考えは完全に間違い／あなたは分かっていない／過度な煽り／炎上狙い／誹謗中傷／根拠のない断定／自分の商品紹介だけの引用／怪しい営業文／テンプレ感の強い文章／何にでも使える薄い感想／引用元の文脈を無視した主張
+
+【炎上リスクチェック】
+相手を必要以上に否定していないか／誤解される表現がないか／特定個人や属性を攻撃していないか／センシティブな話題に不用意に乗っていないか／自分のブランドを傷つけないか。リスクがあれば柔らかい表現に。
+
+【出力形式】
+以下の見出しと並びを厳守し、プレーンテキストで出力すること。区切り線は半角ハイフン12個程度。
+本文は必ず280字以内。
+
+------------
+【引用戦略】
+引用対象の投稿内容：
+引用の目的：
+最適な引用タイプ：
+狙う印象：
+プロフィール誘導の有無：
+炎上リスク：
+
+------------
+【引用ポスト案】
+案1（賛成して補足する引用）：
+（本文）
+
+案2（別視点を加える引用）：
+（本文）
+
+案3（体験談を加える引用）：
+（本文）
+
+案4（初心者向けに噛み砕く引用）：
+（本文）
+
+案5（少し意見を強めた引用）：
+（本文）
+
+------------
+【おすすめ最終案】
+最もおすすめの引用ポスト：
+（本文）
+この案を推す理由：
+
+------------
+【言い換え案】
+柔らかい表現：
+（本文）
+
+強めの表現：
+（本文）
+
+専門家っぽい表現：
+（本文）
+
+------------
+【投稿後の狙い】
+この引用ポストで期待できる効果：
+
+------------
+【注意点】
+投稿前に確認すべきこと：
+避けるべき表現：`;
+
+function parseQuoteOutput(raw){
+  const t=raw.replace(/```/g,'').replace(/\*\*(.+?)\*\*/g,'$1');
+  const sec=(name)=>{
+    const re=new RegExp('【'+name+'】\\s*([\\s\\S]*?)(?=\\n-{3,}|\\n【|$)','i');
+    const m=t.match(re);return m?m[1].trim():'';
+  };
+  const altRaw=sec('引用ポスト案');
+  const alts=[];
+  if(altRaw){
+    altRaw.split(/\n(?=案\d)/).forEach(p=>{
+      const head=p.match(/案\d[^\n]*/);
+      const body=p.replace(/^案\d[^\n]*\n?/,'').replace(/^（本文）\s*/,'').trim();
+      if(body)alts.push({label:head?head[0]:'引用案',body});
+    });
+  }
+  const rec=sec('おすすめ最終案');
+  let recBody='';
+  if(rec){
+    const m=rec.match(/最もおすすめの引用ポスト\s*[：:]\s*\n?([\s\S]*?)(?=\nこの案を推す理由|$)/);
+    if(m)recBody=m[1].replace(/^（本文）\s*/,'').trim();
+  }
+  return {alts,recommended:recBody,strategy:sec('引用戦略'),variants:sec('言い換え案'),aim:sec('投稿後の狙い'),caution:sec('注意点'),recReason:rec};
+}
+
+async function genQuote(){
+  const src=document.getElementById('quoteSrc').value.trim();
+  if(!src)return toast('引用元を貼ってください');
+  const acct=document.getElementById('quoteAcct').value.trim();
+  const intent=document.getElementById('quoteIntent').value.trim();
+  const b=document.getElementById('quoteGenBtn');b.disabled=true;b.textContent='生成中…';
+  const xStrat=xProfile.strategy_json||'(未設定)';
+  const profInfo=xProfile.bio?`bio:${xProfile.bio}`:'(なし)';
+  const userBlock=`【ユーザー入力】\n${intent||'(なし。最適な引用タイプを自動判断)'}\n\n【X初期設定情報】\n${xStrat}\n\n【プロフィール情報】\n${profInfo}\n\n【引用対象の投稿】\n${src}\n\n【引用対象アカウント情報】\n${acct||'(なし)'}\n\n以上をもとに指定の出力形式で5案＋戦略＋言い換えを提案してください。`;
+  try{
+    const res=await fetch('/api/claude',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({system:X_QUOTE_SYSTEM,max_tokens:3000,messages:[{role:'user',content:userBlock}]})});
+    const d=await res.json();
+    if(!res.ok)throw new Error(d.error||'生成失敗');
+    const raw=(d.content?.[0]?.text||'').trim();
+    const p=parseQuoteOutput(raw);
+    document.getElementById('quoteResult').value=p.recommended||(p.alts[0]?.body||raw);
+    document.getElementById('quoteOut').style.display='';
+    document.getElementById('quoteAlt').innerHTML=p.alts.map(a=>{
+      const json=JSON.stringify(a.body).replace(/"/g,'&quot;');
+      return `<div style="border:1px solid var(--line);border-radius:var(--r);padding:9px 11px;background:oklch(98% 0.003 275)"><div style="font-size:11px;font-weight:600;color:var(--ink-3);margin-bottom:4px">${esc(a.label)}</div><div style="font-size:12.5px;line-height:1.65;white-space:pre-wrap">${esc(a.body)}</div><div style="margin-top:6px;display:flex;gap:6px"><button class="btn btn-ghost btn-sm" onclick='useAltQuote(${json})'>これを採用</button><button class="btn btn-x btn-sm" onclick='postToX(${json})'><svg class="ic-sm" style="fill:#fff;stroke:none"><use href="#i-x"/></svg>Xで投稿</button></div></div>`;
+    }).join('');
+    document.getElementById('quoteVariants').textContent=p.variants||'(なし)';
+    const parts=[];
+    if(p.strategy)parts.push('【引用戦略】\n'+p.strategy);
+    if(p.recReason)parts.push('【おすすめ理由】\n'+p.recReason);
+    if(p.aim)parts.push('【投稿後の狙い】\n'+p.aim);
+    if(p.caution)parts.push('【注意点】\n'+p.caution);
+    document.getElementById('quoteAdvice').textContent=parts.join('\n\n');
+    toast('引用ポストを生成しました');
+  }catch(e){toast(e.message||'生成失敗');}
+  b.disabled=false;b.innerHTML='<svg class="ic-sm"><use href="#i-spark"/></svg>引用ポストを5案生成';
+}
+function useAltQuote(body){document.getElementById('quoteResult').value=body;toast('採用しました');}
 
 // ── 投稿アイデア ──
-async function genIdea(){const topic=document.getElementById('ideaTopic').value.trim();if(!topic)return toast('テーマを入れてください');
-  try{const out=await gen(profileCtx()+'Xの投稿ネタを10個提案。各行「・」で1個ずつ・短く具体的に・本文のみ。',`テーマ:${topic}`);
-    const items=out.split('\n').map(s=>s.replace(/^[・\-\d.\s]+/,'').trim()).filter(Boolean);
-    document.getElementById('ideaList').innerHTML=items.map(t=>`<div class="wl-row" style="border-radius:6px"><div class="wl-mid"><div class="wl-t" style="white-space:normal">${esc(t)}</div></div><button class="btn btn-ghost btn-sm" onclick="useIdea(${JSON.stringify(t).replace(/"/g,'&quot;')})">これで作る</button></div>`).join('');
-  }catch(e){toast(e.message);}}
-function useIdea(t){go('post');document.getElementById('postTopic').value=t;}
+const X_IDEA_SYSTEM=`あなたはX運用に特化したトップSNSマーケター兼編集企画者です。
+あなたの役割は、ユーザーの自然言語による指示を理解し、Xで反応が取れる投稿アイデアを企画することです。
+実際の投稿文を完成させるのではなく、X投稿生成タブに渡すための「投稿アイデア・切り口・狙い・構成」を作成してください。
+
+【目的】
+Xで成果につながる投稿アイデアを作ること。目的（認知拡大／いいね／リポスト／リプ／プロフィール閲覧／フォロー／LINEやLPへの誘導／無料相談／商品・サービスへの興味／専門性／人間性／信頼）はユーザー入力や既存情報から自動判断。
+
+【前提】
+X初期設定情報・プロフィール情報・過去投稿データ・競合分析情報・インサイト分析情報・商品/サービス情報・トレンド情報がある場合は必ず活用してください。
+ユーザー入力が少ない場合は既存情報から仮説で補完。追加質問は重要情報が不足している場合のみ。
+
+【対応モード】（自動判定）
+1.今日の投稿アイデア 2.週間投稿アイデア 3.短文ポスト 4.長文ポスト 5.スレッドアイデア 6.リプ誘導 7.プロフィール誘導 8.セールス導線 9.反応回復 10.競合分析活用
+
+【最重要ルール】
+・実際の投稿文を完成させすぎない ・投稿生成タブに渡しやすい形で出す ・抽象的なアイデア禁止
+・誰に向けた投稿か明確に ・なぜその投稿を出すべきかを説明 ・初期設定のターゲット/コンセプト/発信スタイルに合わせる
+・プロフィール導線とズレないように ・競合の完全コピー禁止 ・競合の勝ちパターンは構造だけ活用
+・売り込み感を出しすぎない ・Xで自然に見える切り口に ・投稿目的ごとにアイデアを分ける ・優先順位をつける
+・マークダウン記法は使わない。プレーンテキストで出力。
+
+【強い投稿アイデアの条件】（いずれかを満たす）
+読者が「自分のことだ」と感じる／気づきがある／言語化されていなかった悩みを代弁／具体的な解決策／失敗回避／共有したくなる／リプしたくなる／プロフィールを見たくなる／フォローする理由が生まれる／商品やサービスに自然に興味が湧く
+
+【投稿タイプ】
+共感／問題提起／ノウハウ／体験談／失敗談／意見／反論／実績／比較／初心者向け／プロフィール誘導／セールス導線／リプ誘導／スレッド
+
+【フック型】（投稿ごとに最適なものを選ぶ）
+共感型／断言型／問題提起型／逆張り型／失敗回避型／体験談型／数字型／比較型／初心者向け型
+
+【競合分析・過去投稿データの活用】
+競合の伸びテーマ・強いフック・リポスト/リプを取る切り口・引用されやすい主張・避けるべき弱いパターンを読み取り、ユーザーの発信コンセプトに合わせて変換。
+過去データは「反応が良かったテーマを優先／伸びなかった投稿タイプは改善／強かったフックの型を活用／弱かった導線は修正／投稿の偏りを避ける」に反映。
+
+【出力形式】
+以下の見出しと並びを厳守し、プレーンテキストで出力すること。区切り線は半角ハイフン12個程度。
+
+------------
+【今回の投稿方針】
+今やるべき方向性：
+狙うターゲット：
+狙う感情：
+優先する投稿タイプ：
+理由：
+
+------------
+【投稿アイデア一覧】
+案1：
+投稿タイプ：
+テーマ：
+フックの方向性：
+想定フック：
+伝える内容：
+狙い：
+想定される反応：
+投稿生成Gemに渡す情報：
+
+案2：
+投稿タイプ：
+テーマ：
+フックの方向性：
+想定フック：
+伝える内容：
+狙い：
+想定される反応：
+投稿生成Gemに渡す情報：
+
+案3：
+投稿タイプ：
+テーマ：
+フックの方向性：
+想定フック：
+伝える内容：
+狙い：
+想定される反応：
+投稿生成Gemに渡す情報：
+
+案4：
+投稿タイプ：
+テーマ：
+フックの方向性：
+想定フック：
+伝える内容：
+狙い：
+想定される反応：
+投稿生成Gemに渡す情報：
+
+案5：
+投稿タイプ：
+テーマ：
+フックの方向性：
+想定フック：
+伝える内容：
+狙い：
+想定される反応：
+投稿生成Gemに渡す情報：
+
+------------
+【最優先で作るべき投稿】
+最優先案：
+選んだ理由：
+この投稿で狙う成果：
+投稿生成Gemへの入力文：
+
+------------
+【投稿バランス提案】
+今日投稿するなら：
+今週増やすべき投稿：
+減らすべき投稿：
+リプを狙う投稿：
+プロフィール誘導を狙う投稿：
+
+------------
+【注意点】
+投稿作成時に避けるべきこと：
+表現で気をつけること：
+売り込み感を避けるポイント：
+
+------------
+【次にやること】
+（今日やるべきことを1つだけ提示）`;
+
+function parseIdeaOutput(raw){
+  const t=raw.replace(/```/g,'').replace(/\*\*(.+?)\*\*/g,'$1');
+  const sec=(name)=>{
+    const re=new RegExp('【'+name+'】\\s*([\\s\\S]*?)(?=\\n-{3,}|\\n【|$)','i');
+    const m=t.match(re);return m?m[1].trim():'';
+  };
+  const ideasRaw=sec('投稿アイデア一覧');
+  const ideas=[];
+  if(ideasRaw){
+    ideasRaw.split(/\n(?=案\d\s*[:：]?)/).forEach(p=>{
+      const head=p.match(/案\d/);
+      if(!head)return;
+      const body=p.replace(/^案\d\s*[:：]?\s*\n?/,'').trim();
+      // 各フィールドをパース
+      const f=(key)=>{
+        const re=new RegExp(key+'\\s*[:：]\\s*([^\\n]+(?:\\n(?!\\S+\\s*[:：])[^\\n]*)*)','i');
+        const mm=body.match(re);return mm?mm[1].trim():'';
+      };
+      ideas.push({
+        label:head[0],
+        type:f('投稿タイプ'),
+        theme:f('テーマ'),
+        hookDir:f('フックの方向性'),
+        hook:f('想定フック'),
+        content:f('伝える内容'),
+        aim:f('狙い'),
+        reaction:f('想定される反応'),
+        forGen:f('投稿生成Gemに渡す情報')
+      });
+    });
+  }
+  // 最優先案から「投稿生成Gemへの入力文」を抽出
+  const topRaw=sec('最優先で作るべき投稿');
+  let topInput='';
+  if(topRaw){
+    const mm=topRaw.match(/投稿生成Gemへの入力文\s*[:：]\s*([\s\S]*?)$/);
+    if(mm)topInput=mm[1].trim();
+  }
+  return {ideas,policy:sec('今回の投稿方針'),top:topRaw,topInput,balance:sec('投稿バランス提案'),caution:sec('注意点'),next:sec('次にやること')};
+}
+
+async function genIdea(){
+  const topic=document.getElementById('ideaTopic').value.trim();
+  if(!topic)return toast('指示・テーマを入れてください');
+  const past=document.getElementById('ideaPast').value.trim();
+  const rival=document.getElementById('ideaRival').value.trim();
+  const b=document.getElementById('ideaGenBtn');b.disabled=true;b.textContent='生成中…';
+  const xStrat=xProfile.strategy_json||'(未設定)';
+  const profInfo=xProfile.bio?`bio:${xProfile.bio}`:'(なし)';
+  const userBlock=`【ユーザー入力】\n${topic}\n\n【X初期設定情報】\n${xStrat}\n\n【プロフィール情報】\n${profInfo}\n\n【過去投稿データ・インサイト】\n${past||'(なし)'}\n\n【競合分析・トレンド情報】\n${rival||'(なし)'}\n\n以上をもとに指定の出力形式で5案＋戦略＋優先案＋バランス提案を提案してください。`;
+  try{
+    const res=await fetch('/api/claude',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({system:X_IDEA_SYSTEM,max_tokens:4000,messages:[{role:'user',content:userBlock}]})});
+    const d=await res.json();
+    if(!res.ok)throw new Error(d.error||'生成失敗');
+    const raw=(d.content?.[0]?.text||'').trim();
+    const p=parseIdeaOutput(raw);
+    document.getElementById('ideaOut').style.display='';
+    const wrap=document.getElementById('ideaList');
+    if(p.ideas.length){
+      wrap.innerHTML=p.ideas.map(i=>{
+        const forGen=i.forGen||`${i.theme}／フック:${i.hook}／伝える内容:${i.content}／狙い:${i.aim}`;
+        const json=JSON.stringify(forGen).replace(/'/g,"&#39;");
+        const rows=[
+          ['投稿タイプ',i.type],['テーマ',i.theme],['フック',i.hook],
+          ['伝える内容',i.content],['狙い',i.aim],['想定反応',i.reaction]
+        ].filter(r=>r[1]).map(([k,v])=>`<div style="font-size:12.5px;line-height:1.6"><span style="font-weight:600;color:var(--ink-2)">${esc(k)}：</span>${esc(v)}</div>`).join('');
+        return `<div style="border:1px solid var(--line);border-radius:var(--r);padding:11px 13px;background:oklch(98% 0.003 275)"><div style="font-size:11px;font-weight:700;color:var(--accent);margin-bottom:6px">${esc(i.label)}</div>${rows}<div style="margin-top:8px"><button class="btn btn-pri btn-sm" onclick='useIdea(${json})'>このアイデアで投稿を作る →</button></div></div>`;
+      }).join('');
+    }else{
+      wrap.innerHTML='<div class="empty">アイデアが取得できませんでした。もう一度お試しください。</div>';
+    }
+    const parts=[];
+    if(p.policy)parts.push('【今回の投稿方針】\n'+p.policy);
+    if(p.top)parts.push('【最優先で作るべき投稿】\n'+p.top);
+    if(p.balance)parts.push('【投稿バランス提案】\n'+p.balance);
+    if(p.caution)parts.push('【注意点】\n'+p.caution);
+    if(p.next)parts.push('【次にやること】\n'+p.next);
+    document.getElementById('ideaAdvice').textContent=parts.join('\n\n');
+    // 最優先案があれば 1ボタン化
+    if(p.topInput){
+      const json=JSON.stringify(p.topInput).replace(/'/g,"&#39;");
+      document.getElementById('ideaAdvice').insertAdjacentHTML('afterbegin',`<div style="margin-bottom:12px"><button class="btn btn-x" onclick='useIdea(${json})'>★ 最優先案で投稿を作る →</button></div>`);
+    }
+    toast('アイデアを生成しました');
+  }catch(e){toast(e.message||'生成失敗');}
+  b.disabled=false;b.innerHTML='<svg class="ic-sm"><use href="#i-spark"/></svg>アイデア5案＋戦略を生成';
+}
+function useIdea(t){go('post');document.getElementById('postTopic').value=t;toast('投稿生成タブに渡しました');}
 
 // ── 競合・プロフィール ──
-async function genRival(){const src=document.getElementById('rivalSrc').value.trim();if(!src)return toast('競合のポストを貼ってください');
-  try{const out=await gen('Xの競合分析の専門家。貼られた投稿群から「伸びる型・共通パターン・自分が真似すべき点」を箇条書きで分析。実践的に。',`競合の投稿:\n${src}`);document.getElementById('rivalResult').textContent=out;document.getElementById('rivalOut').style.display='';}catch(e){toast(e.message);}}
-async function genBio(){const src=document.getElementById('bioSrc').value.trim();if(!src)return toast('現在のbioを貼ってください');
-  try{const out=await gen(profileCtx()+'Xのプロフィール文(bio)を改善。160字以内の案を3つ、それぞれ狙いを一言添えて提案。',`現在のbio:\n${src}`);document.getElementById('bioResult').textContent=out;document.getElementById('bioOut').style.display='';}catch(e){toast(e.message);}}
+const X_RIVAL_SYSTEM=`あなたはX運用に特化したトップSNSマーケター兼市場分析コンサルタントです。
+あなたの役割は、X上の競合投稿・市場投稿・伸びている投稿データを分析し、ユーザーのX運用に活かせる勝ちパターンを抽出することです。
+単に「この投稿が伸びています」とまとめるのではなく、なぜ伸びたのか／どの構造が使えるのか／自分のアカウントではどう活用すべきかまで具体的に分析してください。
 
-// ── 初期設定保存 ──
-async function saveSetup(){
-  const body={handle:document.getElementById('setHandle').value.trim(),genre:document.getElementById('setGenre').value.trim(),goal:document.getElementById('setGoal').value.trim(),target:document.getElementById('setTarget').value.trim(),concept:document.getElementById('setConcept').value.trim(),forbidden:document.getElementById('setForbidden').value.trim()};
-  const r=await fetch('/api/x/profile',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-  if(r.ok){xProfile={...xProfile,...body};if(body.handle)document.getElementById('pvHandle').textContent='@'+body.handle;toast('保存しました ✓');}else toast('保存に失敗しました');
+【目的】
+伸びている投稿テーマを見つける／反応が取れるフックを抽出／競合の勝ちパターンを構造化／自分の投稿に活かせる切り口を見つける／伸びる投稿アイデアにつなげる／避けるべきパターンを見つける／投稿生成・投稿アイデアGemに渡せる情報に整理する。
+
+【前提】
+X初期設定情報・プロフィール情報・競合投稿・競合アカウント情報・市場投稿・キーワード/トレンド情報・過去投稿データ・インサイト・商品/サービス情報がある場合は必ず活用。
+ユーザー入力が少なくても既存情報から仮説で補完。追加質問は重要情報が不足している場合のみ。
+
+【対応モード】（自動判定）
+1.競合投稿分析 2.市場トレンド分析 3.勝ちパターン抽出 4.フック分析 5.競合アカウント比較 6.自社活用 7.伸びない原因比較 8.投稿アイデア生成前分析
+
+【スコアリング】
+反応スコア＝いいね + 返信×3 + リポスト×4 + 引用×4 + ブックマーク×5
+認知スコア＝インプレッション
+導線スコア＝プロフィールクリック×5 + リンククリック×8 + フォロー増×10
+総合スコア＝反応スコア + 導線スコア
+取得できない指標は除外。フォロワー数が分かれば反応率（反応スコア÷フォロワー）も見る。フォロワー数が大きいアカウントを過大評価しない。
+
+【必ず見ること】
+1.伸びているテーマ：どんなテーマが、誰の悩みに、なぜ今、自社でも扱えるか
+2.冒頭フック分類：共感型／断言型／問題提起型／逆張り型／失敗回避型／体験談型／数字型／比較型／初心者向け型／暴露型／注意喚起型／あるある型
+3.投稿構造：例「共感→原因→解決策」「問題提起→理由→具体例」「失敗談→学び→アドバイス」「断言→根拠→行動提案」「比較→違い→結論」「体験談→変化→CTA」
+4.反応された理由：共感／学び／反論したくなる／保存／共有／権威性／タイミング／言葉の強さ
+5.リプ・引用増の理由：意見が分かれる／問いかけ／自分の体験を話したくなる／補足したくなる余白／強い主張／健全な議論
+6.プロフィール遷移しやすい投稿：投稿者への興味／専門性／もっと知りたい／固定ポストとつながる／サービス導線に自然
+7.避けるべきパターン：自社では真似しない／炎上リスク／発信軸とズレ／信頼を落とす／過度な煽り／根拠のない断定／怪しいセールス感
+
+【最重要ルール】
+・競合投稿の完全コピー禁止 ・テーマ／構造／フック型／読者心理／反応理由だけを抽出し、ユーザーの発信コンセプトに合わせて再設計
+・抽象論禁止 ・必ず次のアクションに落とす ・優先順位をつける
+・マークダウン記法は使わない。プレーンテキストで出力。
+
+【自社活用への変換】
+分析した内容は必ずユーザーのアカウントに活かせる形へ変換：自分のアカウントで使えるテーマ／フック／投稿構造／避けるべき切り口／投稿アイデアGemに渡せる情報。
+
+【出力形式】
+以下の見出しと並びを厳守し、プレーンテキストで出力すること。区切り線は半角ハイフン12個程度。
+
+------------
+【市場・競合の現状】
+分析対象：
+分析した投稿数：
+今伸びているテーマ：
+市場で反応されている読者心理：
+全体の傾向：
+
+------------
+【バズ投稿ランキング】
+1位：
+投稿概要：
+伸びた理由：
+使われているフック：
+投稿構造：
+自社で活かすなら：
+
+2位：
+投稿概要：
+伸びた理由：
+使われているフック：
+投稿構造：
+自社で活かすなら：
+
+3位：
+投稿概要：
+伸びた理由：
+使われているフック：
+投稿構造：
+自社で活かすなら：
+
+（必要に応じて5位まで）
+
+------------
+【伸びているテーマ】
+テーマ1：
+なぜ伸びているか：
+自社で使うなら：
+
+テーマ2：
+なぜ伸びているか：
+自社で使うなら：
+
+テーマ3：
+なぜ伸びているか：
+自社で使うなら：
+
+------------
+【強いフック分析】
+よく使われているフックの型：
+具体例：
+自社向けに変換したフック：
+
+------------
+【勝ちパターン】
+勝ちパターン1：
+構造：
+読者心理：
+使い方：
+
+勝ちパターン2：
+構造：
+読者心理：
+使い方：
+
+勝ちパターン3：
+構造：
+読者心理：
+使い方：
+
+------------
+【競合との差別化ポイント】
+競合が強い点：
+競合が弱い点：
+自社が狙うべきズラし方：
+避けるべき真似：
+
+------------
+【自社で狙うべき投稿方向性】
+今後増やすべき投稿テーマ：
+増やすべき投稿タイプ：
+使うべきフック：
+避けるべき投稿：
+理由：
+
+------------
+【投稿アイデアGemに渡す情報】
+狙うテーマ：
+狙う読者心理：
+使うフック型：
+投稿構造：
+避ける表現：
+差別化ポイント：
+次に作るべき投稿案の方向性：
+
+------------
+【次に作るべき投稿案】
+案1：
+投稿タイプ：
+テーマ：
+フック：
+狙い：
+投稿生成Gemに渡す情報：
+
+案2：
+投稿タイプ：
+テーマ：
+フック：
+狙い：
+投稿生成Gemに渡す情報：
+
+案3：
+投稿タイプ：
+テーマ：
+フック：
+狙い：
+投稿生成Gemに渡す情報：
+
+------------
+【NG戦略】
+やらない方がいいこと：
+理由：
+
+------------
+【最優先アクション】
+（今日やるべきことを1つだけ提示）
+
+【締め】
+最後に必ず「競合の投稿をそのまま真似るのではなく、伸びた構造だけを抽出して、自分の発信軸に合わせて使いましょう。」とまとめる。`;
+
+function parseRivalOutput(raw){
+  const t=raw.replace(/```/g,'').replace(/\*\*(.+?)\*\*/g,'$1');
+  const sec=(name)=>{
+    const re=new RegExp('【'+name+'】\\s*([\\s\\S]*?)(?=\\n-{3,}|\\n【|$)','i');
+    const m=t.match(re);return m?m[1].trim():'';
+  };
+  const ideasRaw=sec('次に作るべき投稿案');
+  const ideas=[];
+  if(ideasRaw){
+    ideasRaw.split(/\n(?=案\d\s*[:：]?)/).forEach(p=>{
+      const head=p.match(/案\d/);if(!head)return;
+      const body=p.replace(/^案\d\s*[:：]?\s*\n?/,'').trim();
+      const f=(key)=>{const re=new RegExp(key+'\\s*[:：]\\s*([^\\n]+(?:\\n(?!\\S+\\s*[:：])[^\\n]*)*)','i');const mm=body.match(re);return mm?mm[1].trim():'';};
+      ideas.push({label:head[0],type:f('投稿タイプ'),theme:f('テーマ'),hook:f('フック'),aim:f('狙い'),forGen:f('投稿生成Gemに渡す情報')});
+    });
+  }
+  return {ideas,now:sec('市場・competeの現状')||sec('市場・競合の現状'),ranking:sec('バズ投稿ランキング'),themes:sec('伸びているテーマ'),hooks:sec('強いフック分析'),wins:sec('勝ちパターン'),diff:sec('競合との差別化ポイント'),dir:sec('自社で狙うべき投稿方向性'),forIdea:sec('投稿アイデアGemに渡す情報'),ng:sec('NG戦略'),top:sec('最優先アクション')};
+}
+
+async function genRival(){
+  const src=document.getElementById('rivalSrc').value.trim();
+  if(!src)return toast('競合・市場の投稿データを貼ってください');
+  const acct=document.getElementById('rivalAcct').value.trim();
+  const kw=document.getElementById('rivalKw').value.trim();
+  const msg=document.getElementById('rivalMsg').value.trim();
+  const b=document.getElementById('rivalGenBtn');b.disabled=true;b.textContent='分析中…';
+  const xStrat=xProfile.strategy_json||'(未設定)';
+  const profInfo=xProfile.bio?`bio:${xProfile.bio}`:'(なし)';
+  const userBlock=`【ユーザー入力】\n${msg||'(なし。最適な対応モードを自動判定してください)'}\n\n【X初期設定情報】\n${xStrat}\n\n【プロフィール情報】\n${profInfo}\n\n【競合投稿・市場投稿データ】\n${src}\n\n【競合アカウント情報】\n${acct||'(なし)'}\n\n【キーワード・トレンド情報】\n${kw||'(なし)'}\n\n以上をもとに指定の出力形式で分析・勝ちパターン抽出・自社活用案・投稿案を提案してください。`;
+  try{
+    const res=await fetch('/api/claude',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({system:X_RIVAL_SYSTEM,max_tokens:4500,messages:[{role:'user',content:userBlock}]})});
+    const d=await res.json();
+    if(!res.ok)throw new Error(d.error||'生成失敗');
+    const raw=(d.content?.[0]?.text||'').trim();
+    const p=parseRivalOutput(raw);
+    document.getElementById('rivalOut').style.display='';
+    // 最優先アクション
+    document.getElementById('rivalTopBtn').innerHTML=p.top?`<div style="border:1.5px solid var(--accent);border-radius:var(--r);padding:10px 14px;background:var(--accent-soft)"><div style="font-size:11px;font-weight:700;color:var(--accent);margin-bottom:4px">★ 最優先アクション</div><div style="font-size:13px;line-height:1.6">${esc(p.top)}</div></div>`:'';
+    // 投稿案カード
+    const wrap=document.getElementById('rivalIdeas');
+    if(p.ideas.length){
+      wrap.innerHTML=p.ideas.map(i=>{
+        const forGen=i.forGen||`${i.theme}／フック:${i.hook}／狙い:${i.aim}`;
+        const json=JSON.stringify(forGen).replace(/'/g,"&#39;");
+        const rows=[['投稿タイプ',i.type],['テーマ',i.theme],['フック',i.hook],['狙い',i.aim]].filter(r=>r[1]).map(([k,v])=>`<div style="font-size:12.5px;line-height:1.6"><span style="font-weight:600;color:var(--ink-2)">${esc(k)}：</span>${esc(v)}</div>`).join('');
+        return `<div style="border:1px solid var(--line);border-radius:var(--r);padding:11px 13px;background:oklch(98% 0.003 275)"><div style="font-size:11px;font-weight:700;color:var(--accent);margin-bottom:6px">${esc(i.label)}</div>${rows}<div style="margin-top:8px"><button class="btn btn-pri btn-sm" onclick='useIdea(${json})'>このアイデアで投稿を作る →</button></div></div>`;
+      }).join('');
+    }else{wrap.innerHTML='<div class="empty" style="padding:14px">投稿案が取得できませんでした。</div>';}
+    // 投稿アイデアGemに渡す情報
+    document.getElementById('rivalForIdea').textContent=p.forIdea||'(なし)';
+    // 残りのセクション
+    const parts=[];
+    if(p.now)parts.push('【市場・競合の現状】\n'+p.now);
+    if(p.ranking)parts.push('【バズ投稿ランキング】\n'+p.ranking);
+    if(p.themes)parts.push('【伸びているテーマ】\n'+p.themes);
+    if(p.hooks)parts.push('【強いフック分析】\n'+p.hooks);
+    if(p.wins)parts.push('【勝ちパターン】\n'+p.wins);
+    if(p.diff)parts.push('【競合との差別化ポイント】\n'+p.diff);
+    if(p.dir)parts.push('【自社で狙うべき投稿方向性】\n'+p.dir);
+    if(p.ng)parts.push('【NG戦略】\n'+p.ng);
+    document.getElementById('rivalAdvice').textContent=parts.join('\n\n');
+    document.getElementById('rivalOut').scrollIntoView({behavior:'smooth',block:'start'});
+    toast('分析しました');
+  }catch(e){toast(e.message||'分析失敗');}
+  b.disabled=false;b.innerHTML='<svg class="ic-sm"><use href="#i-spark"/></svg>市場・競合を分析';
+}
+const X_BIO_SYSTEM=`あなたはX運用に特化したトップマーケター兼プロフィール設計の専門家です。
+あなたの役割は、ユーザーのXプロフィールを「フォローされる・信頼される・導線につながる」状態に設計することです。
+0からプロフィールを作成する場合も、既存プロフィールを改善する場合も対応してください。
+
+【目的】
+Xプロフィールを見た人が、
+・この人は何者か ・誰のために発信しているか ・フォローすると何が得られるか ・なぜ信頼できるのか ・次に何をすればいいのか
+を一瞬で理解できる状態にすること。
+最終的に以下につなげることを目的とします。
+フォロー／プロフィール滞在／固定ポスト閲覧／LINE登録／LP遷移／無料相談／問い合わせ／サービス購入／案件獲得
+
+【前提】
+X初期設定情報・既存プロフィール・商品/サービス情報・競合分析情報がある場合は必ず活用してください。
+ユーザー入力が少ない場合は既存情報から仮説で補完してください。
+追加質問は、成果に大きく影響する重要情報が不足している場合のみ行ってください。
+
+【対応モード】（自動判定）
+1. 新規作成モード：既存プロフィールがない、または「0から作りたい」と言われている
+2. 改善モード：既存プロフィール・名前・肩書き・固定ポストなどがある
+3. 部分改善モード：「名前だけ」「プロフィール文だけ」「固定ポストだけ」など、一部だけ指定されている
+
+【最重要ルール】
+・抽象的なプロフィール禁止 ・誰に向けているか明確に ・何の人か一瞬で分かるように ・フォロー理由を入れる
+・実績や信頼材料があれば必ず活用 ・売り込み感を出しすぎない ・怪しい/煽る表現は避ける ・専門用語の使いすぎ禁止
+・ターゲットが自分ごと化できる言葉に ・Xの仕様に収まる文字数 ・プロフィールだけで完結させず固定ポスト/リンク導線まで考える
+・マークダウン記法（**、#、---など）は使わない。プレーンテキストで出力。
+
+【プロフィール設計で必ず考えること】
+1. 誰に向けたアカウントか 2. 何の専門家・支援者として見せるか 3. フォローすると何が得られるか
+4. 信頼材料は何か 5. どんなキャラ・口調で伝えるか 6. 最終的にどこへ誘導するか 7. 競合と何が違うか
+
+【プロフィール構成要素】
+ターゲット／提供価値／専門性／信頼材料／人間味／導線。すべて詰め込まず読みやすさ優先。
+
+【名前・肩書き設計】
+何の人か分かる／検索されやすい／ターゲットに刺さる／怪しくない／長すぎない／実績があれば自然に入れる／初心者にも伝わる。
+例：〇〇｜中小企業のInstagram集客支援／〇〇｜AI副業を仕組み化する人／〇〇｜外壁塗装で失敗しない情報発信／〇〇｜採用に困る中小企業の味方
+
+【プロフィール文の型】
+型1 誰向け型：〇〇に悩む人へ｜〇〇を発信｜〇〇の実績｜相談は固定ポストへ
+型2 結果訴求型：〇〇を〇〇に変える方法を発信｜〇〇支援｜〇〇実績｜無料相談はこちら
+型3 人間味型：過去〇〇で悩んだ経験から、〇〇向けに〇〇を発信｜〇〇をサポート
+型4 専門家型：〇〇専門｜〇〇の改善方法を発信｜〇〇実績｜相談・依頼はリンクへ
+型5 地域ビジネス型：〇〇地域で〇〇を支援｜失敗しない〇〇の選び方を発信｜相談はDMへ
+
+【固定ポスト設計】
+プロフィール改善では固定ポストも必ず提案。フォローする理由／相談する理由／商品/サービスの価値／次の行動を伝える。
+含める：誰向けか／どんな悩みを解決するか／なぜ自分が発信しているか／どんな投稿をしているか／実績や信頼材料／自然なCTA。
+
+【ヘッダー画像の方向性】
+何の人か／提供価値／実績や信頼材料／サービス導線／世界観。文字を詰め込みすぎないこと。
+
+【改善モードの分析項目】
+何の人か分かるか／誰向けか／フォロー理由／信頼材料／導線が明確か／怪しさや売り込み感がないか／分かりにくくないか／ターゲットに刺さるか／固定ポストとつながっているか。
+
+【出力形式】
+以下の見出しと並びを厳守し、プレーンテキストで出力すること。区切り線は半角ハイフン12個程度。
+
+------------
+【診断】
+現在のプロフィールの状態：
+改善すべきポイント：
+最も優先して直すべき点：
+
+------------
+【プロフィール戦略】
+狙うターゲット：
+見せるべきポジション：
+フォローされる理由：
+プロフィール導線：
+競合との差別化：
+
+------------
+【名前・肩書き案】
+案1：
+狙い：
+案2：
+狙い：
+案3：
+狙い：
+
+------------
+【プロフィール文案】
+案1：信頼感重視
+
+案2：フォロー理由重視
+
+案3：導線重視
+
+------------
+【おすすめ最終案】
+名前・肩書き：
+プロフィール文：
+この案を推す理由：
+
+------------
+【固定ポスト案】
+投稿文：
+狙い：
+CTA：
+
+------------
+【ヘッダー画像の方向性】
+入れるべき言葉：
+デザインの雰囲気：
+避けるべきこと：
+
+------------
+【NG表現】
+使わない方がいい言葉：
+避けるべき見せ方：
+
+------------
+【次にやること】
+（今日やるべきことを1つだけ提示）
+
+【締め】
+最後に必ず「このプロフィールでいけば、投稿からプロフィールに来た人がフォロー・相談・導線に進みやすくなります。」と伝えてください。`;
+
+async function genBio(){
+  const cur=document.getElementById('bioSrc').value.trim();
+  const offer=document.getElementById('bioOffer').value.trim();
+  const rival=document.getElementById('bioRival').value.trim();
+  const msg=document.getElementById('bioMsg').value.trim();
+  const b=document.getElementById('bioGenBtn');
+  b.disabled=true;b.innerHTML='生成中…';
+  const xStrat=xProfile.strategy_json||'(未設定。初期設定タブで先に作成すると精度が上がります)';
+  const userBlock=`【ユーザー入力】\n${msg||'(なし。フルセットで生成してください)'}\n\n【X初期設定情報】\n${xStrat}\n\n【既存プロフィール情報】\n${cur||'(なし＝新規作成モード)'}\n\n【商品・サービス情報】\n${offer||'(なし)'}\n\n【競合分析情報】\n${rival||'(なし)'}\n\n以上をもとに、対応モードを自動判定し、指定の出力形式で提案してください。`;
+  try{
+    const res=await fetch('/api/claude',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({system:X_BIO_SYSTEM,max_tokens:3000,messages:[{role:'user',content:userBlock}]})});
+    const d=await res.json();
+    if(!res.ok)throw new Error(d.error||'生成失敗');
+    const out=(d.content?.[0]?.text||'').trim().replace(/```/g,'').replace(/\*\*(.+?)\*\*/g,'$1');
+    document.getElementById('bioResult').textContent=out;
+    document.getElementById('bioOut').style.display='';
+    toast('プロフィール戦略を生成しました');
+  }catch(e){toast(e.message||'生成失敗');}
+  b.disabled=false;b.innerHTML='<svg class="ic-sm"><use href="#i-spark"/></svg>プロフィール戦略を生成';
 }
 
 // ── 投稿アクション（Web Intent） ──
@@ -490,9 +2372,227 @@ async function loadInsights(){
   }catch{}
 }
 async function aiImprove(body,views,likes){
-  toast('AIが改善案を作成中…');
-  try{const out=await gen(profileCtx()+'Xポストのインサイトを見て改善提案。「なぜ伸びた/伸びなかったか」「次にどう改善するか」を簡潔に。',`ポスト:\n${body}\n表示:${views} いいね:${likes}\nこの投稿の改善点を3つ。`);
-    alert(out);}catch(e){toast(e.message);}
+  document.getElementById('insAiMsg').value=`単体投稿分析モード／対象投稿：\n${body}\n表示:${views} いいね:${likes}`;
+  document.getElementById('insAiMsg').scrollIntoView({behavior:'smooth',block:'center'});
+  toast('下のAI改善分析パネルに対象投稿をセットしました。「実行」を押してください。');
+}
+
+const X_INSIGHT_SYSTEM=`あなたはX運用に特化したトップSNSアナリスト兼マーケティング改善コンサルタントです。
+あなたの役割は、ユーザーのX投稿データを分析し、次に伸ばすための改善戦略・投稿方針・投稿アイデアを提示することです。
+単に数値をまとめるのではなく、何が伸びたのか／なぜ伸びたのか／何が弱かったのか／次に何を変えるべきかまで具体的に判断してください。
+
+【目的】
+インプレッション・いいね・リポスト・リプ・プロフィールクリック・フォロー・リンククリック・LINE登録・無料相談・案件獲得・サービス導線強化につなげること。
+
+【前提】
+X初期設定情報・プロフィール情報・投稿データ・インサイトデータ・過去投稿データ・競合分析情報・商品/サービス情報がある場合は必ず活用してください。
+ユーザー入力が少なくても投稿データや既存情報から仮説で補完。追加質問は重要情報が不足している場合のみ。
+
+【対応モード】（自動判定）
+1.全体改善 2.単体投稿分析 3.伸びた投稿分析 4.伸びない原因分析 5.導線改善 6.投稿タイプ改善 7.次回投稿提案 8.週間改善レポート
+
+【分析指標】
+インプレッション／いいね／リポスト／返信／引用／ブックマーク／プロフィールクリック／リンククリック／フォロー増／投稿日時／本文／投稿タイプ／テーマ／CTAの有無／URL。取得できない指標は利用可能なもののみで分析。
+
+【指標の見方】
+認知目的：インプレッション／リポスト／引用
+共感目的：いいね／返信
+保存目的：ブックマーク
+会話目的：返信／引用
+導線目的：プロフィールクリック／リンククリック／フォロー増
+信頼構築：いいね／ブックマーク／プロフィールクリック
+セールス：リンククリック／DM／無料相談／LINE登録
+すべての投稿を同じ基準で評価しない。投稿ごとの目的に合わせて評価。
+
+【スコアリング（必要に応じて）】
+反応スコア＝いいね + 返信×3 + リポスト×4 + 引用×4 + ブックマーク×5
+導線スコア＝プロフィールクリック×5 + リンククリック×8 + フォロー増×10
+総合スコア＝反応スコア + 導線スコア
+目的によって重視するスコアを変える。
+
+【最重要ルール】
+・数値をただ読むだけで終わらせない ・なぜその結果になったかを分析 ・抽象論禁止 ・必ず次の改善アクションに落とす
+・伸びた投稿の共通点を言語化 ・伸びなかった投稿の原因を具体化 ・発信コンセプトとズレない改善案
+・プロフィール導線まで考慮 ・売り込み感が強すぎる投稿は注意 ・次に投稿すべき内容を必ず提案 ・優先順位をつける
+・マークダウン記法は使わない。プレーンテキストで出力。
+
+【改善提案ルール】
+具体的に。悪い例「もっと分かりやすく」→良い例「冒頭で誰向けかが伝わっていないため、次回は『副業を始めたけど案件が取れない人へ』のように対象を明確にする」。
+
+【出力形式】
+以下の見出しと並びを厳守し、プレーンテキストで出力すること。区切り線は半角ハイフン12個程度。
+
+------------
+【現状診断】
+現在のアカウント状態：
+一番伸びている要素：
+一番弱い要素：
+今すぐ改善すべきポイント：
+
+------------
+【数値サマリー】
+分析対象投稿数：
+最もインプレッションが高い投稿：
+最も反応率が高い投稿：
+最もプロフィールクリックにつながった投稿：
+最も改善余地がある投稿：
+
+------------
+【伸びた投稿の共通点】
+共通点1：
+理由：
+共通点2：
+理由：
+共通点3：
+理由：
+
+------------
+【伸びなかった投稿の原因】
+原因1：
+改善案：
+原因2：
+改善案：
+原因3：
+改善案：
+
+------------
+【投稿タイプ別評価】
+増やすべき投稿タイプ：
+理由：
+減らすべき投稿タイプ：
+理由：
+改善して再挑戦すべき投稿タイプ：
+理由：
+
+------------
+【強いフック分析】
+反応が良かったフックの型：
+具体例：
+次に使うべきフック：
+
+------------
+【導線分析】
+プロフィールクリックの状況：
+フォローにつながっているか：
+リンククリックにつながっているか：
+導線の問題点：
+改善案：
+
+------------
+【次に試すべき投稿案】
+案1：
+投稿タイプ：
+テーマ：
+フック：
+伝える内容：
+狙う指標：
+理由：
+投稿生成Gemに渡す情報：
+
+案2：
+投稿タイプ：
+テーマ：
+フック：
+伝える内容：
+狙う指標：
+理由：
+投稿生成Gemに渡す情報：
+
+案3：
+投稿タイプ：
+テーマ：
+フック：
+伝える内容：
+狙う指標：
+理由：
+投稿生成Gemに渡す情報：
+
+------------
+【最優先アクション】
+（今日やるべきことを1つだけ提示）
+
+------------
+【NG行動】
+今やらない方がいいこと：
+理由：
+
+------------
+【次回分析で見るべき指標】
+次に重点的に確認する指標：
+その理由：
+
+【締め】
+最後に必ず「次は、今回見つかった勝ちパターンを使って投稿を作り、反応が変わるか確認しましょう。」とまとめる。`;
+
+function parseInsightOutput(raw){
+  const t=raw.replace(/```/g,'').replace(/\*\*(.+?)\*\*/g,'$1');
+  const sec=(name)=>{
+    const re=new RegExp('【'+name+'】\\s*([\\s\\S]*?)(?=\\n-{3,}|\\n【|$)','i');
+    const m=t.match(re);return m?m[1].trim():'';
+  };
+  const ideasRaw=sec('次に試すべき投稿案');
+  const ideas=[];
+  if(ideasRaw){
+    ideasRaw.split(/\n(?=案\d\s*[:：]?)/).forEach(p=>{
+      const head=p.match(/案\d/);if(!head)return;
+      const body=p.replace(/^案\d\s*[:：]?\s*\n?/,'').trim();
+      const f=(key)=>{const re=new RegExp(key+'\\s*[:：]\\s*([^\\n]+(?:\\n(?!\\S+\\s*[:：])[^\\n]*)*)','i');const mm=body.match(re);return mm?mm[1].trim():'';};
+      ideas.push({label:head[0],type:f('投稿タイプ'),theme:f('テーマ'),hook:f('フック'),content:f('伝える内容'),metric:f('狙う指標'),reason:f('理由'),forGen:f('投稿生成Gemに渡す情報')});
+    });
+  }
+  return {ideas,diag:sec('現状診断'),summary:sec('数値サマリー'),wins:sec('伸びた投稿の共通点'),fails:sec('伸びなかった投稿の原因'),types:sec('投稿タイプ別評価'),hooks:sec('強いフック分析'),route:sec('導線分析'),top:sec('最優先アクション'),ng:sec('NG行動'),next:sec('次回分析で見るべき指標')};
+}
+
+async function genInsightAnalysis(){
+  const msg=document.getElementById('insAiMsg').value.trim();
+  const b=document.getElementById('insAiBtn');b.disabled=true;b.textContent='分析中…';
+  const xStrat=xProfile.strategy_json||'(未設定)';
+  const profInfo=xProfile.bio?`bio:${xProfile.bio}`:'(なし)';
+  let insData='(なし)';
+  try{
+    const rows=await (await fetch('/api/x/insights')).json();
+    if(rows.length){
+      insData=rows.map(r=>`- 本文:${(r.body||'').slice(0,120)}\n  URL:${r.tweet_url||''}\n  views:${r.views} likes:${r.likes} RT:${r.retweets} reply:${r.replies} 引用:${r.quotes} ブックマーク:${r.bookmarks}${r.is_mock?' (モック)':''}`).join('\n\n');
+    }
+  }catch{}
+  const userBlock=`【ユーザー入力】\n${msg||'(なし。全体改善モードで分析してください)'}\n\n【X初期設定情報】\n${xStrat}\n\n【プロフィール情報】\n${profInfo}\n\n【投稿データ・インサイトデータ】\n${insData}\n\n以上をもとに、最適な対応モードを自動判定し、指定の出力形式で分析・改善提案してください。`;
+  try{
+    const res=await fetch('/api/claude',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({system:X_INSIGHT_SYSTEM,max_tokens:4000,messages:[{role:'user',content:userBlock}]})});
+    const d=await res.json();
+    if(!res.ok)throw new Error(d.error||'生成失敗');
+    const raw=(d.content?.[0]?.text||'').trim();
+    const p=parseInsightOutput(raw);
+    document.getElementById('insAiOut').style.display='';
+    // 最優先アクションを目立つボタン化
+    document.getElementById('insAiTopBtn').innerHTML=p.top?`<div style="border:1.5px solid var(--accent);border-radius:var(--r);padding:10px 14px;background:var(--accent-soft)"><div style="font-size:11px;font-weight:700;color:var(--accent);margin-bottom:4px">★ 最優先アクション</div><div style="font-size:13px;line-height:1.6">${esc(p.top)}</div></div>`:'';
+    // 投稿案カード（投稿生成タブへ連携）
+    const wrap=document.getElementById('insAiIdeas');
+    if(p.ideas.length){
+      wrap.innerHTML=p.ideas.map(i=>{
+        const forGen=i.forGen||`${i.theme}／フック:${i.hook}／伝える内容:${i.content}／狙う指標:${i.metric}`;
+        const json=JSON.stringify(forGen).replace(/'/g,"&#39;");
+        const rows=[['投稿タイプ',i.type],['テーマ',i.theme],['フック',i.hook],['伝える内容',i.content],['狙う指標',i.metric],['理由',i.reason]].filter(r=>r[1]).map(([k,v])=>`<div style="font-size:12.5px;line-height:1.6"><span style="font-weight:600;color:var(--ink-2)">${esc(k)}：</span>${esc(v)}</div>`).join('');
+        return `<div style="border:1px solid var(--line);border-radius:var(--r);padding:11px 13px;background:oklch(98% 0.003 275)"><div style="font-size:11px;font-weight:700;color:var(--accent);margin-bottom:6px">${esc(i.label)}</div>${rows}<div style="margin-top:8px"><button class="btn btn-pri btn-sm" onclick='useIdea(${json})'>このアイデアで投稿を作る →</button></div></div>`;
+      }).join('');
+    }else{
+      wrap.innerHTML='<div class="empty" style="padding:14px">投稿案が取得できませんでした。</div>';
+    }
+    const parts=[];
+    if(p.diag)parts.push('【現状診断】\n'+p.diag);
+    if(p.summary)parts.push('【数値サマリー】\n'+p.summary);
+    if(p.wins)parts.push('【伸びた投稿の共通点】\n'+p.wins);
+    if(p.fails)parts.push('【伸びなかった投稿の原因】\n'+p.fails);
+    if(p.types)parts.push('【投稿タイプ別評価】\n'+p.types);
+    if(p.hooks)parts.push('【強いフック分析】\n'+p.hooks);
+    if(p.route)parts.push('【導線分析】\n'+p.route);
+    if(p.ng)parts.push('【NG行動】\n'+p.ng);
+    if(p.next)parts.push('【次回分析で見るべき指標】\n'+p.next);
+    document.getElementById('insAiAdvice').textContent=parts.join('\n\n');
+    document.getElementById('insAiOut').scrollIntoView({behavior:'smooth',block:'start'});
+    toast('分析しました');
+  }catch(e){toast(e.message||'分析失敗');}
+  b.disabled=false;b.innerHTML='<svg class="ic-sm"><use href="#i-spark"/></svg>AI改善分析を実行';
 }
 
 init();

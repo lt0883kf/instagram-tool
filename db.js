@@ -190,6 +190,9 @@ db.exec(`
   )
 `);
 
+// 既存環境向けマイグレーション
+try { db.exec(`ALTER TABLE x_profiles ADD COLUMN strategy_json TEXT NOT NULL DEFAULT ''`); } catch {}
+
 // X インサイト（ユーザーが「更新」ボタンを押した時だけ取得 → キャッシュ）
 db.exec(`
   CREATE TABLE IF NOT EXISTS x_insights (

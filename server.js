@@ -993,29 +993,65 @@ app.delete('/api/x/posts/:id', requireAuth, (req, res) => {
 
 // ── X インサイト（更新ボタン方式・RapidAPIスクレイピング） ──
 // 自分のツイートの views/likes/RT を取得。MOCK_MODE中はダミー返却。
-const X_INSIGHTS_MOCK_MODE = true; // ← RapidAPIキー設定＋本番化時に false
+// MOCK_MODE は環境変数で切替（X_INSIGHTS_MOCK_MODE=false で本番化）。
+// 未設定なら true（モック）として安全側に倒す。
+const X_INSIGHTS_MOCK_MODE = process.env.X_INSIGHTS_MOCK_MODE !== 'false';
+
+// レスポンスから対象キーを深く探す（GraphQLそのまま返すAPIにも対応）
+function deepFindStat(obj, keys, depth = 0) {
+  if (obj === null || obj === undefined || depth > 10) return undefined;
+  if (typeof obj !== 'object') return undefined;
+  for (const k of keys) {
+    if (Object.prototype.hasOwnProperty.call(obj, k)) {
+      const v = obj[k];
+      if (v && typeof v === 'object') {
+        // ext_views.count のようなネスト形
+        if (v.count !== undefined && v.count !== null) return v.count;
+      } else if (v !== null && v !== undefined && v !== '') {
+        return v;
+      }
+    }
+  }
+  for (const v of Object.values(obj)) {
+    const r = deepFindStat(v, keys, depth + 1);
+    if (r !== undefined) return r;
+  }
+  return undefined;
+}
 
 async function fetchXTweetStats(tweetUrlOrId) {
-  // 実装メモ: RapidAPI の Twitterスクレイパーで views を含む統計を取得。
-  // 例: GET https://<scraper>.p.rapidapi.com/tweet?id=... → { views, likes, retweets, ... }
+  // RapidAPI の Twitterスクレイパー経由でツイート統計を取得。
+  // API毎にパスやレスポンス構造が違うため、X_SCRAPER_PATH でパステンプレートを上書き可能。
+  // 例: twitter241 → /tweet?pid={id}（デフォルト）
+  //     twitter-api45 → /tweet.php?id={id}
+  //     twttrapi → /get-tweet?tweet_id={id}
   const apiKey = process.env.RAPIDAPI_KEY;
-  const host = process.env.X_SCRAPER_HOST; // 例: twitter-scraper2.p.rapidapi.com
+  const host = process.env.X_SCRAPER_HOST;
   if (!apiKey || !host) throw new Error('RAPIDAPI_KEY / X_SCRAPER_HOST が未設定です');
   const id = (String(tweetUrlOrId).match(/status\/(\d+)/) || [])[1] || tweetUrlOrId;
-  const url = `https://${host}/tweet?id=${encodeURIComponent(id)}`;
+  const pathTpl = process.env.X_SCRAPER_PATH || '/tweet?pid={id}';
+  const url = `https://${host}${pathTpl.replace('{id}', encodeURIComponent(id))}`;
   const r = await fetch(url, { headers: { 'x-rapidapi-host': host, 'x-rapidapi-key': apiKey } });
   const d = await r.json();
-  if (!r.ok) throw new Error(d.message || 'X stats取得失敗');
-  // レスポンス形はAPIによって異なるため、よくあるキーを吸収
+  if (!r.ok) {
+    const msg = d?.message || d?.error || ('HTTP ' + r.status);
+    console.error('[X STATS] error:', msg, 'response sample:', JSON.stringify(d).slice(0, 300));
+    throw new Error('X stats取得失敗: ' + msg);
+  }
   const num = v => parseInt(String(v ?? '0').replace(/[^\d]/g, ''), 10) || 0;
-  return {
-    views: num(d.views ?? d.view_count ?? d.viewCount),
-    likes: num(d.likes ?? d.favorite_count ?? d.favoriteCount),
-    retweets: num(d.retweets ?? d.retweet_count ?? d.retweetCount),
-    replies: num(d.replies ?? d.reply_count ?? d.replyCount),
-    quotes: num(d.quotes ?? d.quote_count ?? d.quoteCount),
-    bookmarks: num(d.bookmarks ?? d.bookmark_count)
+  const result = {
+    views: num(deepFindStat(d, ['views_count', 'view_count', 'viewCount', 'views', 'ext_views'])),
+    likes: num(deepFindStat(d, ['favorite_count', 'favoriteCount', 'favorites', 'likes', 'like_count', 'likeCount'])),
+    retweets: num(deepFindStat(d, ['retweet_count', 'retweetCount', 'retweets'])),
+    replies: num(deepFindStat(d, ['reply_count', 'replyCount', 'replies'])),
+    quotes: num(deepFindStat(d, ['quote_count', 'quoteCount', 'quotes'])),
+    bookmarks: num(deepFindStat(d, ['bookmark_count', 'bookmarkCount', 'bookmarks']))
   };
+  // 全ゼロ＝レスポンス構造が想定外。初回トラブルシュート用にログを残す。
+  if (!result.views && !result.likes && !result.retweets) {
+    console.warn('[X STATS] all-zero result. Response root keys:', Object.keys(d || {}).join(','));
+  }
+  return result;
 }
 
 function genMockXStats(seedStr) {
@@ -1061,6 +1097,15 @@ app.post('/api/x/insights/refresh', requireAuth, async (req, res) => {
 app.get('/api/x/insights', requireAuth, (req, res) => {
   const rows = db.prepare('SELECT * FROM x_insights WHERE user_id=? ORDER BY fetched_at DESC LIMIT 50').all(req.user.id);
   res.json(rows);
+});
+app.get('/api/x/insights/status', requireAuth, (req, res) => {
+  const ready = !X_INSIGHTS_MOCK_MODE && !!process.env.RAPIDAPI_KEY && !!process.env.X_SCRAPER_HOST;
+  res.json({
+    mock_mode: !ready,
+    rapidapi_configured: !!process.env.RAPIDAPI_KEY,
+    scraper_configured: !!process.env.X_SCRAPER_HOST,
+    scraper_host: process.env.X_SCRAPER_HOST || ''
+  });
 });
 
 // ════════════════════════════════════════

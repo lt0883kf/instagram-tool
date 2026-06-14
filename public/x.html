@@ -432,7 +432,7 @@ textarea:focus,input.tx:focus,select.tx:focus{outline:none;border-color:var(--ac
       <!-- インサイト改善（更新ボタン式） -->
       <section class="view" id="v-insight">
         <div class="h-row"><div><div class="h-ttl">インサイト改善</div><div class="h-sub">自分のポストのviews（表示回数）を取得してAIが改善提案。更新ボタンを押した時だけ取得します。</div></div></div>
-        <div class="note amber"><svg class="ic ic-sm"><use href="#i-refresh"/></svg>コスト最適化のため「更新ボタン方式」。ポストURLを入れて更新 → views等を取得（無料枠で運用）。現在モックデータ表示中。</div>
+        <div class="note amber" id="insMockBanner"><svg class="ic ic-sm"><use href="#i-refresh"/></svg>コスト最適化のため「更新ボタン方式」。ポストURLを入れて更新 → views等を取得（無料枠で運用）。現在モックデータ表示中。</div>
         <div class="card" style="margin-bottom:16px"><div class="field"><div class="fl"><span>ポストURLを追加して取得</span></div><div style="display:flex;gap:8px"><input class="tx" id="insUrl" placeholder="https://x.com/yuka_x/status/123…" style="flex:1"><button class="btn btn-x" id="insBtn" onclick="refreshInsight()"><svg class="ic-sm" style="stroke:#fff;fill:none"><use href="#i-refresh"/></svg>取得・更新</button></div></div></div>
         <div class="wl" id="insList"><div class="empty">まだデータがありません。上の欄にポストURLを入れて「取得・更新」を押してください。</div></div>
 
@@ -2442,7 +2442,21 @@ function closePostedModal(done){document.getElementById('postedModal').classList
 async function refreshInsight(){const url=document.getElementById('insUrl').value.trim();if(!url)return toast('ポストURLを入れてください');const b=document.getElementById('insBtn');b.disabled=true;b.textContent='取得中…';
   try{const r=await fetch('/api/x/insights/refresh',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({tweet_url:url})});const d=await r.json();if(!r.ok)throw new Error(d.error);document.getElementById('insUrl').value='';toast('取得しました');loadInsights();}catch(e){toast(e.message);}
   b.disabled=false;b.innerHTML='<svg class="ic-sm" style="stroke:#fff;fill:none"><use href="#i-refresh"/></svg>取得・更新';}
+async function updateInsightBanner(){
+  try{
+    const s=await (await fetch('/api/x/insights/status')).json();
+    const b=document.getElementById('insMockBanner');if(!b)return;
+    if(s.mock_mode){
+      b.className='note amber';
+      b.innerHTML='<svg class="ic ic-sm"><use href="#i-refresh"/></svg>現在モックデータ表示中。本番化するには .env に RAPIDAPI_KEY ＋ X_SCRAPER_HOST を設定し、X_INSIGHTS_MOCK_MODE=false に切替えてください。';
+    }else{
+      b.className='note';
+      b.innerHTML=`<svg class="ic ic-sm"><use href="#i-refresh"/></svg>本番データ接続中（${esc(s.scraper_host)}）。URLを入れて更新すると views/likes/RT を実取得します。`;
+    }
+  }catch{}
+}
 async function loadInsights(){
+  updateInsightBanner();
   try{const rows=await (await fetch('/api/x/insights')).json();
     if(!rows.length){document.getElementById('insList').innerHTML='<div class="empty">まだデータがありません。ポストURLを入れて「取得・更新」を押してください。</div>';return;}
     const fmt=n=>n>=1000?(n/1000).toFixed(1)+'k':n;

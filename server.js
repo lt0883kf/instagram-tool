@@ -1098,6 +1098,60 @@ app.get('/api/x/insights', requireAuth, (req, res) => {
   const rows = db.prepare('SELECT * FROM x_insights WHERE user_id=? ORDER BY fetched_at DESC LIMIT 50').all(req.user.id);
   res.json(rows);
 });
+
+// 連携済みXアカウントから自分のタイムラインを一括取得（twitter-api45 の timeline.php）
+// 1リクエストで20件前後のツイートと views/likes/RT/replies/quotes/bookmarks を取得。
+app.post('/api/x/insights/refresh-mine', requireAuth, async (req, res) => {
+  const acc = db.prepare('SELECT handle FROM x_accounts WHERE user_id=?').get(req.user.id);
+  if (!acc?.handle) return res.status(400).json({ error: 'X未連携です。左下から「Xと連携」してください。' });
+  if (X_INSIGHTS_MOCK_MODE || !process.env.RAPIDAPI_KEY || !process.env.X_SCRAPER_HOST) {
+    return res.status(400).json({ error: 'RapidAPI未設定です（モックモード中）。.env を確認してください。' });
+  }
+  const apiKey = process.env.RAPIDAPI_KEY;
+  const host = process.env.X_SCRAPER_HOST;
+  // timeline 用のパスを別途上書きできるように。デフォルトは twitter-api45 仕様。
+  const pathTpl = process.env.X_SCRAPER_TIMELINE_PATH || '/timeline.php?screenname={handle}';
+  const url = `https://${host}${pathTpl.replace('{handle}', encodeURIComponent(acc.handle))}`;
+  try {
+    const r = await fetch(url, { headers: { 'x-rapidapi-host': host, 'x-rapidapi-key': apiKey } });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.message || d.error || ('HTTP ' + r.status));
+
+    const num = v => parseInt(String(v ?? '0').replace(/[^\d]/g, ''), 10) || 0;
+    const tweets = [];
+    if (d.pinned && d.pinned.tweet_id) tweets.push(d.pinned);
+    if (Array.isArray(d.timeline)) tweets.push(...d.timeline);
+
+    const stmt = db.prepare(`
+      INSERT INTO x_insights (user_id, tweet_id, tweet_url, body, views, likes, retweets, replies, quotes, bookmarks, is_mock, fetched_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, datetime('now'))
+      ON CONFLICT(user_id, tweet_id) DO UPDATE SET
+        tweet_url=excluded.tweet_url, body=excluded.body, views=excluded.views, likes=excluded.likes,
+        retweets=excluded.retweets, replies=excluded.replies, quotes=excluded.quotes,
+        bookmarks=excluded.bookmarks, is_mock=0, fetched_at=excluded.fetched_at
+    `);
+    let saved = 0, skipped = 0;
+    for (const t of tweets) {
+      const text = String(t.text || '');
+      // 純粋なRT（本人の発信ではない）はスキップ
+      if (text.startsWith('RT @')) { skipped++; continue; }
+      const tweetId = String(t.tweet_id || '');
+      if (!tweetId) { skipped++; continue; }
+      const screenName = t.author?.screen_name || acc.handle;
+      const tweetUrl = `https://x.com/${screenName}/status/${tweetId}`;
+      stmt.run(
+        req.user.id, tweetId, tweetUrl, text.slice(0, 500),
+        num(t.views), num(t.favorites), num(t.retweets), num(t.replies), num(t.quotes), num(t.bookmarks)
+      );
+      saved++;
+    }
+    console.log(`[X TIMELINE] @${acc.handle} 取得: saved=${saved} skipped(RT)=${skipped}`);
+    res.json({ ok: true, saved, skipped, total: tweets.length });
+  } catch (e) {
+    console.error('[X TIMELINE ERROR]', e.message);
+    res.status(500).json({ error: e.message });
+  }
+});
 app.get('/api/x/insights/status', requireAuth, (req, res) => {
   const ready = !X_INSIGHTS_MOCK_MODE && !!process.env.RAPIDAPI_KEY && !!process.env.X_SCRAPER_HOST;
   res.json({

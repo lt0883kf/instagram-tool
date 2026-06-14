@@ -433,7 +433,16 @@ textarea:focus,input.tx:focus,select.tx:focus{outline:none;border-color:var(--ac
       <section class="view" id="v-insight">
         <div class="h-row"><div><div class="h-ttl">インサイト改善</div><div class="h-sub">自分のポストのviews（表示回数）を取得してAIが改善提案。更新ボタンを押した時だけ取得します。</div></div></div>
         <div class="note amber" id="insMockBanner"><svg class="ic ic-sm"><use href="#i-refresh"/></svg>コスト最適化のため「更新ボタン方式」。ポストURLを入れて更新 → views等を取得（無料枠で運用）。現在モックデータ表示中。</div>
-        <div class="card" style="margin-bottom:16px"><div class="field"><div class="fl"><span>ポストURLを追加して取得</span></div><div style="display:flex;gap:8px"><input class="tx" id="insUrl" placeholder="https://x.com/yuka_x/status/123…" style="flex:1"><button class="btn btn-x" id="insBtn" onclick="refreshInsight()"><svg class="ic-sm" style="stroke:#fff;fill:none"><use href="#i-refresh"/></svg>取得・更新</button></div></div></div>
+        <div class="card" style="margin-bottom:16px">
+          <div class="field">
+            <div class="fl"><span>連携Xから自分の投稿を一括取得</span><span style="color:var(--ink-3);font-weight:400">推奨</span></div>
+            <div style="display:flex;gap:8px;align-items:center">
+              <button class="btn btn-pri" id="insBulkBtn" onclick="refreshMyTimeline()" style="flex:0 0 auto"><svg class="ic-sm"><use href="#i-spark"/></svg>📥 自分の最近の投稿を一括取得</button>
+              <span style="font-size:11.5px;color:var(--ink-3)" id="insBulkHint">左下から「Xと連携」しておくと、ボタン1つで20件分のviews/likes/RTを取得できます。</span>
+            </div>
+          </div>
+          <div class="field"><div class="fl"><span>または個別ポストURLで取得</span></div><div style="display:flex;gap:8px"><input class="tx" id="insUrl" placeholder="https://x.com/yuka_x/status/123…" style="flex:1"><button class="btn btn-x" id="insBtn" onclick="refreshInsight()"><svg class="ic-sm" style="stroke:#fff;fill:none"><use href="#i-refresh"/></svg>取得・更新</button></div></div>
+        </div>
         <div class="wl" id="insList"><div class="empty">まだデータがありません。上の欄にポストURLを入れて「取得・更新」を押してください。</div></div>
 
         <div class="card" style="margin-top:16px">
@@ -2439,6 +2448,18 @@ function postSaved(id){const p=(window._xposts||[]).find(x=>x.id===id);if(!p)ret
 function closePostedModal(done){document.getElementById('postedModal').classList.remove('on');if(done&&pendingPostId){fetch('/api/x/posts/'+pendingPostId+'/mark-posted',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({})}).then(()=>{toast('投稿済みにしました ✓');loadPosts();});}pendingPostId=null;}
 
 // ── インサイト（更新ボタン式） ──
+async function refreshMyTimeline(){
+  if(!xAccount.handle){toast('まず左下から「Xと連携」してください');return;}
+  const b=document.getElementById('insBulkBtn');b.disabled=true;b.textContent='取得中…';
+  try{
+    const r=await fetch('/api/x/insights/refresh-mine',{method:'POST'});
+    const d=await r.json();
+    if(!r.ok)throw new Error(d.error||'取得失敗');
+    toast(`✓ ${d.saved}件取得（RTスキップ${d.skipped}）`);
+    loadInsights();
+  }catch(e){toast(e.message||'取得失敗');}
+  b.disabled=false;b.innerHTML='<svg class="ic-sm"><use href="#i-spark"/></svg>📥 自分の最近の投稿を一括取得';
+}
 async function refreshInsight(){const url=document.getElementById('insUrl').value.trim();if(!url)return toast('ポストURLを入れてください');const b=document.getElementById('insBtn');b.disabled=true;b.textContent='取得中…';
   try{const r=await fetch('/api/x/insights/refresh',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({tweet_url:url})});const d=await r.json();if(!r.ok)throw new Error(d.error);document.getElementById('insUrl').value='';toast('取得しました');loadInsights();}catch(e){toast(e.message);}
   b.disabled=false;b.innerHTML='<svg class="ic-sm" style="stroke:#fff;fill:none"><use href="#i-refresh"/></svg>取得・更新';}

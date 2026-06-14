@@ -193,6 +193,25 @@ db.exec(`
 // 既存環境向けマイグレーション
 try { db.exec(`ALTER TABLE x_profiles ADD COLUMN strategy_json TEXT NOT NULL DEFAULT ''`); } catch {}
 
+// X アカウント連携情報（OAuth 2.0 で取得）
+db.exec(`
+  CREATE TABLE IF NOT EXISTS x_accounts (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id          INTEGER NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+    x_user_id        TEXT NOT NULL,
+    handle           TEXT NOT NULL,
+    name             TEXT NOT NULL DEFAULT '',
+    bio              TEXT NOT NULL DEFAULT '',
+    avatar_url       TEXT NOT NULL DEFAULT '',
+    followers_count  INTEGER NOT NULL DEFAULT 0,
+    following_count  INTEGER NOT NULL DEFAULT 0,
+    access_token     TEXT NOT NULL DEFAULT '',
+    refresh_token    TEXT NOT NULL DEFAULT '',
+    token_expires_at TEXT,
+    connected_at     TEXT NOT NULL DEFAULT (datetime('now'))
+  )
+`);
+
 // X インサイト（ユーザーが「更新」ボタンを押した時だけ取得 → キャッシュ）
 db.exec(`
   CREATE TABLE IF NOT EXISTS x_insights (

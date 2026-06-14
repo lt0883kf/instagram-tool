@@ -248,7 +248,18 @@ textarea:focus,input.tx:focus,select.tx:focus{outline:none;border-color:var(--ac
     <div class="r-item" data-v="setup"><svg class="ic"><use href="#i-cfg"/></svg>初期設定</div>
     <div class="r-item" data-v="profile"><svg class="ic"><use href="#i-users"/></svg>プロフィール改善</div>
 
-    <div class="rail-foot"><div class="acct"><div class="av">𝕏</div><div style="min-width:0"><div class="acct-n" id="footEmail">…</div><div class="acct-s">X (Twitter)</div></div></div></div>
+    <div class="rail-foot">
+      <div class="acct">
+        <div class="av" id="footAv">𝕏</div>
+        <div style="min-width:0;flex:1">
+          <div class="acct-n" id="footEmail">…</div>
+          <div class="acct-s" id="footXState">X 未連携</div>
+        </div>
+      </div>
+      <div id="footXActions" style="display:flex;gap:6px;margin-top:8px">
+        <button id="xConnectBtn" onclick="connectX()" style="flex:1;padding:6px 9px;font-size:11px;font-weight:550;border:none;background:var(--accent);color:#fff;border-radius:6px;cursor:pointer;font-family:inherit;display:flex;align-items:center;justify-content:center;gap:5px"><svg style="width:11px;height:11px;fill:#fff"><use href="#i-x"/></svg>Xと連携</button>
+      </div>
+    </div>
   </aside>
 
   <div class="main">
@@ -503,7 +514,7 @@ textarea:focus,input.tx:focus,select.tx:focus{outline:none;border-color:var(--ac
         <div class="h-row"><div><div class="h-ttl">プロフィール改善</div><div class="h-sub">名前・肩書き・bio・固定ポスト・ヘッダーまでまとめて設計。0から作る場合は「現在のプロフィール」を空のままで OK。</div></div></div>
         <div class="card" style="max-width:760px">
           <div class="field">
-            <div class="fl"><span>現在のプロフィール（任意・空なら新規作成モード）</span></div>
+            <div class="fl"><span>現在のプロフィール（任意・空なら新規作成モード）</span><button class="btn btn-ghost btn-sm" onclick="pullFromX()" style="margin-left:auto"><svg class="ic-sm"><use href="#i-x"/></svg>連携Xから取り込む</button></div>
             <textarea class="tx" id="bioSrc" rows="3" placeholder="今の名前・肩書き・bio・固定ポストなどを貼り付け（無ければ空のままで OK）"></textarea>
           </div>
           <div class="field">
@@ -564,8 +575,78 @@ async function init(){
     xProfile=p||{};
     if(p.handle){const pv=document.getElementById('pvHandle');if(pv)pv.textContent='@'+p.handle;}
     updateSetupSidebar();
+    await loadXAccount();
+    handleXReturn();
     loadPosts();
   }catch{location.href='/login.html';}
+}
+
+// ── X アカウント連携 ──
+let xAccount={};
+async function loadXAccount(){
+  try{
+    const a=await (await fetch('/api/x/account')).json();
+    xAccount=a||{};
+    renderXAccount();
+  }catch{}
+}
+function renderXAccount(){
+  const a=xAccount;
+  const av=document.getElementById('footAv');
+  const state=document.getElementById('footXState');
+  const actions=document.getElementById('footXActions');
+  const pv=document.getElementById('pvHandle');
+  if(a&&a.handle){
+    av.innerHTML=a.avatar_url?`<img src="${esc(a.avatar_url)}" style="width:100%;height:100%;border-radius:5px;object-fit:cover">`:'𝕏';
+    state.textContent='@'+a.handle+(a.followers_count?'　'+a.followers_count+' followers':'');
+    actions.innerHTML=`<button onclick="refreshX()" style="flex:1;padding:6px 9px;font-size:11px;font-weight:550;border:1px solid var(--rail-line);background:var(--rail-2);color:#fff;border-radius:6px;cursor:pointer;font-family:inherit">更新</button><button onclick="disconnectX()" style="flex:1;padding:6px 9px;font-size:11px;font-weight:550;border:1px solid var(--rail-line);background:var(--rail-2);color:oklch(80% 0.01 275);border-radius:6px;cursor:pointer;font-family:inherit">解除</button>`;
+    if(pv&&pv.textContent==='@—')pv.textContent='@'+a.handle;
+    const pvName=document.getElementById('pvName');if(pvName&&a.name)pvName.textContent=a.name;
+  }else{
+    av.textContent='𝕏';
+    state.textContent='X 未連携';
+    actions.innerHTML=`<button id="xConnectBtn" onclick="connectX()" style="flex:1;padding:6px 9px;font-size:11px;font-weight:550;border:none;background:var(--accent);color:#fff;border-radius:6px;cursor:pointer;font-family:inherit;display:flex;align-items:center;justify-content:center;gap:5px"><svg style="width:11px;height:11px;fill:#fff"><use href="#i-x"/></svg>Xと連携</button>`;
+  }
+}
+function connectX(){location.href='/auth/x';}
+async function refreshX(){
+  try{
+    const r=await fetch('/api/x/account/refresh',{method:'POST'});
+    const d=await r.json();
+    if(!r.ok)throw new Error(d.error||'更新失敗');
+    toast('プロフィールを更新しました ✓');
+    await loadXAccount();
+  }catch(e){toast(e.message||'更新失敗');}
+}
+async function disconnectX(){
+  if(!confirm('X連携を解除しますか？\n（保存した戦略・投稿データは残ります）'))return;
+  try{
+    const r=await fetch('/auth/x',{method:'DELETE'});
+    if(!r.ok)throw new Error('解除失敗');
+    toast('X連携を解除しました');
+    await loadXAccount();
+  }catch(e){toast(e.message||'解除失敗');}
+}
+function pullFromX(){
+  if(!xAccount.handle)return toast('まず左下の「Xと連携」を押してください');
+  const parts=[];
+  if(xAccount.name)parts.push('名前: '+xAccount.name);
+  parts.push('ハンドル: @'+xAccount.handle);
+  if(xAccount.bio)parts.push('bio: '+xAccount.bio);
+  if(xAccount.followers_count)parts.push('フォロワー: '+xAccount.followers_count);
+  document.getElementById('bioSrc').value=parts.join('\n');
+  toast('連携Xから取り込みました');
+}
+
+function handleXReturn(){
+  const q=new URLSearchParams(location.search);
+  if(q.get('x_connected')==='1'){
+    toast('X連携が完了しました ✓');
+    history.replaceState({},'',location.pathname);
+  }else if(q.get('x_error')){
+    toast('X連携エラー: '+q.get('x_error'));
+    history.replaceState({},'',location.pathname);
+  }
 }
 
 function profileCtx(){

@@ -777,6 +777,163 @@ app.put('/api/profile', requireAuth, (req, res) => {
 // 生成はすべて /api/claude（Gemini）を流用。投稿は Web Intent（フロント側）。
 // ════════════════════════════════════════
 
+// ── X OAuth 2.0 連携（PKCE） ──
+// アプリ全体で Free tier の100 reads/月を共有するため、users/me 呼び出しは
+// 「連携時1回 ＋ ユーザーが明示的に更新ボタンを押した時のみ」に限定。
+// bio・handle・avatar・フォロワー数はDBにキャッシュして全タブで使い回す。
+
+app.get('/auth/x', requireAuth, (req, res) => {
+  const clientId = process.env.X_CLIENT_ID;
+  const redirectUri = process.env.X_REDIRECT_URI;
+  if (!clientId || !redirectUri) {
+    return res.status(503).send('X連携の設定が未完了です（X_CLIENT_ID / X_REDIRECT_URI 未設定）');
+  }
+  // PKCE: code_verifier をJWTに乗せてcallbackで取り戻す（DB保存不要）
+  const codeVerifier = crypto.randomBytes(32).toString('base64url');
+  const codeChallenge = crypto.createHash('sha256').update(codeVerifier).digest('base64url');
+  const state = jwt.sign({ userId: req.user.id, codeVerifier }, JWT_SECRET, { expiresIn: '10m' });
+  const scope = 'users.read tweet.read offline.access';
+  const url = `https://x.com/i/oauth2/authorize?response_type=code&client_id=${encodeURIComponent(clientId)}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scope)}&state=${encodeURIComponent(state)}&code_challenge=${codeChallenge}&code_challenge_method=S256`;
+  res.redirect(url);
+});
+
+app.get('/auth/x/callback', async (req, res) => {
+  const { code, state, error } = req.query;
+  if (error) return res.redirect('/x.html?x_error=' + encodeURIComponent(error));
+  if (!code || !state) return res.redirect('/x.html?x_error=invalid_callback');
+  try {
+    const { userId, codeVerifier } = jwt.verify(state, JWT_SECRET);
+
+    // トークン交換（confidential client → Basic auth）
+    const basicAuth = Buffer.from(`${process.env.X_CLIENT_ID}:${process.env.X_CLIENT_SECRET}`).toString('base64');
+    const tokenRes = await fetch('https://api.x.com/2/oauth2/token', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'Authorization': `Basic ${basicAuth}`
+      },
+      body: new URLSearchParams({
+        grant_type: 'authorization_code',
+        code,
+        redirect_uri: process.env.X_REDIRECT_URI,
+        code_verifier: codeVerifier,
+        client_id: process.env.X_CLIENT_ID
+      })
+    });
+    const tokenData = await tokenRes.json();
+    if (!tokenData.access_token) {
+      throw new Error('トークン取得失敗: ' + JSON.stringify(tokenData));
+    }
+
+    // ユーザー情報取得（このAPI呼び出しがFree tierの読み取り枠を1消費）
+    const meRes = await fetch('https://api.x.com/2/users/me?user.fields=name,username,description,profile_image_url,public_metrics', {
+      headers: { 'Authorization': `Bearer ${tokenData.access_token}` }
+    });
+    const meData = await meRes.json();
+    if (!meData.data) throw new Error('ユーザー情報取得失敗: ' + JSON.stringify(meData));
+    const u = meData.data;
+    const followers = u.public_metrics?.followers_count || 0;
+    const following = u.public_metrics?.following_count || 0;
+    const expiresAt = tokenData.expires_in
+      ? new Date(Date.now() + tokenData.expires_in * 1000).toISOString()
+      : null;
+
+    db.prepare(`
+      INSERT INTO x_accounts (user_id, x_user_id, handle, name, bio, avatar_url, followers_count, following_count, access_token, refresh_token, token_expires_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(user_id) DO UPDATE SET
+        x_user_id        = excluded.x_user_id,
+        handle           = excluded.handle,
+        name             = excluded.name,
+        bio              = excluded.bio,
+        avatar_url       = excluded.avatar_url,
+        followers_count  = excluded.followers_count,
+        following_count  = excluded.following_count,
+        access_token     = excluded.access_token,
+        refresh_token    = excluded.refresh_token,
+        token_expires_at = excluded.token_expires_at,
+        connected_at     = datetime('now')
+    `).run(userId, u.id, u.username, u.name||'', u.description||'', u.profile_image_url||'', followers, following, tokenData.access_token, tokenData.refresh_token||'', expiresAt);
+
+    // x_profiles の handle / bio を未設定なら埋める（戦略コンサル壁打ちで使うため）
+    const xp = db.prepare('SELECT handle, bio FROM x_profiles WHERE user_id = ?').get(userId);
+    if (!xp) {
+      db.prepare('INSERT INTO x_profiles (user_id, handle, bio) VALUES (?, ?, ?)').run(userId, u.username, u.description||'');
+    } else {
+      if (!xp.handle) db.prepare('UPDATE x_profiles SET handle = ? WHERE user_id = ?').run(u.username, userId);
+      if (!xp.bio && u.description) db.prepare('UPDATE x_profiles SET bio = ? WHERE user_id = ?').run(u.description, userId);
+    }
+
+    console.log(`✅ [X] @${u.username} 連携完了 (user_id=${userId})`);
+    res.redirect('/x.html?x_connected=1');
+  } catch (e) {
+    console.error('❌ [X OAUTH ERROR]', e.message);
+    res.redirect('/x.html?x_error=' + encodeURIComponent(e.message));
+  }
+});
+
+// 連携状態取得
+app.get('/api/x/account', requireAuth, (req, res) => {
+  const acc = db.prepare(
+    'SELECT x_user_id, handle, name, bio, avatar_url, followers_count, following_count, connected_at, token_expires_at FROM x_accounts WHERE user_id = ?'
+  ).get(req.user.id);
+  res.json(acc || {});
+});
+
+// 連携解除
+app.delete('/auth/x', requireAuth, (req, res) => {
+  db.prepare('DELETE FROM x_accounts WHERE user_id = ?').run(req.user.id);
+  res.json({ ok: true });
+});
+
+// アクセストークンを必要に応じてリフレッシュ
+async function refreshXTokenIfNeeded(acc) {
+  if (!acc?.refresh_token || !acc?.token_expires_at) return acc;
+  const expiresAt = new Date(acc.token_expires_at).getTime();
+  // 期限まで5分以下ならリフレッシュ
+  if (expiresAt - Date.now() > 5 * 60 * 1000) return acc;
+  const basicAuth = Buffer.from(`${process.env.X_CLIENT_ID}:${process.env.X_CLIENT_SECRET}`).toString('base64');
+  const r = await fetch('https://api.x.com/2/oauth2/token', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      'Authorization': `Basic ${basicAuth}`
+    },
+    body: new URLSearchParams({
+      grant_type: 'refresh_token',
+      refresh_token: acc.refresh_token,
+      client_id: process.env.X_CLIENT_ID
+    })
+  });
+  const d = await r.json();
+  if (!d.access_token) throw new Error('Xトークン更新失敗: ' + JSON.stringify(d));
+  const newExpiresAt = d.expires_in ? new Date(Date.now() + d.expires_in * 1000).toISOString() : null;
+  db.prepare('UPDATE x_accounts SET access_token=?, refresh_token=?, token_expires_at=? WHERE user_id=?')
+    .run(d.access_token, d.refresh_token || acc.refresh_token, newExpiresAt, acc.user_id);
+  return { ...acc, access_token: d.access_token, refresh_token: d.refresh_token || acc.refresh_token, token_expires_at: newExpiresAt };
+}
+
+// プロフィール更新（ユーザーが明示的にボタンを押した時だけ）
+app.post('/api/x/account/refresh', requireAuth, async (req, res) => {
+  let acc = db.prepare('SELECT * FROM x_accounts WHERE user_id = ?').get(req.user.id);
+  if (!acc) return res.status(404).json({ error: '未連携です' });
+  try {
+    acc = await refreshXTokenIfNeeded(acc);
+    const meRes = await fetch('https://api.x.com/2/users/me?user.fields=name,username,description,profile_image_url,public_metrics', {
+      headers: { 'Authorization': `Bearer ${acc.access_token}` }
+    });
+    const d = await meRes.json();
+    if (!d.data) throw new Error('取得失敗: ' + JSON.stringify(d));
+    const u = d.data;
+    db.prepare('UPDATE x_accounts SET handle=?, name=?, bio=?, avatar_url=?, followers_count=?, following_count=? WHERE user_id=?')
+      .run(u.username, u.name||'', u.description||'', u.profile_image_url||'',
+           u.public_metrics?.followers_count||0, u.public_metrics?.following_count||0, req.user.id);
+    res.json({ ok: true, handle: u.username, bio: u.description||'', followers_count: u.public_metrics?.followers_count||0 });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
 // ── X プロフィール（初期設定） ──
 app.get('/api/x/profile', requireAuth, (req, res) => {
   const p = db.prepare('SELECT * FROM x_profiles WHERE user_id = ?').get(req.user.id);

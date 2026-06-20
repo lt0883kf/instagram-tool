@@ -94,6 +94,12 @@
 - `/auth/x` + `/auth/x/callback`（OAuth） / `/api/x/account` GET / `/auth/x` DELETE
 - `/api/x/account/refresh` POST（プロフィール再取得・refreshXTokenIfNeeded で自動トークン更新）
 
+#### ⚠️ 審査後に直すTODO（命名負債）
+- `/api/claude` は名前がClaudeだが中身はGemini（generativelanguage / gemini-2.5-flash）。
+  初期Claude実装→Gemini切替時にフロント全改修を避けて名前据え置き。
+  → Meta審査が片付き次第 `/api/generate` 等にリネーム（旧 `/api/claude` はエイリアスで残し
+  index.html / x.html の全呼び出しを順次移行）。現状コメントのみ追記済み（server.js）。
+
 ---
 
 ## 2. 最優先の保留事項（トリガー待ち）

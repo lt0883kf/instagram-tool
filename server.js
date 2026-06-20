@@ -693,6 +693,14 @@ app.get('/auth/facebook/callback', async (req, res) => {
 // ════════════════════════════════════════
 // Gemini API プロキシ（認証必須）
 // ════════════════════════════════════════
+// ⚠️ 命名についての注意（歴史的経緯）:
+//   エンドポイント名は /api/claude だが、中身は Google Gemini を呼んでいる
+//   （generativelanguage.googleapis.com / gemini-2.5-flash）。
+//   初期にClaude APIで実装→後にGeminiへ切替えた際、フロント全箇所
+//   （index.html / x.html の多数の呼び出し）の改修リスクを避けて
+//   エンドポイント名だけ据え置いた。実害はないが誤解を招くため、
+//   Meta審査が片付き次第 /api/generate 等にリネーム予定
+//   （旧 /api/claude はエイリアスとして残し後方互換を保つ方針）。
 app.post('/api/claude', requireAuth, async (req, res) => {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return res.status(500).json({ error: '.envにGEMINI_API_KEYが設定されていません' });

@@ -855,12 +855,13 @@ app.get('/auth/x/callback', async (req, res) => {
         connected_at     = datetime('now')
     `).run(userId, u.id, u.username, u.name||'', u.description||'', u.profile_image_url||'', followers, following, tokenData.access_token, tokenData.refresh_token||'', expiresAt);
 
-    // x_profiles の handle / bio を未設定なら埋める（戦略コンサル壁打ちで使うため）
+    // x_profiles の handle は常に連携中のアカウントに同期（別アカウントに切替えた時に
+    // 前のhandleが残らないように上書き）。bio は戦略の手入力を尊重して未設定時のみ埋める。
     const xp = db.prepare('SELECT handle, bio FROM x_profiles WHERE user_id = ?').get(userId);
     if (!xp) {
       db.prepare('INSERT INTO x_profiles (user_id, handle, bio) VALUES (?, ?, ?)').run(userId, u.username, u.description||'');
     } else {
-      if (!xp.handle) db.prepare('UPDATE x_profiles SET handle = ? WHERE user_id = ?').run(u.username, userId);
+      db.prepare('UPDATE x_profiles SET handle = ? WHERE user_id = ?').run(u.username, userId);
       if (!xp.bio && u.description) db.prepare('UPDATE x_profiles SET bio = ? WHERE user_id = ?').run(u.description, userId);
     }
 
@@ -883,6 +884,8 @@ app.get('/api/x/account', requireAuth, (req, res) => {
 // 連携解除
 app.delete('/auth/x', requireAuth, (req, res) => {
   db.prepare('DELETE FROM x_accounts WHERE user_id = ?').run(req.user.id);
+  // プレビュー等に残らないよう x_profiles の handle もクリア（bio/strategy は残す）
+  db.prepare("UPDATE x_profiles SET handle = '' WHERE user_id = ?").run(req.user.id);
   res.json({ ok: true });
 });
 

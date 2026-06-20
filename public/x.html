@@ -306,6 +306,7 @@ textarea:focus,input.tx:focus,select.tx:focus{outline:none;border-color:var(--ac
               <div class="fl"><span>戦略・別案・改善ポイント</span><span style="color:var(--ink-3);font-weight:400">参考</span></div>
               <div id="postAlt" style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px"></div>
               <div id="postAdvice" style="font-size:12.5px;line-height:1.75;white-space:pre-wrap;color:var(--ink-2)"></div>
+              <div id="postCMount" style="margin-top:12px"></div>
             </div>
           </div>
           <div class="card" style="position:sticky;top:62px"><div class="pv">
@@ -337,6 +338,7 @@ textarea:focus,input.tx:focus,select.tx:focus{outline:none;border-color:var(--ac
             <div id="threadList" style="display:flex;flex-direction:column;gap:10px"></div>
             <div style="margin-top:10px"><button class="btn btn-ghost" id="threadSaveBtn" onclick="saveCurrentThread()"><svg class="ic-sm"><use href="#i-cal"/></svg>スレッドを予約に保存</button></div>
             <div style="margin-top:14px"><div class="fl" style="margin-bottom:6px"><span>戦略・別フック案・伸びる理由・改善ポイント・投稿前チェック</span></div><div id="threadAdvice" style="font-size:12.5px;line-height:1.75;white-space:pre-wrap;color:var(--ink-2)"></div></div>
+            <div id="threadCMount" style="margin-top:12px"></div>
           </div>
         </div>
       </section>
@@ -354,6 +356,7 @@ textarea:focus,input.tx:focus,select.tx:focus{outline:none;border-color:var(--ac
             <div class="ai-row" style="margin-top:10px"><button class="btn btn-ghost btn-sm" onclick="copyVal('replyResult')"><svg class="ic-sm"><use href="#i-copy"/></svg>コピー</button><button class="btn btn-x btn-sm" onclick="postToX(document.getElementById('replyResult').value)"><svg class="ic-sm" style="fill:#fff;stroke:none"><use href="#i-x"/></svg>Xで投稿</button></div>
             <div style="margin-top:14px"><div class="fl" style="margin-bottom:6px"><span>リプ案 5つ</span></div><div id="replyAlt" style="display:flex;flex-direction:column;gap:8px"></div></div>
             <div style="margin-top:14px"><div class="fl" style="margin-bottom:6px"><span>戦略・狙い・注意点</span></div><div id="replyAdvice" style="font-size:12.5px;line-height:1.75;white-space:pre-wrap;color:var(--ink-2)"></div></div>
+            <div id="replyCMount" style="margin-top:12px"></div>
           </div>
         </div>
       </section>
@@ -372,6 +375,7 @@ textarea:focus,input.tx:focus,select.tx:focus{outline:none;border-color:var(--ac
             <div style="margin-top:14px"><div class="fl" style="margin-bottom:6px"><span>引用ポスト案 5つ</span></div><div id="quoteAlt" style="display:flex;flex-direction:column;gap:8px"></div></div>
             <div style="margin-top:14px"><div class="fl" style="margin-bottom:6px"><span>言い換え案（柔らかい／強め／専門家っぽい）</span></div><div id="quoteVariants" style="font-size:12.5px;line-height:1.75;white-space:pre-wrap;color:var(--ink-2)"></div></div>
             <div style="margin-top:14px"><div class="fl" style="margin-bottom:6px"><span>戦略・狙い・注意点</span></div><div id="quoteAdvice" style="font-size:12.5px;line-height:1.75;white-space:pre-wrap;color:var(--ink-2)"></div></div>
+            <div id="quoteCMount" style="margin-top:12px"></div>
           </div>
         </div>
       </section>
@@ -397,6 +401,7 @@ textarea:focus,input.tx:focus,select.tx:focus{outline:none;border-color:var(--ac
             <div class="fl"><span>投稿アイデア</span></div>
             <div id="ideaList" style="display:flex;flex-direction:column;gap:10px"></div>
             <div style="margin-top:14px"><div class="fl" style="margin-bottom:6px"><span>今回の投稿方針・最優先案・バランス提案・注意点</span></div><div id="ideaAdvice" style="font-size:12.5px;line-height:1.75;white-space:pre-wrap;color:var(--ink-2)"></div></div>
+            <div id="ideaCMount" style="margin-top:12px"></div>
           </div>
         </div>
       </section>
@@ -421,6 +426,7 @@ textarea:focus,input.tx:focus,select.tx:focus{outline:none;border-color:var(--ac
             <div style="margin-bottom:12px"><div id="schedTopBtn"></div></div>
             <div style="margin-bottom:14px"><div class="fl" style="margin-bottom:6px"><span>投稿スケジュール</span></div><div id="schedItems" style="display:flex;flex-direction:column;gap:10px"></div></div>
             <div style="margin-bottom:14px"><div class="fl" style="margin-bottom:6px"><span>方針・リプ/引用活動・週間バランス・導線設計・投稿前チェック</span></div><div id="schedAdvice" style="font-size:12.5px;line-height:1.75;white-space:pre-wrap;color:var(--ink-2)"></div></div>
+            <div id="schedCMount" style="margin-bottom:14px"></div>
           </div>
         </div>
 
@@ -459,6 +465,7 @@ textarea:focus,input.tx:focus,select.tx:focus{outline:none;border-color:var(--ac
             <div style="margin-bottom:12px"><div id="insAiTopBtn"></div></div>
             <div style="margin-bottom:14px"><div class="fl" style="margin-bottom:6px"><span>次に試すべき投稿案</span></div><div id="insAiIdeas" style="display:flex;flex-direction:column;gap:10px"></div></div>
             <div style="margin-bottom:14px"><div class="fl" style="margin-bottom:6px"><span>診断・サマリー・改善ポイント</span></div><div id="insAiAdvice" style="font-size:12.5px;line-height:1.75;white-space:pre-wrap;color:var(--ink-2)"></div></div>
+            <div id="insCMount" style="margin-bottom:14px"></div>
           </div>
         </div>
       </section>
@@ -490,6 +497,7 @@ textarea:focus,input.tx:focus,select.tx:focus{outline:none;border-color:var(--ac
             <div style="margin-bottom:14px"><div class="fl" style="margin-bottom:6px"><span>次に作るべき投稿案</span></div><div id="rivalIdeas" style="display:flex;flex-direction:column;gap:10px"></div></div>
             <div style="margin-bottom:14px"><div class="fl" style="margin-bottom:6px"><span>市場現状・バズ投稿・フック・勝ちパターン・差別化</span></div><div id="rivalAdvice" style="font-size:12.5px;line-height:1.75;white-space:pre-wrap;color:var(--ink-2)"></div></div>
             <div><div class="fl" style="margin-bottom:6px"><span>投稿アイデアGemに渡す情報</span><button class="btn btn-ghost btn-sm" onclick="copyText(document.getElementById('rivalForIdea').innerText)"><svg class="ic-sm"><use href="#i-copy"/></svg>コピー</button></div><div id="rivalForIdea" style="font-size:12.5px;line-height:1.75;white-space:pre-wrap;color:var(--ink);background:oklch(98% 0.003 275);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px"></div></div>
+            <div id="rivalCMount" style="margin-top:14px"></div>
           </div>
         </div>
       </section>
@@ -542,6 +550,7 @@ textarea:focus,input.tx:focus,select.tx:focus{outline:none;border-color:var(--ac
           <div class="field" id="bioOut" style="display:none">
             <div class="fl"><span>AIの提案</span><button class="btn btn-ghost btn-sm" onclick="copyText(document.getElementById('bioResult').innerText)"><svg class="ic-sm"><use href="#i-copy"/></svg>全文コピー</button></div>
             <div id="bioResult" style="font-size:13px;line-height:1.75;white-space:pre-wrap;color:var(--ink)"></div>
+            <div id="bioCMount" style="margin-top:12px"></div>
           </div>
         </div>
       </section>
@@ -928,6 +937,86 @@ async function gen(system, user){
   return (d.content?.[0]?.text||'').trim();
 }
 
+// ════════════════════════════════════════
+// 汎用：生成案について相談できるインラインチャット
+// 各生成タブの結果末尾に setupConsult(key, mountId, context) で設置。
+// context は「元の指示＋生成結果」。会話履歴は key 単位で保持。
+// ════════════════════════════════════════
+const consultCtx={}; // key -> 文脈テキスト
+const consultHist={}; // key -> messages[]（先頭は文脈を含むuser）
+
+function setupConsult(key, mountId, context){
+  const el=document.getElementById(mountId);
+  if(!el)return;
+  consultCtx[key]=context;
+  consultHist[key]=null; // 新しい生成のたびに会話をリセット
+  el.innerHTML=`<button class="btn btn-ghost btn-sm" id="${key}CBtn" onclick="toggleConsult('${key}')"><svg class="ic-sm"><use href="#i-msg"/></svg>この案について相談する</button><div id="${key}CPanel" style="display:none;margin-top:10px;border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden"></div>`;
+}
+
+function toggleConsult(key){
+  const panel=document.getElementById(key+'CPanel');
+  const btn=document.getElementById(key+'CBtn');
+  if(!panel)return;
+  if(panel.style.display!=='none'){
+    panel.style.display='none';
+    btn.innerHTML='<svg class="ic-sm"><use href="#i-msg"/></svg>この案について相談する';
+    return;
+  }
+  panel.style.display='';
+  btn.innerHTML='<svg class="ic-sm"><use href="#i-msg"/></svg>相談を閉じる';
+  if(!consultHist[key]){
+    const strat=xProfile.strategy_json?('\n\n【アカウント戦略(参考)】\n'+xProfile.strategy_json):'';
+    consultHist[key]=[
+      {role:'user',content:`あなたはX運用のプロの相談相手です。以下の文脈（直前の生成結果と設定）を踏まえ、ユーザーの相談に短く具体的に答えてください。修正版を出すときは、そのまま使える本文で提示すること。マークダウン記法（**、#等）は使わない。プレーンテキストで。${strat}\n\n【直前の生成結果と指示】\n${consultCtx[key]||'(なし)'}`},
+      {role:'assistant',content:'この案についてですね。どこを調整しましょう？例えば「もっと共感寄りに」「2案目をベースに短く」「冒頭を強く」など、気軽にどうぞ。'}
+    ];
+    panel.innerHTML=`<div id="${key}CMsgs" style="max-height:340px;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px;background:var(--panel)"></div><div style="display:flex;gap:8px;padding:10px;border-top:1px solid var(--line)"><textarea id="${key}CIn" rows="1" style="flex:1;resize:none;border:1px solid var(--line);border-radius:var(--r);padding:8px 10px;font-family:inherit;font-size:13px;line-height:1.5" placeholder="例：もっと柔らかく／冒頭を強く／LINE導線を自然に" onkeydown="if(event.key==='Enter'&&!event.isComposing&&!event.shiftKey){event.preventDefault();sendConsult('${key}')}" oninput="this.style.height='auto';this.style.height=Math.min(this.scrollHeight,140)+'px'"></textarea><button class="btn btn-pri btn-sm" onclick="sendConsult('${key}')">送信</button></div>`;
+    renderConsult(key);
+  }
+}
+
+function renderConsult(key){
+  const box=document.getElementById(key+'CMsgs');
+  if(!box)return;
+  const msgs=consultHist[key]||[];
+  // 先頭(index0)は文脈入りの隠しuserなので表示しない
+  box.innerHTML=msgs.slice(1).map(m=>{
+    const me=m.role==='user';
+    const clean=(m.content||'').replace(/```/g,'').replace(/\*\*(.+?)\*\*/g,'$1');
+    return `<div style="align-self:${me?'flex-end':'flex-start'};max-width:90%"><div style="font-size:10.5px;color:var(--ink-3);margin-bottom:3px">${me?'あなた':'AI 相談相手'}</div><div style="font-size:13px;line-height:1.7;padding:9px 12px;border-radius:var(--r-lg);white-space:pre-wrap;word-break:break-word;${me?'background:var(--accent);color:#fff':'background:oklch(98% 0.003 275);border:1px solid var(--line)'}">${esc(clean)}</div></div>`;
+  }).join('');
+  box.scrollTop=box.scrollHeight;
+}
+
+async function sendConsult(key){
+  const inp=document.getElementById(key+'CIn');
+  if(!inp)return;
+  const text=inp.value.trim();
+  if(!text)return;
+  inp.value='';inp.style.height='auto';
+  consultHist[key].push({role:'user',content:text});
+  renderConsult(key);
+  const box=document.getElementById(key+'CMsgs');
+  const typing=document.createElement('div');
+  typing.id=key+'CTyping';
+  typing.style.cssText='align-self:flex-start;font-size:12px;color:var(--ink-3);padding:4px 2px';
+  typing.textContent='考え中…';
+  box.appendChild(typing);box.scrollTop=box.scrollHeight;
+  try{
+    const res=await fetch('/api/claude',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({model:'gemini-2.5-flash',max_tokens:1500,messages:consultHist[key]})});
+    const d=await res.json();
+    document.getElementById(key+'CTyping')?.remove();
+    if(!res.ok)throw new Error(d.error||'失敗');
+    const reply=(d.content?.[0]?.text||'').trim();
+    consultHist[key].push({role:'assistant',content:reply});
+    renderConsult(key);
+  }catch(e){
+    document.getElementById(key+'CTyping')?.remove();
+    toast(e.message||'相談に失敗しました');
+  }
+}
+
 // ── 投稿生成 ──
 function postCount(){const v=document.getElementById('postResult').value;const n=v.length;document.getElementById('postCnt').innerHTML=(n>280?'<span class="over">':'')+n+' / 280'+(n>280?'（超過）</span>':'');document.getElementById('postPrev').textContent=v||'プレビュー';}
 
@@ -1075,6 +1164,7 @@ async function genPost(){
     if(p.caution)adviceParts.push('【注意点】\n'+p.caution);
     document.getElementById('postAdvice').textContent=adviceParts.join('\n\n');
     document.getElementById('postAdviceWrap').style.display='';
+    setupConsult('post','postCMount',`【指示】\n${topic}\n\n【生成結果】\n${raw}`);
     toast('生成しました');
   }catch(e){toast(e.message||'生成失敗');}
   b.disabled=false;b.innerHTML='<svg class="ic-sm"><use href="#i-spark"/></svg>生成';
@@ -1269,6 +1359,7 @@ async function genThread(){
     if(p.improve)parts.push('【改善ポイント】\n'+p.improve);
     if(p.check)parts.push('【投稿前チェック】\n'+p.check);
     document.getElementById('threadAdvice').textContent=parts.join('\n\n');
+    setupConsult('thread','threadCMount',`【指示】\n${topic}\n\n【生成結果】\n${raw}`);
     toast('スレッドを生成しました');
   }catch(e){toast(e.message||'生成失敗');}
   b.disabled=false;b.innerHTML='<svg class="ic-sm"><use href="#i-spark"/></svg>スレッドを生成';
@@ -1504,6 +1595,7 @@ async function genSchedule(){
     if(p.route)parts.push('【導線設計】\n'+p.route);
     if(p.check)parts.push('【投稿前チェック】\n'+p.check);
     document.getElementById('schedAdvice').textContent=parts.join('\n\n');
+    setupConsult('sched','schedCMount',`【依頼】\n${msg||'(おまかせ)'}\n\n【生成スケジュール】\n${raw}`);
     document.getElementById('schedAiOut').scrollIntoView({behavior:'smooth',block:'start'});
     toast('スケジュールを作成しました');
   }catch(e){toast(e.message||'生成失敗');}
@@ -1655,6 +1747,7 @@ async function genReply(){
     if(p.aim)parts.push('【返信後の狙い】\n'+p.aim);
     if(p.caution)parts.push('【注意点】\n'+p.caution);
     document.getElementById('replyAdvice').textContent=parts.join('\n\n');
+    setupConsult('reply','replyCMount',`【相手の投稿】\n${src}\n\n【生成結果】\n${raw}`);
     toast('リプを生成しました');
   }catch(e){toast(e.message||'生成失敗');}
   b.disabled=false;b.innerHTML='<svg class="ic-sm"><use href="#i-spark"/></svg>リプを5案生成';
@@ -1823,6 +1916,7 @@ async function genQuote(){
     if(p.aim)parts.push('【投稿後の狙い】\n'+p.aim);
     if(p.caution)parts.push('【注意点】\n'+p.caution);
     document.getElementById('quoteAdvice').textContent=parts.join('\n\n');
+    setupConsult('quote','quoteCMount',`【引用元の投稿】\n${src}\n\n【生成結果】\n${raw}`);
     toast('引用ポストを生成しました');
   }catch(e){toast(e.message||'生成失敗');}
   b.disabled=false;b.innerHTML='<svg class="ic-sm"><use href="#i-spark"/></svg>引用ポストを5案生成';
@@ -2092,6 +2186,7 @@ async function genIdea(){
       const json=JSON.stringify(p.topInput).replace(/'/g,"&#39;");
       document.getElementById('ideaAdvice').insertAdjacentHTML('afterbegin',`<div style="margin-bottom:12px"><button class="btn btn-x" onclick='useIdea(${json})'>★ 最優先案で投稿を作る →</button></div>`);
     }
+    setupConsult('idea','ideaCMount',`【指示】\n${topic}\n\n【生成結果】\n${raw}`);
     toast('アイデアを生成しました');
   }catch(e){toast(e.message||'生成失敗');}
   b.disabled=false;b.innerHTML='<svg class="ic-sm"><use href="#i-spark"/></svg>アイデア5案＋戦略を生成';
@@ -2332,6 +2427,7 @@ async function genRival(){
     if(p.dir)parts.push('【自社で狙うべき投稿方向性】\n'+p.dir);
     if(p.ng)parts.push('【NG戦略】\n'+p.ng);
     document.getElementById('rivalAdvice').textContent=parts.join('\n\n');
+    setupConsult('rival','rivalCMount',`【競合・市場データ】\n${src}\n\n【分析結果】\n${raw}`);
     document.getElementById('rivalOut').scrollIntoView({behavior:'smooth',block:'start'});
     toast('分析しました');
   }catch(e){toast(e.message||'分析失敗');}
@@ -2473,6 +2569,7 @@ async function genBio(){
     const out=(d.content?.[0]?.text||'').trim().replace(/```/g,'').replace(/\*\*(.+?)\*\*/g,'$1');
     document.getElementById('bioResult').textContent=out;
     document.getElementById('bioOut').style.display='';
+    setupConsult('bio','bioCMount',`【リクエスト】\n${msg||'(フルセット)'}\n\n【既存プロフィール】\n${cur||'(なし)'}\n\n【生成結果】\n${out}`);
     toast('プロフィール戦略を生成しました');
   }catch(e){toast(e.message||'生成失敗');}
   b.disabled=false;b.innerHTML='<svg class="ic-sm"><use href="#i-spark"/></svg>プロフィール戦略を生成';
@@ -2766,6 +2863,7 @@ async function genInsightAnalysis(){
     if(p.ng)parts.push('【NG行動】\n'+p.ng);
     if(p.next)parts.push('【次回分析で見るべき指標】\n'+p.next);
     document.getElementById('insAiAdvice').textContent=parts.join('\n\n');
+    setupConsult('insight','insCMount',`【依頼】\n${msg||'(全体改善)'}\n\n【分析結果】\n${raw}`);
     document.getElementById('insAiOut').scrollIntoView({behavior:'smooth',block:'start'});
     toast('分析しました');
   }catch(e){toast(e.message||'分析失敗');}

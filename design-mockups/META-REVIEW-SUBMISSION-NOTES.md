@@ -113,5 +113,40 @@ preventing mis-posts, and can manage multiple business accounts from one place.
   従来通り Submission Notes 末尾に記載して渡す。
 - ②のUI点検で「審査担当が連携→生成→投稿に確実に到達できるか」を確認し、
   上の Step-by-step の文言（タブ名・ボタン名）を実物に合わせて確定する。
-- basic を厚くするなら「自分の最近の投稿をアプリ内に一覧表示」を実装すると、
-  basic のユースケースが視覚的に明確になり通過率が上がる（要・実装判断）。
+- basic 強化（連携アカウントのプロフィール＋最近の投稿をカード表示）は
+  **実装済み・本番で実データ表示を確認済み**（2026-06-22）。
+  → `@meta_review_willgram`: Posts/Followers/BUSINESS/bio/RECENT POSTS が表示される。
+
+---
+
+## 3. 審査動画の絵コンテ（撮影手順）
+
+撮影前提（重要）:
+- 必ず **`review@willgram2.com` でログイン**（英語UI・レビューモード）。
+  これで OAuth が basic + content_publish の **2権限だけ**になる。
+  通常アカウントだと comments/messages/insights も要求され、却下リスクになる。
+- 各画面は 2〜3 秒静止してゆっくり。実機のタイムスタンプが映る状態で撮る。
+- 全編 English UI。
+
+| # | 画面 | 操作 | 英語ナレーション（字幕でも可） |
+|---|------|------|------------------------------|
+| 1 | login.html | review@willgram2.com でログイン | "This is Willgram, a tool that helps creators manage their Instagram Business account." |
+| 2 | アカウントメニュー | Connect Instagram をクリック | "I connect my own Instagram Business account." |
+| 3 | **OAuth許可画面** | 2権限（View profile and access media / Access and publish content）が出ることを映す → Allow | "The app requests only two permissions: read my profile and media, and publish content." |
+| 4 | Caption タブ上部 **Connected Instagram account カード** | プロフィール＋RECENT POSTS をゆっくり映す | "With instagram_business_basic, Willgram shows my connected profile and my recent posts, so I can confirm the account I manage." |
+| 5 | Select images to post | サンプル画像を選択 | "I pick an image for my new post." |
+| 6 | Post Topic → Generate caption | トピック入力→AI生成 | "The AI writes a caption for me." |
+| 7 | Publish to Instagram → 確認 → Publish now | 投稿実行→成功表示 | "With instagram_business_content_publish, I publish it directly to my own Instagram Business account." |
+| 8 | Instagram (web/app) | 実際に投稿が反映されたことを見せる | "The post now appears on my Instagram account." |
+
+撮り終えたら:
+- 動画と、上の「1. 申請フォームに貼る英語 Notes」をセットで再申請。
+- Submission Notes 末尾に録画用IGの TOTP シークレットを記載して渡す（従来通り）。
+
+---
+
+## 4. 未解決の検討事項（次セッション）
+
+- OAuth 同意画面の **アプリ名が日本語「インスタやで-IG」**。英語審査では英語アプリ名が
+  望ましい。Meta Developer Console のアプリ表示名（App Display Name）変更を検討。
+  ただしアプリ名変更が審査に与える影響を確認してから。

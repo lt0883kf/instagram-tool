@@ -483,6 +483,24 @@ body { font-family: var(--font); background: var(--bg-3); color: var(--text); fo
           <div id="profileBanner" class="profile-incomplete-banner" onclick="switchTab('profile',document.getElementById('tabProfile'))">
             ⚙️ 初期設定が未完了です。タップしてアカウント情報を設定すると、AIの精度が大幅に向上します →
           </div>
+
+          <!-- 連携中のInstagramアカウント情報（instagram_business_basic の用途を可視化） -->
+          <div id="igAccountCard" style="display:none;border:1px solid var(--border);border-radius:var(--r-lg);padding:14px;margin-bottom:16px;background:var(--bg-2);">
+            <div class="sec-label" id="igAccountLabel" style="margin-bottom:10px;">連携中のInstagramアカウント</div>
+            <div style="display:flex;align-items:center;gap:12px;">
+              <img id="igAcctPic" alt="" style="width:52px;height:52px;border-radius:50%;object-fit:cover;background:var(--bg-3);flex-shrink:0;display:none;">
+              <div style="min-width:0;">
+                <div id="igAcctName" style="font-size:15px;font-weight:700;">@—</div>
+                <div id="igAcctMeta" style="font-size:12px;color:var(--text-3);margin-top:2px;"></div>
+                <div id="igAcctBio" style="font-size:12px;color:var(--text-2);margin-top:4px;line-height:1.5;"></div>
+              </div>
+            </div>
+            <div id="igAcctMediaWrap" style="display:none;margin-top:14px;">
+              <div class="sec-label" id="igAcctMediaLabel" style="margin-bottom:8px;">最近の投稿</div>
+              <div id="igAcctMedia" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;"></div>
+            </div>
+          </div>
+
           <div class="sec-label">参考素材（任意）</div>
           <div class="upload-zone" onclick="document.getElementById('fileInput').click()">
             <input type="file" id="fileInput" multiple accept="image/*,video/*" onchange="handleFiles(this.files)" style="display:none">
@@ -3532,6 +3550,52 @@ function renderIgConnectArea(accounts, activeAcc) {
     </div>`;
 
   area.innerHTML = items + addMore + expiryHtml;
+
+  // 連携済みなら、本人プロフィール＋最近の投稿カードを表示（instagram_business_basic の用途）
+  const igCard = document.getElementById('igAccountCard');
+  if (activeAcc) {
+    loadIgAccountCard(activeAcc.ig_user_id);
+  } else if (igCard) {
+    igCard.style.display = 'none';
+  }
+}
+
+// 連携アカウントのプロフィールと最近の投稿を取得して設定タブのカードに表示
+async function loadIgAccountCard(igUserId) {
+  const card = document.getElementById('igAccountCard');
+  if (!card) return;
+  const q = igUserId ? ('?ig_user_id=' + encodeURIComponent(igUserId)) : '';
+  try {
+    const p = await (await fetch('/api/instagram/profile' + q)).json();
+    if (p.error || !p.username) { card.style.display = 'none'; return; }
+    document.getElementById('igAccountLabel').textContent = txt('連携中のInstagramアカウント', 'Connected Instagram account');
+    document.getElementById('igAcctName').textContent = '@' + p.username;
+    const pic = document.getElementById('igAcctPic');
+    if (p.profile_picture_url) { pic.src = p.profile_picture_url; pic.style.display = 'block'; }
+    else { pic.style.display = 'none'; }
+    const metaParts = [];
+    if (p.media_count != null) metaParts.push(txt('投稿 ', 'Posts ') + p.media_count);
+    if (p.followers_count != null) metaParts.push(txt('フォロワー ', 'Followers ') + p.followers_count);
+    if (p.account_type) metaParts.push(p.account_type);
+    document.getElementById('igAcctMeta').textContent = metaParts.join(' ・ ');
+    document.getElementById('igAcctBio').textContent = p.biography || '';
+    card.style.display = 'block';
+
+    const mediaWrap = document.getElementById('igAcctMediaWrap');
+    const mediaBox = document.getElementById('igAcctMedia');
+    document.getElementById('igAcctMediaLabel').textContent = txt('最近の投稿', 'Recent posts');
+    try {
+      const media = await (await fetch('/api/instagram/media?limit=8' + (igUserId ? ('&ig_user_id=' + encodeURIComponent(igUserId)) : ''))).json();
+      if (Array.isArray(media) && media.length) {
+        mediaBox.innerHTML = media.map(m => {
+          const img = m.media_type === 'VIDEO' ? (m.thumbnail_url || m.media_url) : m.media_url;
+          const cap = escHtml((m.caption || '').slice(0, 80));
+          return `<a href="${m.permalink || '#'}" target="_blank" rel="noopener" title="${cap}" style="display:block;aspect-ratio:1;border-radius:6px;overflow:hidden;background:var(--bg-3);"><img src="${img}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;"></a>`;
+        }).join('');
+        mediaWrap.style.display = 'block';
+      } else { mediaWrap.style.display = 'none'; }
+    } catch { mediaWrap.style.display = 'none'; }
+  } catch { card.style.display = 'none'; }
 }
 
 async function switchIgAccount(igUserId) {

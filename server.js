@@ -1554,6 +1554,63 @@ app.post('/api/upload', requireAuth, upload.array('images', 10), async (req, res
 });
 
 // ════════════════════════════════════════
+// Instagram 連携アカウント情報 API（instagram_business_basic の用途）
+// 連携した本人アカウントのプロフィールと最近の投稿を取得して、アプリ内の
+// ダッシュボードに表示する。これにより basic 権限のユースケースが明確になる。
+// ════════════════════════════════════════
+app.get('/api/instagram/profile', requireAuth, async (req, res) => {
+  const acc = req.query.ig_user_id
+    ? getIgAccountByIgUserId(req.user.id, req.query.ig_user_id)
+    : getActiveIgAccount(req.user.id);
+  if (!acc) return res.status(400).json({ error: 'Instagramが連携されていません' });
+  const base = igApiBase(acc);
+  const token = acc.access_token;
+  const igId = acc.ig_user_id;
+  try {
+    // 取得できないフィールドがあるとエラーになるため、まずフルで試し、失敗時は最小に縮退
+    const full = 'username,account_type,media_count,followers_count,follows_count,profile_picture_url,name,biography';
+    let r = await fetch(`${base}/${igId}?fields=${full}&access_token=${token}`);
+    let d = await r.json();
+    if (d.error) {
+      console.warn('[IG PROFILE] full fields失敗、最小で再取得:', d.error.message);
+      r = await fetch(`${base}/${igId}?fields=username,account_type,media_count&access_token=${token}`);
+      d = await r.json();
+      if (d.error) throw new Error(d.error.message);
+    }
+    res.json(d);
+  } catch (e) {
+    console.error('[IG PROFILE ERROR]', e.message);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.get('/api/instagram/media', requireAuth, async (req, res) => {
+  const acc = req.query.ig_user_id
+    ? getIgAccountByIgUserId(req.user.id, req.query.ig_user_id)
+    : getActiveIgAccount(req.user.id);
+  if (!acc) return res.status(400).json({ error: 'Instagramが連携されていません' });
+  const base = igApiBase(acc);
+  const token = acc.access_token;
+  const igId = acc.ig_user_id;
+  const limit = Math.min(parseInt(req.query.limit, 10) || 12, 25);
+  try {
+    const fields = 'id,caption,media_type,media_url,thumbnail_url,permalink,timestamp,like_count,comments_count';
+    let r = await fetch(`${base}/${igId}/media?fields=${fields}&limit=${limit}&access_token=${token}`);
+    let d = await r.json();
+    if (d.error) {
+      console.warn('[IG MEDIA] full fields失敗、最小で再取得:', d.error.message);
+      r = await fetch(`${base}/${igId}/media?fields=id,caption,media_type,media_url,thumbnail_url,permalink,timestamp&limit=${limit}&access_token=${token}`);
+      d = await r.json();
+      if (d.error) throw new Error(d.error.message);
+    }
+    res.json(d.data || []);
+  } catch (e) {
+    console.error('[IG MEDIA ERROR]', e.message);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// ════════════════════════════════════════
 // Instagram 直接投稿 API（キャプションタブから）
 // ════════════════════════════════════════
 app.post('/api/publish-direct', requireAuth, async (req, res) => {

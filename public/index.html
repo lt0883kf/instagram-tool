@@ -501,7 +501,7 @@ body { font-family: var(--font); background: var(--bg-3); color: var(--text); fo
             </div>
           </div>
 
-          <div class="sec-label">参考素材（任意）</div>
+          <div class="sec-label" id="refMediaLabel">参考素材（任意）</div>
           <div class="upload-zone" onclick="document.getElementById('fileInput').click()">
             <input type="file" id="fileInput" multiple accept="image/*,video/*" onchange="handleFiles(this.files)" style="display:none">
             <p>＋ クリックして素材を選択</p>
@@ -1014,7 +1014,7 @@ function applyReviewEnglishUi() {
   setText('#profileSendBtn', 'Send');
 
   setHtml('#profileBanner', 'Set up your account profile to improve AI results.');
-  setText('#pane-settings .sec-label', 'Reference Media');
+  setText('#refMediaLabel', 'Reference Media (optional)');
   setText('.upload-zone p', '+ Select images to post');
   setText('.upload-zone span', 'Images for Instagram publishing. Multiple images create a carousel.');
   setText('#pane-settings [style*="justify-content:space-between"] .sec-label', 'Post Topic');

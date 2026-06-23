@@ -754,9 +754,9 @@ body { font-family: var(--font); background: var(--bg-3); color: var(--text); fo
         <div class="ig-preview">
           <div class="ig-post-header">
             <div class="ig-user">
-              <div class="ig-avatar">IG</div>
+              <div class="ig-avatar" id="igAvatar">IG</div>
               <div>
-                <div class="ig-username">your_account</div>
+                <div class="ig-username" id="igUsername">your_account</div>
                 <div class="ig-loc" id="igLoc">フィード</div>
               </div>
             </div>
@@ -774,12 +774,12 @@ body { font-family: var(--font); background: var(--bg-3); color: var(--text); fo
             <button class="ig-action-btn">✈</button>
             <button class="ig-action-btn ig-bm">🔖</button>
           </div>
-          <div class="ig-likes">いいね！ <span id="likeCount">1,284</span>件</div>
+          <div class="ig-likes" id="igLikes">投稿プレビュー</div>
           <div class="ig-cap-area">
             <div class="ig-cap" id="igCap"><span class="ig-name">your_account</span><span style="color:var(--text-3)">キャプションがここに表示されます</span></div>
           </div>
-          <div class="ig-cmt">コメント248件をすべて見る</div>
-          <div class="ig-time">3時間前</div>
+          <div class="ig-cmt"></div>
+          <div class="ig-time">たった今</div>
         </div>
 
         <div class="edit-card" id="editCard" style="display:none;">
@@ -1030,13 +1030,9 @@ function applyReviewEnglishUi() {
   setText('#igLoc', 'Feed');
   setHtml('.ig-media-ph', '<div class="ph-ico">🖼</div><div>Select images to preview the Instagram post</div>');
   setHtml('#igCap', '<span class="ig-name">your_account</span><span style="color:var(--text-3)">Caption will appear here</span>');
-  setText('.ig-cmt', 'View all 248 comments');
-  setText('.ig-time', '3 hours ago');
-  setText('.ig-likes', 'Liked by ');
-  const likes = document.createElement('span');
-  likes.id = 'likeCount';
-  likes.textContent = '1,284';
-  document.querySelector('.ig-likes')?.append(likes, ' users');
+  setText('.ig-cmt', '');
+  setText('.ig-time', 'Just now');
+  setText('.ig-likes', 'Post preview');
 
   setText('#editCard h3', 'Edit Caption');
   setText('#editCard label', 'Caption including hashtags');
@@ -2163,7 +2159,7 @@ function resetSettingsChat() {
   // プレビューをリセット
   document.getElementById('editCap').value = '';
   document.getElementById('editCard').style.display = 'none';
-  document.getElementById('igCap').innerHTML = '<span class="ig-name">your_account</span><span style="color:var(--text-3)">キャプションがここに表示されます</span>';
+  document.getElementById('igCap').innerHTML = `<span class="ig-name">${igPreviewName}</span><span style="color:var(--text-3)">${REVIEW_EN ? 'Caption will appear here' : 'キャプションがここに表示されます'}</span>`;
   document.getElementById('charCount').textContent = '0 / 2200文字';
   document.getElementById('charCount').className = 'char-count';
 }
@@ -2747,7 +2743,7 @@ async function generateCaption() {
 
 function syncPreview() {
   const cap = document.getElementById('editCap').value;
-  document.getElementById('igCap').innerHTML = `<span class="ig-name">your_account</span>${cap.replace(/\n/g,'<br>')}`;
+  document.getElementById('igCap').innerHTML = `<span class="ig-name">${igPreviewName}</span>${cap.replace(/\n/g,'<br>')}`;
 }
 function updateCharCount() {
   const n = document.getElementById('editCap').value.length;
@@ -2760,7 +2756,6 @@ function updateCharCount() {
 function toggleHeart() {
   heartFilled = !heartFilled;
   document.getElementById('heartBtn').textContent = heartFilled ? '❤️' : '♡';
-  document.getElementById('likeCount').textContent = (heartFilled ? 1285 : 1284).toLocaleString();
 }
 
 // ── Post ──
@@ -3561,6 +3556,20 @@ function renderIgConnectArea(accounts, activeAcc) {
 }
 
 // 連携アカウントのプロフィールと最近の投稿を取得して設定タブのカードに表示
+// 右ペインの投稿プレビューに使う、連携アカウントの表示名（連携前は your_account）
+let igPreviewName = 'your_account';
+function applyIgPreviewIdentity(username, picUrl) {
+  igPreviewName = username || 'your_account';
+  const u = document.getElementById('igUsername');
+  if (u) u.textContent = igPreviewName;
+  const av = document.getElementById('igAvatar');
+  if (av) {
+    if (picUrl) av.innerHTML = `<img src="${picUrl}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">`;
+    else av.textContent = 'IG';
+  }
+  document.querySelectorAll('#igCap .ig-name').forEach(el => el.textContent = igPreviewName);
+}
+
 async function loadIgAccountCard(igUserId) {
   const card = document.getElementById('igAccountCard');
   if (!card) return;
@@ -3580,6 +3589,8 @@ async function loadIgAccountCard(igUserId) {
     document.getElementById('igAcctMeta').textContent = metaParts.join(' ・ ');
     document.getElementById('igAcctBio').textContent = p.biography || '';
     card.style.display = 'block';
+    // 右ペインの投稿プレビューも連携アカウントに連動させる（ダミー表示の払拭）
+    applyIgPreviewIdentity(p.username, p.profile_picture_url);
 
     const mediaWrap = document.getElementById('igAcctMediaWrap');
     const mediaBox = document.getElementById('igAcctMedia');

@@ -3564,8 +3564,13 @@ function applyIgPreviewIdentity(username, picUrl) {
   if (u) u.textContent = igPreviewName;
   const av = document.getElementById('igAvatar');
   if (av) {
-    if (picUrl) av.innerHTML = `<img src="${picUrl}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">`;
-    else av.textContent = 'IG';
+    if (picUrl) {
+      av.innerHTML = `<img src="${picUrl}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">`;
+    } else {
+      // 画像URLが取れない場合は username の頭文字を表示（"IG" 固定よりアカウント感が出る）
+      const initial = (username || 'IG').charAt(0).toUpperCase();
+      av.innerHTML = `<span style="font-weight:700;font-size:14px;">${initial}</span>`;
+    }
   }
   document.querySelectorAll('#igCap .ig-name').forEach(el => el.textContent = igPreviewName);
 }

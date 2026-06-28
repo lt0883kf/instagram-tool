@@ -1567,16 +1567,21 @@ app.get('/api/instagram/profile', requireAuth, async (req, res) => {
   const token = acc.access_token;
   const igId = acc.ig_user_id;
   try {
-    // 取得できないフィールドがあるとエラーになるため、まずフルで試し、失敗時は最小に縮退
-    const full = 'username,account_type,media_count,followers_count,follows_count,profile_picture_url,name,biography';
-    let r = await fetch(`${base}/${igId}?fields=${full}&access_token=${token}`);
-    let d = await r.json();
-    if (d.error) {
-      console.warn('[IG PROFILE] full fields失敗、最小で再取得:', d.error.message);
-      r = await fetch(`${base}/${igId}?fields=username,account_type,media_count&access_token=${token}`);
+    // フィールドを段階的に縮退して取得する（profile_picture_url は最後まで残す）
+    const tries = [
+      'username,account_type,media_count,followers_count,follows_count,profile_picture_url,name,biography',
+      'username,account_type,media_count,profile_picture_url,name,biography',
+      'username,account_type,media_count,profile_picture_url',
+      'username,account_type,media_count'
+    ];
+    let d = null;
+    for (const fields of tries) {
+      const r = await fetch(`${base}/${igId}?fields=${fields}&access_token=${token}`);
       d = await r.json();
-      if (d.error) throw new Error(d.error.message);
+      if (!d.error) break;
+      console.warn(`[IG PROFILE] fields=${fields} 失敗:`, d.error.message);
     }
+    if (!d || d.error) throw new Error(d?.error?.message || 'profile取得失敗');
     res.json(d);
   } catch (e) {
     console.error('[IG PROFILE ERROR]', e.message);

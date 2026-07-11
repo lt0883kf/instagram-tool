@@ -792,6 +792,30 @@ body { font-family: var(--font); background: var(--bg-3); color: var(--text); fo
 
           <div id="rightPublishError" style="display:none;background:var(--danger-bg);color:var(--danger);padding:8px 12px;border-radius:var(--r-md);font-size:12px;margin-top:8px;"></div>
           <button class="post-btn" id="rightPostBtn" onclick="handlePost()">📤 Instagramに投稿する</button>
+
+          <!-- AI素案画像ブロック（キャプションから画像素案を生成→Canvaに持って行く用） -->
+          <div id="draftImageBlock" style="margin-top:14px;padding:12px;border:0.5px solid var(--border-2);border-radius:var(--r-md);background:var(--bg-2);">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:8px;flex-wrap:wrap;">
+              <div style="font-size:12px;font-weight:600;color:var(--text-2);" id="draftImageLabel">🎨 素案画像（AI生成・Canva用）</div>
+              <div style="display:flex;gap:4px;">
+                <button class="ar-btn active" data-ar="1:1" onclick="setDraftAR('1:1',this)" style="padding:3px 8px;font-size:11px;border:0.5px solid var(--border-2);border-radius:6px;background:var(--text);color:var(--bg);cursor:pointer;font-family:var(--font);">1:1</button>
+                <button class="ar-btn" data-ar="4:5" onclick="setDraftAR('4:5',this)" style="padding:3px 8px;font-size:11px;border:0.5px solid var(--border-2);border-radius:6px;background:var(--bg);color:var(--text-2);cursor:pointer;font-family:var(--font);">4:5</button>
+                <button class="ar-btn" data-ar="9:16" onclick="setDraftAR('9:16',this)" style="padding:3px 8px;font-size:11px;border:0.5px solid var(--border-2);border-radius:6px;background:var(--bg);color:var(--text-2);cursor:pointer;font-family:var(--font);">9:16</button>
+              </div>
+            </div>
+            <input type="text" id="draftStyleHint" placeholder="任意：スタイル指示（例：暖色・写実・ミニマル・明るく）"
+              style="width:100%;padding:7px 10px;font-size:12px;background:var(--bg);border:0.5px solid var(--border-2);border-radius:var(--r-md);color:var(--text);font-family:var(--font);outline:none;margin-bottom:8px;">
+            <button id="draftImageBtn" onclick="generateDraftImages()" style="width:100%;padding:9px;font-size:12px;font-weight:600;border:none;border-radius:var(--r-md);background:linear-gradient(135deg,#f09433,#dc2743,#bc1888);color:white;cursor:pointer;font-family:var(--font);">
+              🎨 <span id="draftImageBtnText">素案画像を4枚生成</span>
+            </button>
+            <div id="draftImageHint" style="font-size:10.5px;color:var(--text-3);margin-top:6px;line-height:1.5;">
+              キャプションから英語プロンプトを自動生成 → Nano Bananaで4枚生成。ダウンロードしてCanvaで仕上げる用の素案です。
+            </div>
+            <div id="draftImageResult" style="display:none;margin-top:10px;">
+              <div id="draftImageGrid" style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;"></div>
+              <div id="draftPromptUsed" style="font-size:10px;color:var(--text-3);margin-top:8px;line-height:1.5;word-break:break-word;"></div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -1025,6 +1049,11 @@ function applyReviewEnglishUi() {
   setText('#settingsSendBtn', 'Send');
   setText('#generateCaptionBtn', 'Generate caption');
   setText('#saveCaptionBtn', 'Save to Posts');
+  setText('#draftImageLabel', '🎨 Draft images (AI-generated · for Canva)');
+  setText('#draftImageBtnText', 'Generate 4 draft images');
+  setText('#draftImageHint', 'Willgram turns your caption into an English prompt and generates 4 draft images with Nano Banana. Download and finish in Canva.');
+  const styleInput = document.getElementById('draftStyleHint');
+  if (styleInput) styleInput.placeholder = 'Optional: style hint (e.g. warm, photographic, minimal, bright)';
 
   setText('.right-header span', 'Preview & Edit');
   setText('#igLoc', 'Feed');
@@ -2739,6 +2768,66 @@ async function generateCaption() {
     showToast(txt('生成に失敗しました。もう一度お試しください。', 'Caption generation failed. Please try again.'));
   }
   btn.disabled = false; btn.textContent = txt('AIでキャプションを生成 →', 'Generate caption');
+}
+
+// ── AI素案画像生成（Canva用素案。投稿には自動で使わない） ──
+let draftAR = '1:1';
+function setDraftAR(ar, btnEl) {
+  draftAR = ar;
+  document.querySelectorAll('.ar-btn').forEach(b => {
+    b.style.background = 'var(--bg)';
+    b.style.color = 'var(--text-2)';
+    b.classList.remove('active');
+  });
+  btnEl.style.background = 'var(--text)';
+  btnEl.style.color = 'var(--bg)';
+  btnEl.classList.add('active');
+}
+
+async function generateDraftImages() {
+  const cap = (document.getElementById('editCap').value || '').trim();
+  if (!cap) { showToast(txt('先にキャプションを生成してください', 'Generate a caption first.')); return; }
+  const btn = document.getElementById('draftImageBtn');
+  const btnText = document.getElementById('draftImageBtnText');
+  btn.disabled = true;
+  btnText.textContent = txt('生成中… 約20〜40秒', 'Generating… 20–40s');
+  const styleHint = document.getElementById('draftStyleHint').value.trim();
+  try {
+    const res = await fetch('/api/images/generate', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ caption: cap, aspect_ratio: draftAR, count: 4, style_hint: styleHint })
+    });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || '生成失敗');
+    const grid = document.getElementById('draftImageGrid');
+    grid.innerHTML = d.images.map((im, i) => `
+      <div style="border:0.5px solid var(--border-2);border-radius:6px;overflow:hidden;background:var(--bg);">
+        <div style="aspect-ratio:${draftAR.replace(':','/')};background:var(--bg-3);">
+          <img src="${im.url}" alt="draft ${i+1}" style="width:100%;height:100%;object-fit:cover;display:block;">
+        </div>
+        <div style="display:flex;gap:3px;padding:4px;">
+          <a href="${im.url}" target="_blank" rel="noopener" download style="flex:1;text-align:center;padding:5px;font-size:10.5px;font-weight:600;background:var(--bg-2);color:var(--text-2);border:0.5px solid var(--border-2);border-radius:5px;text-decoration:none;">${txt('DL', 'DL')}</a>
+          <button onclick="useDraftAsPreview('${im.url}')" style="flex:1;padding:5px;font-size:10.5px;font-weight:600;background:var(--text);color:var(--bg);border:none;border-radius:5px;cursor:pointer;font-family:var(--font);">${txt('プレビュー', 'Preview')}</button>
+        </div>
+      </div>
+    `).join('');
+    document.getElementById('draftPromptUsed').textContent = 'Prompt: ' + (d.base_prompt || '');
+    document.getElementById('draftImageResult').style.display = 'block';
+    showToast(txt(`素案画像 ${d.images.length}枚を生成しました`, `Generated ${d.images.length} draft images.`));
+  } catch(e) {
+    showToast(txt('素案画像の生成に失敗しました: ', 'Draft image generation failed: ') + e.message);
+  }
+  btn.disabled = false;
+  btnText.textContent = txt('素案画像を4枚生成', 'Generate 4 draft images');
+}
+
+// 素案画像を右プレビューの投稿画像として反映（Canvaで仕上げる前の一時プレビュー用）
+function useDraftAsPreview(url) {
+  const media = document.getElementById('igMedia');
+  if (media) {
+    media.innerHTML = `<img src="${url}" alt="preview" style="width:100%;height:100%;object-fit:cover;display:block;">`;
+  }
+  showToast(txt('プレビューに反映しました', 'Applied to preview.'));
 }
 
 function syncPreview() {

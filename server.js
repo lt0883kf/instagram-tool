@@ -1554,6 +1554,83 @@ app.post('/api/upload', requireAuth, upload.array('images', 10), async (req, res
 });
 
 // ════════════════════════════════════════
+// AI画像生成 API（Gemini 2.5 Flash Image / Nano Banana）
+// キャプションを英語画像プロンプトに変換 → Nano Bananaで画像生成 → Cloudinaryに保存
+// ════════════════════════════════════════
+async function captionToImagePrompt(caption, aspectRatio, styleHint) {
+  const apiKey = process.env.GEMINI_API_KEY;
+  const arNote = aspectRatio === '9:16' ? 'vertical 9:16 for Instagram Reel thumbnail'
+              : aspectRatio === '4:5' ? 'vertical 4:5 for Instagram feed'
+              : 'square 1:1 for Instagram feed';
+  const styleNote = styleHint ? `\nAdditional style hint from the user: ${styleHint}` : '';
+  const sys = `You convert an Instagram Japanese caption into a concise, high-quality English image prompt for a text-to-image model. Rules:
+- Focus on subject, mood, composition, lighting, palette, style. Avoid brand names.
+- Keep it under 80 words, single line, natural English.
+- Never include on-image text unless the caption clearly requires it (the user will add text later in Canva).
+- Target: ${arNote}.${styleNote}
+Output only the prompt text.`;
+  const body = {
+    contents: [{ role: 'user', parts: [{ text: 'Caption:\n' + caption }] }],
+    system_instruction: { parts: [{ text: sys }] }
+  };
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+  });
+  const d = await r.json();
+  if (d.error) throw new Error('プロンプト生成失敗: ' + d.error.message);
+  return (d.candidates?.[0]?.content?.parts?.[0]?.text || '').trim() || 'clean minimal instagram-style photo';
+}
+
+async function generateOneImage(prompt) {
+  const apiKey = process.env.GEMINI_API_KEY;
+  // Nano Banana（Gemini 2.5 Flash Image）で画像生成
+  const body = {
+    contents: [{ role: 'user', parts: [{ text: prompt }] }],
+    generationConfig: { responseModalities: ['IMAGE'] }
+  };
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image-preview:generateContent?key=${apiKey}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+  });
+  const d = await r.json();
+  if (d.error) throw new Error('画像生成失敗: ' + d.error.message);
+  const parts = d.candidates?.[0]?.content?.parts || [];
+  const imgPart = parts.find(p => p.inline_data || p.inlineData);
+  const inlineData = imgPart?.inline_data || imgPart?.inlineData;
+  if (!inlineData?.data) throw new Error('画像データが返ってきませんでした');
+  const mime = inlineData.mime_type || inlineData.mimeType || 'image/png';
+  // Cloudinaryへ data URI 直接アップロード
+  const uploadRes = await cloudinary.uploader.upload(`data:${mime};base64,${inlineData.data}`, {
+    resource_type: 'image', folder: 'willgram/ai-drafts'
+  });
+  return uploadRes.secure_url;
+}
+
+app.post('/api/images/generate', requireAuth, async (req, res) => {
+  if (!process.env.GEMINI_API_KEY) return res.status(500).json({ error: 'GEMINI_API_KEYが未設定です' });
+  const { caption = '', aspect_ratio = '1:1', count = 4, style_hint = '' } = req.body;
+  if (!caption.trim()) return res.status(400).json({ error: 'キャプションが必要です' });
+  const n = Math.max(1, Math.min(parseInt(count, 10) || 4, 4));
+  const ar = ['1:1', '4:5', '9:16'].includes(aspect_ratio) ? aspect_ratio : '1:1';
+  try {
+    const basePrompt = await captionToImagePrompt(caption, ar, style_hint);
+    console.log(`🎨 [IMAGE PROMPT] user=${req.user.email} ar=${ar}: ${basePrompt.slice(0, 120)}`);
+    // 各枚バリエーションを持たせるため軽微に変える
+    const variants = [basePrompt,
+      basePrompt + ' — different composition, alternative angle',
+      basePrompt + ' — softer lighting, warm palette variant',
+      basePrompt + ' — bolder contrast, moody alternative variant'];
+    const promises = Array.from({ length: n }, (_, i) => generateOneImage(variants[i] || basePrompt).then(url => ({ url, prompt: variants[i] || basePrompt })).catch(e => ({ error: e.message })));
+    const results = await Promise.all(promises);
+    const images = results.filter(r => r.url);
+    if (!images.length) throw new Error(results.map(r => r.error).filter(Boolean).join(' / ') || '全て生成失敗');
+    res.json({ ok: true, images, base_prompt: basePrompt });
+  } catch (e) {
+    console.error('❌ [IMAGE GEN ERROR]', e.message);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// ════════════════════════════════════════
 // Instagram 連携アカウント情報 API（instagram_business_basic の用途）
 // 連携した本人アカウントのプロフィールと最近の投稿を取得して、アプリ内の
 // ダッシュボードに表示する。これにより basic 権限のユースケースが明確になる。

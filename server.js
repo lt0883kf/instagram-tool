@@ -1581,28 +1581,71 @@ Output only the prompt text.`;
   return (d.candidates?.[0]?.content?.parts?.[0]?.text || '').trim() || 'clean minimal instagram-style photo';
 }
 
-async function generateOneImage(prompt) {
-  const apiKey = process.env.GEMINI_API_KEY;
-  // Nano Banana（Gemini 2.5 Flash Image）で画像生成
-  const body = {
-    contents: [{ role: 'user', parts: [{ text: prompt }] }],
-    generationConfig: { responseModalities: ['IMAGE'] }
-  };
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image-preview:generateContent?key=${apiKey}`, {
+// 画像モデルは環境変数で上書き可、なければ複数候補を順に試す
+// Nano Banana は名称変更歴があるため、404時は次候補にフォールバック
+let _cachedImgModel = process.env.IMAGE_MODEL || '';
+const IMAGE_MODEL_CANDIDATES = [
+  'gemini-2.5-flash-image',
+  'gemini-2.5-flash-image-preview',
+  'gemini-2.0-flash-preview-image-generation',
+  'imagen-3.0-generate-002'
+];
+
+async function callImageModel(modelName, prompt, apiKey) {
+  const isImagen = modelName.startsWith('imagen');
+  const body = isImagen
+    ? { instances: [{ prompt }], parameters: { sampleCount: 1 } }
+    : { contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig: { responseModalities: ['IMAGE'] } };
+  const endpoint = isImagen ? 'predict' : 'generateContent';
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelName}:${endpoint}?key=${apiKey}`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
   });
   const d = await r.json();
-  if (d.error) throw new Error('画像生成失敗: ' + d.error.message);
+  if (d.error) {
+    const notFound = /not found|not supported|is not/i.test(d.error.message || '');
+    const err = new Error(d.error.message);
+    err.notFound = notFound;
+    throw err;
+  }
+  // Imagen: predictions[0].bytesBase64Encoded / Gemini image: candidates[0].content.parts[].inline_data
+  if (isImagen) {
+    const b64 = d.predictions?.[0]?.bytesBase64Encoded;
+    if (!b64) throw new Error('Imagen: 画像データが返ってきませんでした');
+    return { data: b64, mime: 'image/png' };
+  }
   const parts = d.candidates?.[0]?.content?.parts || [];
   const imgPart = parts.find(p => p.inline_data || p.inlineData);
   const inlineData = imgPart?.inline_data || imgPart?.inlineData;
   if (!inlineData?.data) throw new Error('画像データが返ってきませんでした');
-  const mime = inlineData.mime_type || inlineData.mimeType || 'image/png';
-  // Cloudinaryへ data URI 直接アップロード
-  const uploadRes = await cloudinary.uploader.upload(`data:${mime};base64,${inlineData.data}`, {
-    resource_type: 'image', folder: 'willgram/ai-drafts'
-  });
-  return uploadRes.secure_url;
+  return { data: inlineData.data, mime: inlineData.mime_type || inlineData.mimeType || 'image/png' };
+}
+
+async function generateOneImage(prompt) {
+  const apiKey = process.env.GEMINI_API_KEY;
+  // 一度成功したモデル名はキャッシュして使い回す
+  const tries = _cachedImgModel
+    ? [_cachedImgModel, ...IMAGE_MODEL_CANDIDATES.filter(m => m !== _cachedImgModel)]
+    : IMAGE_MODEL_CANDIDATES;
+  let lastErr;
+  for (const m of tries) {
+    try {
+      const img = await callImageModel(m, prompt, apiKey);
+      if (_cachedImgModel !== m) {
+        _cachedImgModel = m;
+        console.log(`🎨 [IMAGE MODEL] using: ${m}`);
+      }
+      const uploadRes = await cloudinary.uploader.upload(`data:${img.mime};base64,${img.data}`, {
+        resource_type: 'image', folder: 'willgram/ai-drafts'
+      });
+      return uploadRes.secure_url;
+    } catch (e) {
+      lastErr = e;
+      if (!e.notFound) throw new Error('画像生成失敗: ' + e.message);
+      console.warn(`[IMAGE MODEL] ${m} 未対応→次候補: ${e.message}`);
+    }
+  }
+  throw new Error('画像生成失敗: 使えるモデルが見つかりませんでした / ' + (lastErr?.message || ''));
 }
 
 app.post('/api/images/generate', requireAuth, async (req, res) => {
